@@ -1,0 +1,74 @@
+# WE: Call ERA
+
+Nome anterior do protótipo: Brasa.
+
+Aplicativo privado de mensagens, voz e vídeo em português. O primeiro pacote é para Windows x64 e foi pensado para um grupo de até dez amigos no Brasil. O aplicativo e o navegador compartilham a mesma interface. Cada instalação administra uma comunidade.
+
+## Abrir o aplicativo
+
+1. Extraia **Brasa-Windows-x64.zip** por inteiro. Abra **Brasa.exe** dentro da pasta extraída. Não é necessário instalar Node.js, Docker ou LiveKit para testar o pacote.
+2. Para testar no próprio PC, escolha uma foto ou um dos nove avatares, defina o usuário e crie uma senha de 10 a 128 caracteres. O primeiro cadastro administra esse servidor. Guarde a senha, pois ainda não há recuperação por e-mail.
+3. Para trocar a foto, clique no seu nome no canto inferior esquerdo, escolha **Alterar foto** e carregue JPG, PNG ou WebP de até 8 MB. Arraste a imagem, ajuste o zoom, clique em **Usar esta foto** e finalize em **Salvar alterações**. Selecionar um dos avatares ilustrados substitui a foto enviada.
+4. Abra **#geral** e envie com Enter. Use Shift+Enter para pular linha. Passe o mouse sobre uma mensagem para responder, reagir ou editar. A busca filtra o canal atual.
+5. Clique na sala **Fogueira**. O microfone e a câmera começam desligados. Use os botões da chamada para ligá-los. No Windows, Ctrl+Shift+M alterna o microfone com o jogo em primeiro plano se o atalho estiver disponível. O compartilhamento de tela do aplicativo transmite o monitor escolhido sem o som do PC.
+6. Para simular a segunda pessoa, clique em **Convidar amigos** e gere um código. No mesmo computador, abra o endereço local indicado em uma janela anônima, clique em **Criar conta** e use outro nome e o código. Ele vale uma vez por 24 horas. Prefira fones para evitar eco.
+
+**Modo local** · O aplicativo inicia o servidor de chat e o LiveKit de teste no computador. O endereço indicado deixa de funcionar ao fechar o Brasa e pode mudar a cada abertura. O histórico permanece no banco da pasta de dados da aplicação, em `%APPDATA%\Brasa\brasa.sqlite` no Windows. A conexão de controle usa 127.0.0.1. O LiveKit pode abrir uma porta de mídia TCP em todas as interfaces com autenticação própria. Não é preciso encaminhar portas do roteador para testar.
+
+**Com os amigos pela internet** · Após publicar uma instalação comum, escolha **Trocar servidor** na tela de entrada e cole o endereço HTTPS de confiança ou o convite. Se já estiver conectado, use o perfil para sair da conta. Também é possível usar o link em um navegador. Ctrl+Shift+L permite voltar ao servidor local no aplicativo. Os usuários e dados do teste local ficam separados dos da nuvem.
+
+## Como funciona
+
+| Peça | Tecnologia e responsabilidade | Código |
+|---|---|---|
+| Aplicativo | Electron abre a interface do cliente, solicita permissões e gerencia o processo local de mídia. | [desktop/main.cjs](desktop/main.cjs) |
+| Interface | React, Vite, Lucide e fontes locais. O perfil e a sala usam a mesma representação da foto. | [src/Profile.jsx](src/Profile.jsx) e [src/main.jsx](src/main.jsx) |
+| Chat | Node.js, HTTP e WebSocket autenticado. Mensagens ficam gravadas antes de serem publicadas. Histórico em blocos de 60. | [server/app.mjs](server/app.mjs) e [server/realtime.mjs](server/realtime.mjs) |
+| Conta e fotos | SQLite, senhas com salt aleatório e scrypt, sessão por cookie HttpOnly e convite de uso único. Foto quadrada JPEG de 256 px recodificada no servidor. | [server/accounts.mjs](server/accounts.mjs) e [server/db.mjs](server/db.mjs) |
+| Chamadas | O servidor concede acesso por sala. LiveKit encaminha as faixas WebRTC. O cliente publica áudio, vídeo e tela sob demanda. | [src/Call.jsx](src/Call.jsx) e [server/media.mjs](server/media.mjs) |
+| Nuvem | Uma VM Linux executa app, Caddy e LiveKit. O volume do app guarda o banco. | [compose.yaml](compose.yaml) e [guia de implantação](deploy/README.md) |
+
+O desenho usa [Sharkord](https://github.com/Sharkord/sharkord) como referência para canais, [Atrium](https://github.com/atriumchat/atrium) para avatar e sessão e [Outpost](https://github.com/blindrun/outpost-chat) para a concessão por sala. O código da aplicação foi escrito para este projeto. As bibliotecas vêm dos seus pacotes oficiais. A solução segue as orientações de [armazenamento de senhas da OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html), [segurança do Electron](https://www.electronjs.org/docs/latest/tutorial/security) e [concessões do LiveKit](https://docs.livekit.io/frontends/reference/tokens-grants/). Não houve auditoria independente.
+
+## Desenvolver no Windows
+
+Use Node.js 24.14 ou mais recente. No PowerShell, abra a pasta que contém este arquivo e execute os comandos abaixo. O primeiro preparo baixa o servidor oficial LiveKit 1.14.1 para Windows x64 e verifica o SHA-256. O pacote de fontes não contém executáveis, bibliotecas baixadas ou contas.
+
+```powershell
+npm.cmd ci
+npm.cmd run prepare:win
+npm.cmd run desktop
+```
+
+Para rodar no navegador, use `npm.cmd run build` e depois `npm.cmd start`. Abra o endereço mostrado no terminal. O modo web iniciado desta forma usa o banco local em `data/`. Para gerar outro pacote portátil, execute `npm.cmd run package:win` e consulte `release/`.
+
+## Verificação
+
+```powershell
+npm.cmd test
+npm.cmd run build
+npm.cmd run prepare:win
+npx.cmd playwright install chromium
+npm.cmd run test:media
+npm.cmd run test:desktop
+node tests/group.mjs
+```
+
+- Passaram cinco testes do servidor, incluindo autorização por canal, convite simultâneo de uso único, cookie seguro com a origem de nuvem, bloqueio de edição alheia e encerramento da sessão.
+- Com dois clientes isolados e dispositivos simulados, passaram o chat, atualização da foto em outro cliente, persistência, reações, busca e chamadas com áudio e vídeo nos dois sentidos. O teste mediu pacotes de áudio, quadros de vídeo decodificados e reprodução nos elementos da interface.
+- O teste de grupo isolou dez contas no mesmo PC. Cada uma reproduziu nove áudios, com nove clientes recebendo o vídeo de uma câmera simulada. Na janela de 1320 × 820, as dez pessoas ficaram visíveis na chamada ampliada. O teste não cobre dez câmeras ao mesmo tempo.
+- No Windows foram testados o executável extraído, o cadastro, o envio de mensagem, o ingresso na sala, a câmera e o microfone simulados e a reabertura com histórico. Os testes usam contas descartáveis e uma pasta separada.
+- O Compose foi validado com `docker compose config --quiet`. O servidor de mídia leu os parâmetros de portas. Não houve implantação externa nem teste prolongado de carga, de periféricos reais, de captura do monitor ou de chamadas entre redes diferentes.
+
+## Limites da primeira versão
+
+- Todos os membros da comunidade podem ver os canais, o histórico e os perfis. Não há mensagem direta, salas com acesso por cargo, bloqueio de membros ou recuperação de senha.
+- As sessões expiram após sete dias. O código de cadastro de administrador serve apenas para a primeira conta na nuvem. Não existe sincronização automática entre uma instalação local e outra na nuvem.
+- As mensagens e fotos ficam legíveis no banco para o operador. A versão não oferece criptografia ponta a ponta. Os participantes devem confiar no operador.
+- O pacote de teste não possui assinatura digital nem atualizações automáticas. A compatibilidade de redes restritivas depende de validar TCP ou configurar TURN/TLS.
+
+Antes de abrir o servidor para o grupo, priorize a restauração de backup, revogação de acesso, teste de voz durante partidas e TURN/TLS se necessário. A seleção de microfone e câmera e o modo segurar para falar são boas próximas funções para jogadores.
+
+## Materiais do projeto
+
+As artes, o método de geração e os prompts estão em [ARTES.md](ARTES.md). O pacote de Windows inclui avisos de bibliotecas em Licencas, a licença do Electron, os avisos do Chromium e a licença do LiveKit.

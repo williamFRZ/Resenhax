@@ -1,0 +1,105 @@
+import { DatabaseSync } from 'node:sqlite'
+import { randomBytes, createHash, scrypt, timingSafeEqual } from 'node:crypto'
+import { promisify } from 'node:util'
+import jpeg from 'jpeg-js'
+
+const derive = promisify(scrypt)
+export const random = (n = 32) => randomBytes(n).toString('base64url')
+export const digest = (text) => createHash('sha256').update(text).digest('hex')
+export function ensure(condition, message, status = 400) {
+  if (!condition) throw Object.assign(new Error(message), { status })
+}
+export function field(value, min, max, label) {
+  const val = typeof value === 'string' ? value.trim().normalize('NFC') : ''
+  ensure(val.length >= min && val.length <= max && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u202a-\u202e\u2066-\u2069]/u.test(val),
+    label + ' deve ter de ' + min + ' a ' + max + ' caracteres válidos.')
+  return val
+}
+export function name(value) {
+  return field(value, 2, 28, 'O nome').replace(/\s+/gu, ' ')
+}
+export async function passwordHash(password, salt) {
+  return derive(password, salt, 32, { N:32768, r:8, p:3, maxmem:67108864 })
+}
+export function same(buffer, other) {
+  return !!other && buffer.length === other.length && timingSafeEqual(buffer, other)
+}
+export function picture(avatar) {
+  if (Number.isInteger(avatar) && avatar >= 0 && avatar <= 8) return [avatar, null]
+  ensure(typeof avatar === 'string' && avatar.startsWith('data:image/jpeg;base64,') &&
+    avatar.length < 210000, 'Selecione uma foto válida.')
+  try {
+    const img = jpeg.decode(Buffer.from(avatar.slice(23), 'base64'), {
+      useTArray: true, maxResolutionInMP: 0.1, maxMemoryUsageInMB: 12, tolerantDecoding: false
+    })
+    if (img.width !== 256 || img.height !== 256) throw new Error()
+    return [-1, jpeg.encode(img, 90).data]
+  } catch { ensure(false, 'Não foi possível ler a imagem. Escolha outra foto.') }
+}
+
+export function openDatabase(file) {
+  const db = new DatabaseSync(file)
+  db.exec(`
+    PRAGMA foreign_keys=ON;
+    PRAGMA journal_mode=WAL;
+    PRAGMA busy_timeout=3000;
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
+      salt TEXT NOT NULL, hash BLOB NOT NULL, owner INTEGER DEFAULT 0 NOT NULL,
+      avatar INTEGER NOT NULL DEFAULT 0, image BLOB, version INTEGER NOT NULL DEFAULT 0,
+      bio TEXT NOT NULL DEFAULT ''
+    );
+    CREATE TABLE IF NOT EXISTS sessions (
+      hash TEXT PRIMARY KEY, user INTEGER NOT NULL REFERENCES users(id), expires INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS invites (
+      hash TEXT PRIMARY KEY, expires INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS channels (
+      id INTEGER PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, topic TEXT NOT NULL DEFAULT '',
+      UNIQUE(name,kind)
+    );
+    CREATE TABLE IF NOT EXISTS messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, channel INTEGER NOT NULL REFERENCES channels(id),
+      author INTEGER NOT NULL REFERENCES users(id), text TEXT NOT NULL, sent INTEGER NOT NULL,
+      edited INTEGER DEFAULT 0, reply INTEGER REFERENCES messages(id) ON DELETE SET NULL
+    );
+    CREATE INDEX IF NOT EXISTS history ON messages(channel,id);
+    CREATE TABLE IF NOT EXISTS reactions (
+      message INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+      user INTEGER NOT NULL REFERENCES users(id), emoji TEXT NOT NULL, PRIMARY KEY (message,user,emoji)
+    );
+    INSERT OR IGNORE INTO channels(id,name,kind,topic) VALUES
+      (1,'geral','text','O ponto de encontro da galera'),
+      (2,'partidas','text','Combine os jogos e horários'),
+      (3,'clipes','text','Compartilhe os links das melhores jogadas'),
+      (4,'Fogueira','voice',''), (5,'Em jogo','voice','');
+  `)
+  const get = (sql, ...p) => db.prepare(sql).get(...p)
+  const all = (sql, ...p) => db.prepare(sql).all(...p)
+  const run = (sql, ...p) => db.prepare(sql).run(...p)
+  function tx(fn) {
+    db.exec('BEGIN IMMEDIATE')
+    try { const result = fn(); db.exec('COMMIT'); return result }
+    catch (err) { db.exec('ROLLBACK'); throw err }
+  }
+  const publicFields = 'id,username,name,owner,avatar,version,bio'
+  const member = id => get('SELECT ' + publicFields + ' FROM users WHERE id=?', id)
+  const members = () => all('SELECT ' + publicFields + ' FROM users ORDER BY id')
+  const channels = () => all('SELECT * FROM channels ORDER BY id')
+  const messageSQL = `SELECT m.*, COALESCE((
+    SELECT json_group_array(json_object('user',r.user,'emoji',r.emoji))
+    FROM reactions r WHERE r.message=m.id),'[]') AS reacts FROM messages m`
+  const unpack = row => ({ ...row, reacts: JSON.parse(row.reacts) })
+  const message = id => unpack(get(messageSQL + ' WHERE m.id=?', id))
+  const history = (id, before, q) => all(messageSQL +
+    ' WHERE m.channel=? AND m.id < ? AND instr(lower(m.text),lower(?))>0 ORDER BY m.id DESC LIMIT 60',
+    id, before, q).map(unpack).reverse()
+  const clean = () => {
+    const now = Date.now()
+    run('DELETE FROM sessions WHERE expires<=?', now)
+    run('DELETE FROM invites WHERE expires<=?', now)
+  }
+  clean()
+  return { get, all, run, tx, member, members, channels, message, history, clean, close: () => db.close() }
+}

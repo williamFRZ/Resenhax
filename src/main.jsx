@@ -1,0 +1,198 @@
+import React, { useEffect, useState, useRef, useCallback } from 'react'
+import { createRoot } from 'react-dom/client'
+import { Users, UserRoundPlus, Plus, Volume2, Hash, X, Copy, Check, MicOff, Crown, LockKeyhole,
+  Search, Menu, Settings, WifiOff } from 'lucide-react'
+import '@fontsource-variable/inter'
+import '@fontsource-variable/plus-jakarta-sans'
+import './style.css'
+import { api, Avatar, Brand, Icon, Modal, upsert } from './common'
+import { Login, Profile } from './Profile'
+import { Chat } from './Chat'
+import { useCall, CallPanel } from './Call'
+
+function Invite({close,local}) {
+  const [code,set] = useState('')
+  const [copied,copy] = useState(false)
+  const [error,fail] = useState('')
+  const [pending,busy] = useState(false)
+  async function generate() {
+    busy(true)
+    try { set((await api('invite',{})).code) } catch(e) {fail(e.message)}
+    finally {busy(false)}
+  }
+  const text = local ? code : location.origin + '/#convite=' + code
+  return <Modal title="Convidar amigos" close={close}>
+    <p>{local?'O servidor está neste computador. Para testar com outra conta, abra o endereço abaixo numa janela anônima e use o código ao criar a conta.':'Envie o link em particular a quem você quer convidar.'}</p>
+    {local && <code>{location.origin}</code>}
+    <p>O convite vale por 24 horas e só pode ser usado uma vez.</p>
+    {error && <p className="error">{error}</p>}
+    {code ? <div className="copy"><input value={text} readOnly aria-label="Convite" onFocus={e=>e.target.select()}/>
+      <button className="btn primary" onClick={async()=>{
+        try {await navigator.clipboard.writeText(text);copy(true)} catch {fail('Selecione o texto e copie com Ctrl+C.')}
+      }}>{copied?<Check/>:<Copy/>}{copied?'Copiado':'Copiar'}</button></div>
+      : <button className="btn primary" disabled={pending} onClick={generate}><UserRoundPlus/>Gerar {local?'código':'link'}</button>}
+  </Modal>
+}
+function NewChannel({kind,close,change}) {
+  const [error,fail] = useState('')
+  const voice = kind==='voice'
+  async function submit(e) {
+    e.preventDefault()
+    try {const {id} = await api('channel',{kind,name:e.target.elements.label.value}); if(!voice)change(id);close()}
+    catch(e) {fail(e.message)}
+  }
+  return <Modal title={voice?'Nova sala de voz':'Novo canal de texto'} close={close}>
+    <form onSubmit={submit} className="stack">
+      <label>Nome<input name="label" required autoFocus minLength="2" maxLength="26" placeholder={voice?'Ranqueada':'estratégia'}/></label>
+      {error && <p className="error">{error}</p>}
+      <button className="btn primary">{voice?<Volume2/>:<Hash/>}Criar {voice?'sala':'canal'}</button>
+    </form>
+  </Modal>
+}
+
+function Room({state,refresh}) {
+  const [members,setMembers]=useState(state.members)
+  const [channels,setChannels]=useState(state.channels)
+  const [current,choose]=useState(channels[0].id)
+  const [peers,presence]=useState([])
+  const [connected,connect]=useState(false)
+  const [search,query]=useState('')
+  const [modal,open]=useState('')
+  const [detail,person]=useState(null)
+  const [notice,tell]=useState('')
+  const [nav,showNav]=useState(false)
+  const [roster,showRoster]=useState(window.innerWidth>=1060)
+  const [unread,mark]=useState([])
+  const socket=useRef(), receive=useRef(), selected=useRef(current), timeout=useRef(), signingOut=useRef(false)
+  const report=useCallback(value=>{ tell(value); clearTimeout(timeout.current); timeout.current=setTimeout(()=>tell(''),4500) },[])
+  const send=useCallback(value=>{ if(socket.current?.readyState===1)socket.current.send(JSON.stringify(value)) },[])
+  const call=useCall(report,send,connected)
+  const people=Object.fromEntries(members.map(p=>[p.id,p]))
+  const status=Object.fromEntries(peers.map(p=>[p.id,p]))
+  const me=people[state.me], channel=channels.find(c=>c.id===current) || channels[0]
+  const close=()=>open('')
+  const onUser=user=>{ if(user.id===me.id)open('profile');else{person(user.id);open('member')} }
+  const change=id=>{ choose(id); selected.current=id; query(''); showNav(false); mark(u=>u.filter(c=>c!==id)); call.expand(false) }
+  useEffect(()=>{
+    let active=true, retry, backoff=750
+    const ws=async()=>{
+      if (!active) return
+      const conn = socket.current=new WebSocket(location.origin.replace(/^http/,'ws')+'/events')
+      conn.onmessage=e=>{
+        if(!active)return
+        const data=JSON.parse(e.data)
+        if(data.type==='sync'){setMembers(data.members);setChannels(data.channels);connect(true);backoff=750}
+        if(data.type==='channels')setChannels(data.channels)
+        if(data.type==='member')setMembers(prev=>upsert(prev,data.user))
+        if(data.type==='presence')presence(data.online)
+        if(data.type==='message' && data.fresh && data.message.channel!==selected.current)
+          mark(prev=>prev.includes(data.message.channel)?prev:[...prev,data.message.channel])
+        receive.current?.(data)
+      }
+      conn.onclose=async()=>{
+        if(!active || signingOut.current)return
+        connect(false); presence([])
+        try { if(!(await api('state')).me) return refresh() } catch {}
+        if(active) {retry=setTimeout(ws,backoff);backoff=Math.min(10000,backoff*2)}
+      }
+    }
+    ws()
+    const resized=()=>{ if(window.innerWidth<1060)showRoster(false);if(window.innerWidth>=760)showNav(false) }
+    window.addEventListener('resize',resized)
+    return ()=>{ active=false; clearTimeout(retry); clearTimeout(timeout.current); socket.current?.close(); window.removeEventListener('resize',resized) }
+  },[])
+  async function logout() {
+    signingOut.current=true
+    try { call.leave(); await api('logout',{}); await refresh() }
+    catch(e) {signingOut.current=false; report(e.message)}
+  }
+  const invite=()=>open('invite')
+  function profileButton(user,active) {
+    const voice = channels.find(c=>c.id===status[user.id]?.voice)
+    return <button key={user.id} className={'person ' + (active?'':'offline')} onClick={()=>onUser(user)}>
+      <Avatar user={user} size={36} online={active}/>
+      <span className="names"><b>{user.name}{!!user.owner && <Crown/>}</b>
+        <small>{voice?'Em '+voice.name:user.bio || (active?'Online':'Offline')}</small></span>
+    </button>
+  }
+  const details=people[detail]
+  return <main className={'app ' + (roster?'has-roster ':'') + (nav?'has-nav':'')}>
+    <button className="scrim" onClick={()=>{showNav(false);showRoster(false)}} aria-label="Fechar painel"/>
+    <aside className="sidebar">
+      <div className="side-head"><Brand/><span className={'connection ' + (connected?'':'bad')} title={connected?'Conectado':'Reconectando'}><i/>{state.local?'Local':'Online'}</span></div>
+      <div className="nav-scroll">
+        <div className="cover"><b><LockKeyhole/>{state.title}</b></div>
+        {['text','voice'].map(kind=><div className="block" key={kind}>
+          <div className="heading">{kind==='text'?'Canais de texto':'Salas de voz'}{!!me.owner && <Icon label={kind==='text'?'Novo canal de texto':'Nova sala de voz'} onClick={()=>open(kind)}><Plus/></Icon>}</div>
+          {channels.filter(c=>c.kind===kind).map(c=>{
+            const talking=peers.filter(p=>p.voice===c.id)
+            return <React.Fragment key={c.id}>
+              <button className={'channel ' + (current===c.id?'active ':'') + (call.channel?.id===c.id?'speaking':'')}
+                onClick={()=>{ if(kind==='text')change(c.id);else {call.join(c);showNav(false)} }}>
+                {kind==='text'?<Hash/>:<Volume2/>}<span>{c.name}</span>{unread.includes(c.id) && <i/>}
+                {!!talking.length && <small>{talking.length}</small>}
+              </button>
+              {talking.map(p=><button key={p.id} className="voice-member" onClick={()=>onUser(people[p.id])}>
+                <Avatar user={people[p.id]} size={23}/>{people[p.id]?.name}{p.muted && <MicOff/>}</button>)}
+            </React.Fragment>
+          })}
+        </div>)}
+      </div>
+      {!!me.owner && <button className="invite btn secondary" onClick={invite}><UserRoundPlus/>Convidar amigos</button>}
+      <div className="account">
+        <button className="person" onClick={()=>open('profile')}><Avatar user={me} online={connected} size={38}/>
+          <span className="names"><b>{me.name}</b><small>@{me.username}</small></span></button>
+        <Icon label="Editar perfil" onClick={()=>open('profile')}><Settings/></Icon>
+      </div>
+    </aside>
+    <div className="content">
+      <header className="top">
+        <Icon className="nav-toggle" label="Abrir canais" onClick={()=>{showRoster(false);showNav(true)}}><Menu/></Icon>
+        <b><Hash/>{channel.name}</b>
+        {channel.topic && <span className="topic">{channel.topic}</span>}
+        <div className="right">
+          <label className="finder"><Search/><input value={search} maxLength={100} type="search" placeholder="Buscar" aria-label="Buscar no canal" onChange={e=>query(e.target.value)}/></label>
+          <Icon label="Membros" className={roster?'selected':''} onClick={()=>showRoster(!roster)}><Users/></Icon>
+        </div>
+      </header>
+      {!connected && <div className="reconnect"><WifiOff/>Reconectando ao servidor…</div>}
+      <CallPanel call={call} people={people}/>
+      <Chat key={channel.id} channel={channel} people={people} me={me} search={search} reset={()=>query('')}
+        online={connected} receive={receive} send={send} invite={invite} firstVoice={channels.find(c=>c.kind==='voice')}
+        call={call} report={report} onUser={onUser}/>
+    </div>
+    {roster && <aside className="members">
+      <div className="member-head"><b>Membros</b><span>{members.length}</span><Icon label="Fechar membros" onClick={()=>showRoster(false)}><X/></Icon></div>
+      <div className="inside">
+        {[true,false].map(active=>{
+          const list=members.filter(p=>!!status[p.id]===active)
+          if(!list.length)return null
+          return <div key={String(active)}><div className="heading">{active?'Online':'Offline'} — {list.length}</div>{list.map(p=>profileButton(p,active))}</div>
+        })}
+      </div>
+    </aside>}
+    {modal==='profile' && <Profile user={me} updated={u=>setMembers(old=>upsert(old,u))} report={report} logout={logout} close={close}/>}
+    {modal==='invite' && <Invite local={state.local} close={close}/>}
+    {modal==='member' && details && <Modal title="Perfil" close={close} cls="detail">
+      <Avatar user={details} size={128} online={!!status[detail]}/>
+      <h2>{details.name}</h2><small>@{details.username}</small><p>{details.bio || (status[detail]?'Online':'Offline')}</p>
+    </Modal>}
+    {['text','voice'].includes(modal) && <NewChannel close={close} kind={modal} change={change}/>}
+    {notice && <div className="toast" role="status">{notice}<Icon label="Fechar aviso" onClick={()=>tell('')}><X/></Icon></div>}
+  </main>
+}
+
+function App() {
+  const [state,set]=useState(null)
+  async function refresh() {
+    try {set(await api('state'))} catch(e){set({error:e.message})}
+  }
+  useEffect(()=>{
+    refresh()
+    window.addEventListener('signed-out',refresh)
+    return ()=>window.removeEventListener('signed-out',refresh)
+  },[])
+  if(!state || state.error)return <main className="loading"><Brand/>{state?.error && <><p>{state.error}</p><button className="btn secondary" onClick={refresh}>Reconectar</button></>}</main>
+  return state.me ? <Room state={state} refresh={refresh}/> : <Login state={state} refresh={refresh}/>
+}
+createRoot(document.getElementById('root')).render(<App/>)

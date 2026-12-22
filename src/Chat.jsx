@@ -1,0 +1,201 @@
+import React, { useEffect, useState, useRef, useLayoutEffect } from 'react'
+import { X, SendHorizontal, SmilePlus, Reply, Pencil, Trash2, Hash, UserRoundPlus, Volume2, Check, Smile, ChevronDown } from 'lucide-react'
+import { Avatar, api, Icon, Modal, reactions, upsert } from './common'
+
+function Clock({ts}) {
+  return <time dateTime={new Date(ts).toISOString()} title={new Date(ts).toLocaleString('pt-BR')}>
+    {new Date(ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
+  </time>
+}
+function textParts(text) {
+  return text.split(/(https?:\/\/[^\s<>]+)/ig).map((piece,i)=>i%2?
+    <a href={piece} target="_blank" rel="noopener noreferrer" key={i}>{piece}</a> : piece)
+}
+function Message({msg,me,person,people,answer,short,reply,report,onUser}) {
+  const [mode,setMode] = useState(null)
+  const [draft,write] = useState(msg.text)
+  const mine = me.id === msg.author
+  const close = ()=>setMode(null)
+  async function change(path,opts={}) {
+    try { await api(path,{id:msg.id,...opts}); close() } catch(e) { report(e.message) }
+  }
+  const groups = Object.groupBy(msg.reacts, r=>r.emoji)
+  return <article className={'message ' + (short?'short ':'') + (mode?'selected':'')}>
+    {answer && <div className="quote"><Reply/><b>@{people[answer.author]?.name}</b><span>{answer.text}</span></div>}
+    <div className="line">
+      {short ? <Clock ts={msg.sent}/> : <button className="face" onClick={()=>onUser(person)}><Avatar user={person}/></button>}
+      <div className="bubble">
+        {!short && <div className="meta"><button onClick={()=>onUser(person)}>{person?.name}</button><Clock ts={msg.sent}/></div>}
+        {mode==='edit' ? <form className="editing" onSubmit={e=>{e.preventDefault();change('edit',{text:draft})}}>
+          <input autoFocus aria-label="Editar mensagem" required maxLength="2000" value={draft} onChange={e=>write(e.target.value)} onKeyDown={e=>{if(e.key==='Escape')close()}}/>
+          <Icon label="Cancelar edição" onClick={close}><X/></Icon><Icon label="Salvar edição" type="submit"><Check/></Icon>
+        </form> : <div className="msg-text">{textParts(msg.text)}{!!msg.edited && <small> (editada)</small>}</div>}
+        {!!msg.reacts.length && <div className="reacts">{Object.entries(groups).map(([emoji,rows])=>
+          <button key={emoji} className={rows.some(r=>r.user===me.id)?'on':''} title={rows.map(r=>people[r.user]?.name).join(', ')}
+            onClick={()=>change('react',{emoji})}>{emoji} <small>{rows.length}</small></button>)}</div>}
+      </div>
+    </div>
+    {mode!=='edit' && <div className="tools">
+      <Icon label="Reagir" onClick={()=>setMode('react')}><SmilePlus/></Icon>
+      <Icon label="Responder" onClick={()=>reply(msg)}><Reply/></Icon>
+      {mine && <Icon label="Editar" onClick={()=>{write(msg.text);setMode('edit')}}><Pencil/></Icon>}
+      {(mine || !!me.owner) && <Icon label="Excluir" className="danger" onClick={()=>setMode('delete')}><Trash2/></Icon>}
+    </div>}
+    {mode==='react' && <Modal title="Reagir à mensagem" close={close}>
+      <div className="emojis">{reactions.map(e=><button key={e} onClick={()=>change('react',{emoji:e})}>{e}</button>)}</div>
+    </Modal>}
+    {mode==='delete' && <Modal title="Excluir mensagem?" close={close}>
+      <p className="sample">{msg.text}</p>
+      <div className="row"><button className="btn secondary" onClick={close}>Cancelar</button>
+        <button className="btn remove" onClick={()=>change('delete')}>Excluir mensagem</button></div>
+    </Modal>}
+  </article>
+}
+
+function Welcome({channel, me, invite, firstVoice, call}) {
+  return <div className="welcome">
+    <div className="scene" role="img" aria-label="Amigos à beira da fogueira"/>
+    <h2>Boas-vindas ao #{channel.name}!</h2>
+    <p>Escreva a primeira mensagem ou entre em uma sala de voz.</p>
+    <div className="welcome-actions">
+      {!!me.owner && <button className="btn primary" onClick={invite}><UserRoundPlus/>Convidar amigos</button>}
+      {!call.channel && firstVoice && <button className="btn secondary" onClick={()=>call.join(firstVoice)}><Volume2/>Entrar na {firstVoice.name}</button>}
+    </div>
+  </div>
+}
+function dateKey(ts) {return new Date(ts).toLocaleDateString('pt-BR')}
+function dateLabel(ts) {
+  if (dateKey(ts)===dateKey(Date.now())) return 'Hoje'
+  const yesterday = new Date(); yesterday.setDate(yesterday.getDate()-1)
+  if (dateKey(ts)===dateKey(yesterday)) return 'Ontem'
+  return new Date(ts).toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'})
+}
+
+export function Chat({channel, me, people, search, reset, online, send, receive, report, onUser, ...opts}) {
+  const [messages,show] = useState([])
+  const [loading,wait] = useState(true)
+  const [more,loadMore] = useState(false)
+  const [draft,write] = useState('')
+  const [target,reply] = useState(null)
+  const [picker,pick] = useState(false)
+  const [typing,setTyping] = useState(null)
+  const [below,newBelow] = useState(false)
+  const [busy,setBusy] = useState(false)
+  const scroller = useRef(), area = useRef(), lastType = useRef(0), scroll = useRef('end')
+  const q = search.trim()
+  const path = 'messages?channel=' + channel.id + '&q=' + encodeURIComponent(q)
+  const last = () => {
+    if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
+    newBelow(false)
+  }
+  useEffect(() => {
+    let active = true, timer
+    wait(true)
+    const changes = []
+    let ready = false
+    const update = action => {
+      if (!ready) changes.push(action)
+      else show(action)
+    }
+    const start = setTimeout(async()=>{
+      try {
+        const rows = await api(path)
+        if (!active) return
+        loadMore(rows.length===60)
+        scroll.current='end'
+        show(changes.reduce((list,change)=>change(list),rows))
+      } catch(e) { if(active) report(e.message) }
+      finally { ready=true; if(active) wait(false) }
+    },q?220:0)
+    receive.current = event => {
+      const m = event.message
+      if (event.type==='message' && m.channel===channel.id) {
+        const node = scroller.current
+        if (event.fresh && (m.author===me.id || !node || node.scrollHeight-node.scrollTop-node.clientHeight<80)) scroll.current='end'
+        else if (event.fresh && !q) newBelow(true)
+        if (q && !m.text.toLowerCase().includes(q.toLowerCase())) update(list=>list.filter(x=>x.id!==m.id))
+        else update(list=>upsert(list,m).sort((a,b)=>a.id-b.id))
+        if (event.fresh) setTyping(t=>t===m.author?null:t)
+      }
+      if (event.type==='remove' && event.channel===channel.id) {
+        update(list=>list.filter(x=>x.id!==event.id)); reply(r=>r?.id===event.id?null:r)
+      }
+      if (event.type==='typing' && event.channel===channel.id && event.user!==me.id) {
+        setTyping(event.user)
+        clearTimeout(timer)
+        timer=setTimeout(()=>setTyping(null),3000)
+      }
+    }
+    return ()=>{ active=false; receive.current=null; clearTimeout(timer); clearTimeout(start); setTyping(null) }
+  },[path,online])
+  useLayoutEffect(()=>{
+    if (loading) return
+    if (scroll.current==='end') last()
+    else if (scroll.current) scroller.current.scrollTop=scroller.current.scrollHeight-scroll.current
+    scroll.current=null
+  },[messages,loading])
+  async function older() {
+    try {
+      const result=await api(path+'&before='+messages[0].id)
+      scroll.current=scroller.current.scrollHeight-scroller.current.scrollTop
+      show(old=>[...result,...old]); loadMore(result.length===60)
+    } catch(e){report(e.message)}
+  }
+  async function submit(e) {
+    e?.preventDefault()
+    if (!draft.trim() || busy || !online) return
+    setBusy(true)
+    try {
+      const message=await api('message',{channel:channel.id,text:draft,reply:target?.id})
+      scroll.current='end'
+      show(prev=>upsert(prev,message))
+      write(''); reply(null); pick(false)
+      area.current?.focus()
+    } catch(e) {report(e.message)} finally {setBusy(false)}
+  }
+  useLayoutEffect(()=>{
+    if (area.current) {
+      area.current.style.height='24px'
+      area.current.style.height=Math.min(area.current.scrollHeight,120)+'px'
+    }
+  },[draft,q])
+  const byId=Object.fromEntries(messages.map(m=>[m.id,m]))
+  return <div className={'chat ' + (opts.call.expanded?'hide':'')}>
+    {q && <div className="filter">Busca em #{channel.name}<button onClick={reset}>Limpar busca <X/></button></div>}
+    <div className="scroller" ref={scroller} onScroll={e=>{const n=e.target;if(n.scrollHeight-n.scrollTop-n.clientHeight<60)newBelow(false)}}>
+      {loading ? <p className="quiet">Carregando…</p> : !messages.length ?
+        (q?<p className="quiet">Nenhuma mensagem encontrada.</p>:<Welcome channel={channel} me={me} {...opts}/>) :
+        <div className="history">
+          {more && <button className="older" onClick={older}>Carregar anteriores</button>}
+          {messages.map((m,i)=>{
+            const prev=messages[i-1]
+            const date=!prev || dateKey(prev.sent)!==dateKey(m.sent)
+            return <React.Fragment key={m.id}>
+              {date && <div className="date">{dateLabel(m.sent)}</div>}
+              <Message msg={m} me={me} people={people} person={people[m.author]} answer={byId[m.reply]} report={report}
+                short={!q && !date && !m.reply && prev.author===m.author && m.sent-prev.sent<180000}
+                reply={m=>{reply(m);reset();area.current?.focus()}} onUser={onUser}/>
+            </React.Fragment>
+          })}
+        </div>}
+    </div>
+    {below && <button className="jump" onClick={last}>Novas mensagens <ChevronDown/></button>}
+    {!q && <div className="write">
+      {target && <div className="replying">Respondendo a {people[target.author]?.name}<span>{target.text}</span><Icon label="Cancelar resposta" onClick={()=>reply(null)}><X/></Icon></div>}
+      <form className="composer" onSubmit={submit}>
+        <Icon label="Inserir emoji" onClick={()=>pick(!picker)}><Smile/></Icon>
+        <textarea name="mensagem" aria-label="Enviar mensagem" ref={area} rows={1} maxLength={2000} placeholder={'Conversar em #' + channel.name}
+          value={draft} readOnly={busy}
+          onChange={e=>{write(e.target.value);if(Date.now()-lastType.current>1500){send({type:'typing',channel:channel.id});lastType.current=Date.now()}}}
+          onKeyDown={e=>{if(e.key==='Enter' && !e.shiftKey && !e.nativeEvent.isComposing) submit(e)
+            if(e.key==='Escape'){reply(null);pick(false)}}}/>
+        <Icon type="submit" className="send" disabled={!draft.trim() || !online || busy} label="Enviar"><SendHorizontal/></Icon>
+      </form>
+      <small>{typing?people[typing]?.name+' está digitando…':draft.length>1800?draft.length+'/2000':''}</small>
+      {picker && <Modal title="Escolha um emoji" close={()=>pick(false)}>
+        <div className="emojis">{[...reactions,'😎','🥳','🤝','🫡','🙂','🤣','😅','🤔','👋','🙌','💜','🧡','🗡️','🏆','✅','🎯'].map(e=>
+          <button key={e} onClick={()=>{write((draft+e).slice(0,2000));pick(false);area.current?.focus()}}>{e}</button>)}</div>
+      </Modal>}
+    </div>}
+  </div>
+}

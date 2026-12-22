@@ -1,0 +1,49 @@
+name: brasa
+services:
+  app:
+    build: .
+    init: true
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      PORT: "4390"
+      PUBLIC_ORIGIN: "https://${CHAT_DOMAIN:?Configure CHAT_DOMAIN}"
+      COMMUNITY_NAME: "${COMMUNITY_NAME:-Clube da Brasa}"
+      BOOTSTRAP_CODE: "${BOOTSTRAP_CODE:?Configure BOOTSTRAP_CODE}"
+      LIVEKIT_URL: "wss://${RTC_DOMAIN:?Configure RTC_DOMAIN}"
+      LIVEKIT_API_KEY: "${LIVEKIT_API_KEY:?Configure LIVEKIT_API_KEY}"
+      LIVEKIT_API_SECRET: "${LIVEKIT_API_SECRET:?Configure LIVEKIT_API_SECRET}"
+    volumes:
+      - brasa-data:/data
+  livekit:
+    image: livekit/livekit-server:v1.14.1
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        bind_addresses: ["127.0.0.1"]
+        rtc:
+          use_external_ip: true
+          tcp_port: 7881
+          udp_port: 7882
+        keys:
+          ${LIVEKIT_API_KEY}: "${LIVEKIT_API_SECRET}"
+        logging:
+          level: warn
+  proxy:
+    image: caddy:2-alpine
+    network_mode: host
+    restart: unless-stopped
+    depends_on: [app, livekit]
+    environment:
+      CHAT_DOMAIN: "${CHAT_DOMAIN}"
+      RTC_DOMAIN: "${RTC_DOMAIN}"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+volumes:
+  brasa-data:
+  caddy-data:
+  caddy-config:

@@ -1,0 +1,38 @@
+{
+  "name": "brasa",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Voz, vídeo e conversa em grupo para jogar entre amigos",
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "build": "vite build",
+    "start": "node server/start.mjs",
+    "desktop": "npm run build && electron .",
+    "test": "node --test tests/*.test.mjs",
+    "test:media": "node tests/smoke.mjs",
+    "test:desktop": "node tests/desktop.mjs",
+    "prepare:win": "node desktop/prepare.mjs",
+    "package:win": "npm run prepare:win && npm run build && node desktop/package.mjs"
+  },
+  "engines": {
+    "node": ">=24.14.0"
+  },
+  "dependencies": {
+    "jpeg-js": "0.4.4",
+    "livekit-server-sdk": "2.21.0",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "5.3.2",
+    "@fontsource-variable/plus-jakarta-sans": "5.3.1",
+    "@playwright/test": "1.66.1",
+    "@resvg/resvg-js": "2.6.2",
+    "electron": "45.8.2",
+    "livekit-client": "2.26.3",
+    "lucide-react": "1.95.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vite": "8.4.5"
+  }
+}

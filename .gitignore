@@ -1,0 +1,11 @@
+node_modules/
+bin/
+dist/
+release/
+data/
+.env
+.env.*
+test-results/
+*.sqlite*
+*.log
+*.zip
