@@ -1,0 +1,59 @@
+#Requires -Version 5.1
+#Requires -RunAsAdministrator
+[CmdletBinding(DefaultParameterSetName='Permitir',SupportsShouldProcess=$true)]
+param(
+    [Parameter(Mandatory,ParameterSetName='Permitir')]
+    [ValidateCount(1,9)]
+    [string[]] $Amigos,
+    [Parameter(Mandatory,ParameterSetName='Remover')]
+    [switch] $Remover
+)
+
+$ErrorActionPreference = 'Stop'
+$names = @('WECallERA.Radmin.App','WECallERA.Radmin.Media')
+function Remove-WeCallRules {
+    foreach ($ruleName in $names) {
+        if (Get-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue) {
+            Remove-NetFirewallRule -Name $ruleName
+        }
+    }
+}
+if ($Remover) {
+    if ($PSCmdlet.ShouldProcess('WE Call ERA', 'Remover as duas regras do Radmin')) {
+        Remove-WeCallRules
+    }
+    return
+}
+foreach ($friend in $Amigos) {
+    $parsed = $null
+    if ($friend -notmatch '^26\.\d{1,3}\.\d{1,3}\.\d{1,3}$' -or
+        ![System.Net.IPAddress]::TryParse($friend,[ref]$parsed) -or $parsed.ToString() -ne $friend) {
+        throw 'Use apenas os IPv4 26.x.x.x exibidos no Radmin dos amigos.'
+    }
+}
+$nic = @(Get-NetIPAddress -AddressFamily IPv4 | Where-Object {
+    $_.InterfaceAlias -match '^Radmin VPN( \d+)?$' -and $_.IPAddress -like '26.*' -and $_.AddressState -eq 'Preferred'
+})
+if ($nic.Count -ne 1) { throw 'Ligue o Radmin e confira o adaptador Radmin VPN.' }
+$app = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'Brasa.exe')).Path
+$media = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'resources\app\bin\livekit-server.exe')).Path
+$scope = @{
+    Direction = 'Inbound'
+    Action = 'Allow'
+    Profile = 'Any'
+    InterfaceAlias = $nic[0].InterfaceAlias
+    LocalAddress = $nic[0].IPAddress
+    RemoteAddress = $Amigos
+    EdgeTraversalPolicy = 'Block'
+}
+if ($PSCmdlet.ShouldProcess(($Amigos -join ', '), 'Substituir as duas regras do WE Call ERA para Radmin')) {
+    Remove-WeCallRules
+    try {
+        New-NetFirewallRule @scope -Name $names[0] -DisplayName 'WE Call ERA - Radmin (chat e sinalizacao)' -Program $app -Protocol TCP -LocalPort 4391,4392 | Out-Null
+        New-NetFirewallRule @scope -Name $names[1] -DisplayName 'WE Call ERA - Radmin (voz e tela)' -Program $media -Protocol UDP -LocalPort 7882 | Out-Null
+    } catch {
+        Remove-WeCallRules
+        throw
+    }
+    Write-Output 'Regras aplicadas aos IPs indicados pela interface do Radmin VPN.'
+}

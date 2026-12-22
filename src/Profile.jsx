@@ -108,16 +108,22 @@ export function Profile({ user, close, updated, logout, report }) {
 
 function SwitchServer({local, close}) {
   const [error,setError] = useState('')
+  const [busy,setBusy]=useState(false)
   async function connect(value) {
+    if (busy) return
+    setBusy(true); setError('')
     try { await window.brasa.change(value.trim()) }
-    catch { setError('Use o endereço HTTPS do servidor ou o link do convite.') }
+    catch { setError(value.trim().startsWith('wecall:')?
+      'Confira o convite, a rede do Radmin e se o anfitrião está online. Se a identidade mudou, peça um novo endereço.':
+      'Use o endereço HTTPS do servidor ou cole o convite completo do Radmin.') }
+    finally {setBusy(false)}
   }
   return <Modal title="Trocar servidor" close={close}>
-    <p>Você pode colar o link de um convite ou o endereço do Brasa hospedado pelo grupo.</p>
+    <p>No Radmin VPN, entre na rede do anfitrião. Cole abaixo o convite recebido em particular. Você também pode usar um servidor HTTPS.</p>
     <form className="stack" onSubmit={e=>{e.preventDefault();connect(e.target.elements.address.value)}}>
-      <label>Servidor ou convite<input required type="url" name="address" placeholder="https://chat.exemplo.com"/></label>
+      <label>Servidor ou convite<input required type="url" name="address" autoFocus maxLength="400" spellCheck="false" placeholder="wecall://… ou https://…"/></label>
       {error && <p className="error">{error}</p>}
-      <button className="btn primary">Conectar</button>
+      <button className="btn primary" disabled={busy}>{busy?'Conectando…':'Conectar'}</button>
       {!local && <button type="button" className="btn secondary" onClick={()=>connect('')}>Voltar ao servidor local</button>}
     </form></Modal>
 }
@@ -165,8 +171,8 @@ export function Login({state,refresh}) {
           <button className="btn primary" disabled={busy}>{busy?'Aguarde…':register?'Criar conta':'Entrar'}<ArrowRight/></button>
         </form>
         {!state.first && <div className="switch">{register?'Já tem conta?':'Recebeu um convite?'} <button type="button" onClick={()=>{setRegister(!register); setError(''); show(false)}}>{register?'Entrar':'Criar conta'}</button></div>}
-        <div className="server-hint">{state.local?<Monitor/>:<Globe/>}{state.local?'Servidor local · apenas neste computador':location.hostname}
-        {window.brasa?.change && <button className="server-change" onClick={()=>setSwitch(true)} title="Trocar servidor" aria-label="Trocar servidor">Trocar servidor</button>}</div>
+        <div className="server-hint">{state.local?<Monitor/>:<Globe/>}{state.vpn?'Radmin VPN · '+location.hostname:state.local?'Servidor local · neste computador':location.hostname}
+        {window.brasa?.change && <button className="server-change" onClick={()=>setSwitch(true)} title="Trocar servidor" aria-label="Trocar servidor">{state.local?'Entrar via Radmin ou trocar servidor':'Trocar servidor'}</button>}</div>
         {switching && <SwitchServer local={state.local} close={()=>setSwitch(false)}/>} 
       </section>
     </div>

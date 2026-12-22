@@ -9,3 +9,8 @@ test-results/
 *.sqlite*
 *.log
 *.zip
+
+radmin-tls.json
+servidor.txt
+*.key
+*.pem

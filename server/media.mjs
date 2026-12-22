@@ -16,14 +16,15 @@ function available(udp) {
 }
 
 // Test mode is isolated from the cloud configuration. Its keys expire with the process.
-export async function localMedia(binary) {
+export async function localMedia(binary, vpnIP) {
   const port = await available(false)
   const key = 'brasa' + randomBytes(8).toString('hex')
   const secret = randomBytes(32).toString('hex')
   const config = {
     port, bind_addresses:['127.0.0.1'],
-    rtc: { node_ip:'127.0.0.1', use_external_ip:false, tcp_port:await available(false), udp_port:await available(true),
-      enable_loopback_candidate:true, ips:{ includes:['127.0.0.1/32'] },
+    rtc: { node_ip:vpnIP || '127.0.0.1', use_external_ip:false,
+      tcp_port:vpnIP?0:await available(false), udp_port:vpnIP?7882:await available(true),
+      enable_loopback_candidate:!vpnIP, ips:{ includes:[(vpnIP || '127.0.0.1')+'/32'] },
       stun_servers:['127.0.0.1:9'] },
     keys:{ [key]:secret }, logging:{ level:'warn' }
   }

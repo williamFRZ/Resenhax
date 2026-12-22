@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Users, UserRoundPlus, Plus, Volume2, Hash, X, Copy, Check, MicOff, Crown, LockKeyhole,
-  Search, Menu, Settings, WifiOff } from 'lucide-react'
+  Search, Menu, Settings, WifiOff, Network, Power } from 'lucide-react'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/plus-jakarta-sans'
 import './style.css'
@@ -10,27 +10,58 @@ import { Login, Profile } from './Profile'
 import { Chat } from './Chat'
 import { useCall, CallPanel } from './Call'
 
-function Invite({close,local}) {
-  const [code,set] = useState('')
-  const [copied,copy] = useState(false)
+function CopyLink({value,label}) {
+  const [copied,copy]=useState(false)
+  const [error,fail]=useState('')
+  return <>
+    <div className="copy"><input value={value} readOnly aria-label={label} onFocus={e=>e.target.select()}/>
+      <button className="btn secondary" onClick={async()=>{
+        try {await navigator.clipboard.writeText(value);copy(true)} catch {fail('Selecione o texto e copie com Ctrl+C.')}
+      }}>{copied?<Check/>:<Copy/>}{copied?'Copiado':'Copiar'}</button></div>
+    {error && <p className="error">{error}</p>}
+  </>
+}
+function Invite({close,state,inCall}) {
+  const {local,vpn,canHost,address}=state
+  const [text,set] = useState('')
   const [error,fail] = useState('')
   const [pending,busy] = useState(false)
   async function generate() {
-    busy(true)
-    try { set((await api('invite',{})).code) } catch(e) {fail(e.message)}
+    busy(true); fail('')
+    try {
+      const result=await api('invite',{})
+      set(result.address ? result.address+'#convite='+result.code :
+        local ? result.code : location.origin+'/#convite='+result.code)
+    } catch(e) {fail(e.message)}
     finally {busy(false)}
   }
-  const text = local ? code : location.origin + '/#convite=' + code
+  async function toggle() {
+    busy(true); fail('')
+    try {
+      await api('radmin',{enabled:!vpn})
+      // Reload the exact media origin in the content security policy.
+      history.replaceState(null,'','/#radmin')
+      location.reload()
+    } catch(e) {busy(false); fail(e.message)}
+  }
   return <Modal title="Convidar amigos" close={close}>
-    <p>{local?'O servidor está neste computador. Para testar com outra conta, abra o endereço abaixo numa janela anônima e use o código ao criar a conta.':'Envie o link em particular a quem você quer convidar.'}</p>
-    {local && <code>{location.origin}</code>}
-    <p>O convite vale por 24 horas e só pode ser usado uma vez.</p>
+    {canHost && <div className={'vpn-card '+(vpn?'active':'')}>
+      <b><Network/>{vpn?'Hospedando pelo Radmin':'Jogar pelo Radmin VPN'}</b>
+      <p>{vpn?'Mantenha este PC ligado e o app aberto. Ao parar, seus amigos serão desconectados.':'Entre na mesma rede dos amigos no Radmin VPN. Este PC vai hospedar o chat e as chamadas.'}</p>
+      {inCall && <p>Saia da chamada para mudar de modo.</p>}
+      <button className={'btn '+(vpn?'secondary danger':'primary')} disabled={pending || inCall} onClick={toggle}>
+        <Power/>{vpn?'Parar hospedagem':'Hospedar via Radmin'}</button>
+    </div>}
     {error && <p className="error">{error}</p>}
-    {code ? <div className="copy"><input value={text} readOnly aria-label="Convite" onFocus={e=>e.target.select()}/>
-      <button className="btn primary" onClick={async()=>{
-        try {await navigator.clipboard.writeText(text);copy(true)} catch {fail('Selecione o texto e copie com Ctrl+C.')}
-      }}>{copied?<Check/>:<Copy/>}{copied?'Copiado':'Copiar'}</button></div>
-      : <button className="btn primary" disabled={pending} onClick={generate}><UserRoundPlus/>Gerar {local?'código':'link'}</button>}
+    {vpn ? <p>Envie um convite por amigo. Ele deve colá-lo em <b>Entrar via Radmin</b> no aplicativo.</p> :
+      local ? <><p>Para testar só neste PC, abra este endereço numa janela anônima e use o código ao criar a conta.</p><code>{location.origin}</code></> :
+        <p>Envie o link em particular a quem você quer convidar.</p>}
+    <p>O convite vale por 24 horas e só pode ser usado uma vez.</p>
+    {text && <CopyLink key={text} value={text} label="Convite"/>}
+    <button className={'btn '+(text || (canHost && !vpn)?'secondary':'primary')} disabled={pending} onClick={generate}>
+      <UserRoundPlus/>{text?'Gerar outro convite':vpn?'Gerar convite Radmin':local?'Gerar código':'Gerar link'}</button>
+    {address && <details className="address"><summary>Já tem conta? Endereço para voltar</summary>
+      <CopyLink value={address} label="Endereço para voltar"/></details>}
   </Modal>
 }
 function NewChannel({kind,close,change}) {
@@ -57,7 +88,7 @@ function Room({state,refresh}) {
   const [peers,presence]=useState([])
   const [connected,connect]=useState(false)
   const [search,query]=useState('')
-  const [modal,open]=useState('')
+  const [modal,open]=useState(state.canHost && location.hash==='#radmin'?'invite':'')
   const [detail,person]=useState(null)
   const [notice,tell]=useState('')
   const [nav,showNav]=useState(false)
@@ -74,6 +105,7 @@ function Room({state,refresh}) {
   const onUser=user=>{ if(user.id===me.id)open('profile');else{person(user.id);open('member')} }
   const change=id=>{ choose(id); selected.current=id; query(''); showNav(false); mark(u=>u.filter(c=>c!==id)); call.expand(false) }
   useEffect(()=>{
+    if (location.hash) history.replaceState(null,'','/')
     let active=true, retry, backoff=750
     const ws=async()=>{
       if (!active) return
@@ -119,7 +151,7 @@ function Room({state,refresh}) {
   return <main className={'app ' + (roster?'has-roster ':'') + (nav?'has-nav':'')}>
     <button className="scrim" onClick={()=>{showNav(false);showRoster(false)}} aria-label="Fechar painel"/>
     <aside className="sidebar">
-      <div className="side-head"><Brand/><span className={'connection ' + (connected?'':'bad')} title={connected?'Conectado':'Reconectando'}><i/>{state.local?'Local':'Online'}</span></div>
+      <div className="side-head"><Brand/><span className={'connection ' + (connected?'':'bad')} title={connected?'Conectado':'Reconectando'}><i/>{state.vpn?'Radmin':state.local?'Local':'Online'}</span></div>
       <div className="nav-scroll">
         <div className="cover"><b><LockKeyhole/>{state.title}</b></div>
         {['text','voice'].map(kind=><div className="block" key={kind}>
@@ -172,7 +204,7 @@ function Room({state,refresh}) {
       </div>
     </aside>}
     {modal==='profile' && <Profile user={me} updated={u=>setMembers(old=>upsert(old,u))} report={report} logout={logout} close={close}/>}
-    {modal==='invite' && <Invite local={state.local} close={close}/>}
+    {modal==='invite' && <Invite state={state} inCall={!!call.channel} close={close}/>}
     {modal==='member' && details && <Modal title="Perfil" close={close} cls="detail">
       <Avatar user={details} size={128} online={!!status[detail]}/>
       <h2>{details.name}</h2><small>@{details.username}</small><p>{details.bio || (status[detail]?'Online':'Offline')}</p>

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, Menu, shell, desktopCapturer, globalShortcut } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, Menu, shell, desktopCapturer, globalShortcut, session } = require('electron')
 const path = require('node:path')
 const fs = require('node:fs')
 const { pathToFileURL } = require('node:url')
@@ -9,7 +9,7 @@ app.setName('Brasa')
 const data = app.getPath('userData')
 const preference = path.join(data,'servidor.txt')
 const icon = path.join(__dirname,'brasa.png')
-let win, proc, local, origin, closing = false, choosing=false
+let win, proc, local, origin, radmin, closing = false, choosing=false
 function validRemote(value) {
   const u = new URL(value)
   if (u.protocol !== 'https:' || u.username || u.password || u.search || u.pathname !== '/' ||
@@ -29,40 +29,90 @@ async function startLocal() {
       if(preview) throw e
       dialog.showErrorBox('Brasa','As chamadas não iniciaram. Confira se a pasta bin contém livekit-server.exe. O chat continua disponível.')
     }
-    local=await serve({port:0, file:path.join(data,'brasa.sqlite'),dist:path.join(root,'dist'),media:proc?.media})
+    local=await serve({port:0,radmin:{data,binary}, file:path.join(data,'brasa.sqlite'),dist:path.join(root,'dist'),media:proc?.media})
   }
   return local.origin
 }
+function serverInfo(address) {
+  if (!address) return null
+  if (address.startsWith('wecall://')) return radmin.parseInvite(address)
+  const {origin,hash}=validRemote(address)
+  return {origin,hash,address:origin}
+}
 async function load(address) {
-  let target = address ? validRemote(address).href : await startLocal()
-  origin=new URL(target).origin
-  win.setTitle('Brasa · ' + (address?new URL(target).hostname:'Local'))
-  try { await win.loadURL(target) }
-  catch(e) {
-    if(!address) throw e
-    dialog.showErrorBox('Brasa','Servidor indisponível. Vamos abrir o modo local. Para tentar de novo, use Trocar servidor.')
-    fs.writeFileSync(preference,'')
-    return load('')
+  const remote=serverInfo(address)
+  const partition=remote?.pin?'persist:radmin-'+remote.pin:undefined
+  if (remote?.pin) {
+    radmin.vpnAddress()
+    const ses=session.fromPartition(partition)
+    ses.setCertificateVerifyProc(({hostname,certificate},done)=>{
+      if (hostname!==remote.ip) return done(-2)
+      done(radmin.matchesCertificate(certificate.data,hostname,remote.pin)?0:-2)
+    })
+    // Validate the host before switching windows or sending a session cookie.
+    try {
+      const res=await ses.fetch(remote.origin+'/api/state',{credentials:'omit',redirect:'error',
+        cache:'no-store',signal:AbortSignal.timeout(8000)})
+      if (!res.ok || !(await res.json()).vpn) throw new Error('Servidor indisponível')
+    } catch {
+      if (win) throw new Error('Confira a VPN e o convite do anfitrião.')
+      if (!preview) dialog.showErrorBox('WE: Call ERA','Não consegui validar o servidor. Confira se o anfitrião está online e peça o endereço para voltar.')
+      return load('')
+    }
   }
-  if (address && local) {
+  const previous=win, previousOrigin=origin
+  origin=remote?.origin || await startLocal()
+  const target=origin+'/'+(remote?.hash || '')
+  win=new BrowserWindow({width:1320,height:840,minWidth:890,minHeight:630,backgroundColor:'#17171d',
+    icon,show:false,title:'WE: Call ERA · '+(remote?.ip?'Radmin':remote?new URL(target).hostname:'Local'),
+    webPreferences:{partition,preload:path.join(__dirname,'preload.cjs'),
+      contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,webviewTag:false,devTools:!app.isPackaged || !!preview}})
+  setupSecurity()
+  const current=win
+  let timer
+  try {
+    if (remote) timer=setTimeout(()=>{if(!current.isDestroyed())current.webContents.stop()},12000)
+    await current.loadURL(target)
+    if (!sameOrigin(current.webContents.getURL())) throw new Error('Origem inválida')
+  } catch(err) {
+    win=previous
+    origin=previousOrigin
+    if (previous) current.destroy()
+    else if (remote) {
+      win=current
+      if(!preview) dialog.showErrorBox('WE: Call ERA','O servidor não respondeu ou a identidade mudou. Confira a VPN e peça um endereço atualizado. Abrindo o modo local.')
+      fs.writeFileSync(preference,'')
+      return load('')
+    }
+    throw err
+  } finally {clearTimeout(timer)}
+  if (!preview) {
+    win.show()
+    win.webContents.on('before-input-event',(event,input)=>{
+      if(input.type==='keyDown' && input.control && input.shift && input.code==='KeyL' && remote)change('')
+    })
+  }
+  previous?.destroy()
+  if (remote && local) {
     await local.close()
-    local = null
+    local=null
     proc?.stop()
-    proc = null
+    proc=null
   }
 }
 async function change(address) {
   if (choosing || typeof address !== 'string' || address.length>400) return false
   choosing=true
   try {
-    const url=address?validRemote(address):null
-    const result=await dialog.showMessageBox(win,{type:'question',title:'Brasa',buttons:['Cancelar','Conectar'],
+    const url=serverInfo(address)
+    if (url?.pin) radmin.vpnAddress()
+    const result=await dialog.showMessageBox(win,{type:'question',title:'WE: Call ERA',buttons:['Cancelar','Conectar'],
       defaultId:0,cancelId:0,message:'Trocar de servidor?',detail:url ?
-      'Confira se você confia neste endereço antes de entrar.\n\n' + url.origin + '\n\nOs dados de cada servidor ficam separados.' :
-      'Você voltará ao servidor local deste computador.'})
+      'Aceite apenas convites de pessoas de confiança.\n\n'+url.origin+(url.pin?'\nRadmin VPN · Identidade '+url.pin.slice(0,12):'')+
+      '\n\nAo trocar, a hospedagem neste PC será encerrada.' : 'Você voltará ao servidor local deste computador.'})
     if(result.response!==1)return false
-    fs.writeFileSync(preference,url?.origin || '')
     await load(address)
+    fs.writeFileSync(preference,url?.address || '')
     return true
   } finally {choosing=false}
 }
@@ -96,7 +146,7 @@ function setupSecurity(){
       respond(chosen && source===origin?{video:chosen}:null)
     } catch {respond(null)}
   })
-  ses.on('will-download',event=>event.preventDefault())
+  if(!ses.listenerCount('will-download')) ses.on('will-download',event=>event.preventDefault())
   win.webContents.on('will-navigate',(e,url)=>{if(!sameOrigin(url))e.preventDefault()})
   win.webContents.on('will-redirect',(e,url)=>{if(!sameOrigin(url))e.preventDefault()})
   win.webContents.on('page-title-updated',e=>e.preventDefault())
@@ -109,6 +159,8 @@ function setupSecurity(){
     } catch {}
     return {action:'deny'}
   })
+}
+function registerSwitch(){
   ipcMain.handle('select-server',(event,address)=>{
     if (owned(event.sender) && event.senderFrame===win.webContents.mainFrame)return change(address)
     return false
@@ -119,22 +171,18 @@ else {
   app.on('second-instance',()=>{if(win){win.restore();win.focus()}})
   app.whenReady().then(async()=>{
     Menu.setApplicationMenu(null)
-    win=new BrowserWindow({width:1320,height:840,minWidth:890,minHeight:630,backgroundColor:'#17171d',
-      icon,show:false,title:'Brasa',webPreferences:{preload:path.join(__dirname,'preload.cjs'),
-        contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,webviewTag:false,devTools:!app.isPackaged || !!preview}})
-    setupSecurity()
+    radmin=await import(pathToFileURL(path.join(root,'server/radmin.mjs')))
+    registerSwitch()
     let address=''
-    try { address=validRemote(fs.readFileSync(preference,'utf8').trim()).origin } catch {}
+    try {
+      const saved=serverInfo(fs.readFileSync(preference,'utf8').trim())
+      if(saved?.pin) radmin.vpnAddress()
+      address=saved?.address || ''
+    } catch {}
     await load(address)
-    if(!preview) {
-      win.show()
-      globalShortcut.register('CommandOrControl+Shift+M',()=>{
-        if(win && !win.isDestroyed())win.webContents.send('mute')
-      })
-      win.webContents.on('before-input-event',(event,input)=>{
-        if(input.type==='keyDown' && input.control && input.shift && input.code==='KeyL' && !local)change('')
-      })
-    }
+    if(!preview) globalShortcut.register('CommandOrControl+Shift+M',()=>{
+      if(win && !win.isDestroyed())win.webContents.send('mute')
+    })
   }).catch(e=>{
     if(preview)console.error(e)
     else dialog.showErrorBox('Não foi possível abrir o Brasa',e.message)

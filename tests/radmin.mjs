@@ -1,0 +1,139 @@
+import { _electron as electron } from 'playwright'
+import { resolve } from 'node:path'
+import { mkdir, mkdtemp, readFile } from 'node:fs/promises'
+import assert from 'node:assert/strict'
+import { vpnAddress, parseInvite } from '../server/radmin.mjs'
+
+const ip=vpnAddress()
+const out=resolve('test-results')
+await mkdir(out,{recursive:true})
+const binary=process.env.BRASA_TEST_EXE
+const clients=[]
+const button=(page,name)=>page.getByRole('button',{name,exact:true}).first()
+const click=(page,name)=>button(page,name).click()
+async function start(dir) {
+  const data=dir || await mkdtemp(resolve(out,'vpn-'))
+  const instance=await electron.launch({
+    executablePath:binary || undefined,
+    args:[...(binary?[]:['.']),'--user-data-dir='+data,'--use-fake-device-for-media-stream'],
+    env:{...process.env,BRASA_TEST_DIR:data},timeout:25000
+  })
+  clients.push(instance)
+  await instance.evaluate(({dialog,app})=>{
+    if(!app.commandLine.hasSwitch('use-fake-device-for-media-stream')) throw new Error('Dispositivos simulados ausentes')
+    dialog.showMessageBox=async(_win,options)=>({response:options.title==='Permissão de mídia' || options.message==='Trocar de servidor?'?1:0})
+  })
+  const page=await instance.firstWindow({timeout:15000})
+  page.setDefaultTimeout(14000)
+  return {instance,data,page}
+}
+async function signup(p,name) {
+  await p.fill('[name=username]',name)
+  await p.fill('[name=password]','senha-somente-de-teste')
+  await p.locator('form .primary').click()
+  await p.locator('.account').waitFor()
+}
+async function call(p) {
+  p.on('console',msg=>{
+    if(msg.type()==='error') console.log(msg.text().replace(/access_token=\S+/g,'...').replaceAll(ip,'vpn').slice(0,125))
+  })
+  await p.evaluate(()=>{
+    window.pcs=[]
+    const RTC=window.RTCPeerConnection
+    window.RTCPeerConnection=class extends RTC{constructor(...args){super(...args);window.pcs.push(this)}}
+    // Synthetic moving pattern. Never invoke the native desktop picker or capture a monitor.
+    MediaDevices.prototype.getDisplayMedia=async()=>{
+      const c=document.createElement('canvas')
+      c.width=640; c.height=360
+      const ctx=c.getContext('2d')
+      let i=0
+      const paint=()=>{ctx.fillStyle='#284B71';ctx.fillRect(0,0,640,360)
+        ctx.fillStyle='#ffffff';ctx.fillRect(i++%640,20,40,100)}
+      paint()
+      const interval=setInterval(paint,70)
+      const stream=c.captureStream(15)
+      const track=stream.getVideoTracks()[0]
+      const stop=track.stop.bind(track)
+      track.stop=()=>{clearInterval(interval);stop()}
+      return stream
+    }
+  })
+  await p.locator('.channel').filter({hasText:'Fogueira'}).click()
+  await click(p,'Ativar microfone')
+  await button(p,'Silenciar microfone').waitFor()
+}
+async function incoming(p,kind) {
+  await p.waitForFunction(async k=>{
+    for(const c of window.pcs) {
+      const stats=await c.getStats()
+      for(const r of stats.values()) {
+        if(r.type==='inbound-rtp' && r.kind===k && (k==='audio'?r.packetsReceived>5:r.framesDecoded>3))return true
+      }
+    }
+    return false
+  },kind,{timeout:20000})
+}
+try {
+  const host=await start(), a=host.page
+  await signup(a,'anfitriao')
+  await click(a,'Convidar amigos')
+  await click(a,'Hospedar via Radmin')
+  await Promise.race([button(a,'Gerar convite Radmin').waitFor(),a.locator('dialog .error').waitFor().then(async()=>{
+    throw new Error(await a.locator('dialog .error').innerText())
+  })])
+  await click(a,'Gerar convite Radmin')
+  const invite=await a.getByLabel('Convite',{exact:true}).inputValue()
+  assert.equal(parseInvite(invite).ip,ip)
+  console.log('Anfitrião e convite na interface Radmin OK')
+  const guest=await start(), first=guest.page
+  // A wrong pin must fail without replacing the open local window.
+  const parsed=parseInvite(invite)
+  const invalid=invite.replace(parsed.pin,'a'.repeat(64))
+  assert.equal(await first.evaluate(async text=>{
+    try { await window.brasa.change(text); return false } catch { return true }
+  },invalid),true)
+  console.log('Identidade divergente rejeitada antes do cadastro OK')
+  await click(first,'Trocar servidor')
+  await first.fill('[name=address]',invite)
+  const loaded=guest.instance.waitForEvent('window',{timeout:12000})
+  await click(first,'Conectar')
+  const b=await loaded
+  b.setDefaultTimeout(16000)
+  await b.locator('[name=invite]').waitFor()
+  assert.equal(await b.evaluate(()=>window.isSecureContext),true)
+  assert.equal(new URL(b.url()).origin,parseInvite(invite).origin)
+  assert.equal(await readFile(resolve(guest.data,'servidor.txt'),'utf8'),parseInvite(invite).address)
+  await signup(b,'visitante')
+  await click(a,'Fechar')
+  await b.locator('.heading').filter({hasText:'Online — 2'}).waitFor()
+  const forbidden=await b.evaluate(async()=> (await fetch('/api/radmin',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"enabled":false}'})).status)
+  assert.equal(forbidden,403)
+  await b.fill('textarea','Teste VPN')
+  await b.locator('textarea').press('Enter')
+  await a.getByText('Teste VPN',{exact:true}).waitFor()
+  console.log('HTTPS, cadastro, bloqueio do controle remoto, presença e chat OK')
+  await call(a)
+  await call(b)
+  await Promise.all([incoming(a,'audio'),incoming(b,'audio')])
+  console.log('Pacotes de áudio recebidos nos dois sentidos OK')
+  for(const [p,q] of [[a,b],[b,a]]) {
+    await click(p,'Compartilhar tela')
+    await button(p,'Parar de compartilhar').waitFor()
+    await incoming(q,'video')
+    await q.waitForFunction(()=>document.querySelector('.share video')?.videoWidth>0)
+    await click(p,'Parar de compartilhar')
+    await q.locator('.share').waitFor({state:'detached'})
+  }
+  console.log('Tela sintética transmitida, decodificada e interrompida nos dois sentidos OK')
+  for (const p of [a,b]) await click(p,'Sair da chamada')
+  b.removeAllListeners('console')
+  await guest.instance.close()
+  const again=await start(guest.data)
+  await again.page.locator('.account').waitFor()
+  await again.page.getByText('Teste VPN',{exact:true}).waitFor()
+  await click(a,'Convidar amigos')
+  await click(a,'Parar hospedagem')
+  await button(a,'Hospedar via Radmin').waitFor()
+  await again.page.locator('.reconnect').waitFor()
+  console.log('Retorno sem reutilizar convite e encerramento pelo anfitrião OK')
+} finally { for (const instance of clients.reverse()) await instance.close().catch(()=>{}) }

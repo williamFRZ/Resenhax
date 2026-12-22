@@ -4,6 +4,7 @@ import { join, extname } from 'node:path'
 import { AccessToken } from 'livekit-server-sdk'
 import { openDatabase, ensure, field } from './db.mjs'
 import { accounts } from './accounts.mjs'
+import { hostVpn } from './radmin.mjs'
 import { realtime } from './realtime.mjs'
 
 const types = { '.js':'text/javascript', '.css':'text/css', '.html':'text/html',
@@ -26,7 +27,7 @@ async function payload(req) {
 }
 
 export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, bootstrap='',
-  title='Clube da Brasa', media } = {}) {
+  title='Clube da Brasa', media, radmin } = {}) {
   const local = !origin
   ensure(local ? host === '127.0.0.1' : /^https:\/\//.test(origin) && new URL(origin).origin === origin &&
     bootstrap.length >= 20, 'Use PUBLIC_ORIGIN em HTTPS sem barra final e BOOTSTRAP_CODE de pelo menos 20 caracteres.')
@@ -37,7 +38,12 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
   }
   const db = openDatabase(file)
   const auth = accounts(db, { local, bootstrap, title })
-  const validOrigin = req => req.headers.origin === origin && req.headers.host === new URL(origin).host
+  let vpn, changing=false, closing=false
+  const guestAuth = local && radmin ? accounts(db,{local:false,title,bootstrap:''}) : null
+  const requestOrigin = req => req.socket.encrypted ? vpn?.origin : origin
+  const validOrigin = req => !!requestOrigin(req) && req.headers.origin === requestOrigin(req) &&
+    req.headers.host === new URL(requestOrigin(req)).host
+  const session = req => (req.socket.encrypted ? guestAuth : auth)?.session(req)
   const rates = new Map()
   function rate(key, max, ms=60000) {
     const now = Date.now()
@@ -50,15 +56,21 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       res.writeHead(status, { 'Content-Type':'application/json; charset=utf-8' })
       res.end(JSON.stringify(data))
     }
-    const mediaConnect = media ? ' ' + media.url + ' ' + media.url.replace(/^ws/,'http') : ''
-    res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' " + origin.replace(/^http/,'ws') + mediaConnect)
+    const guest = !!req.socket.encrypted
+    const site = requestOrigin(req)
+    if (!site) return res.destroy()
+    const account = guest ? guestAuth : auth
+    const call = vpn?.media || media
+    const mediaUrl = guest ? vpn.signal : call?.url
+    const mediaConnect = mediaUrl ? ' ' + mediaUrl + ' ' + mediaUrl.replace(/^ws/,'http') : ''
+    res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' " + site.replace(/^http/,'ws') + mediaConnect)
     res.setHeader('X-Content-Type-Options','nosniff')
     res.setHeader('Referrer-Policy','no-referrer')
     res.setHeader('Cross-Origin-Resource-Policy','same-origin')
     res.setHeader('Cache-Control','no-store')
     try {
-      ensure(req.headers.host === new URL(origin).host, 'Servidor incorreto.', 403)
-      const url = new URL(req.url, origin)
+      ensure(req.headers.host === new URL(site).host, 'Servidor incorreto.', 403)
+      const url = new URL(req.url, site)
       const path = url.pathname
       const post = req.method === 'POST'
       ensure(req.method === 'GET' || post, 'Método inválido.', 405)
@@ -73,14 +85,17 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         return res.end(bytes)
       }
       if (post) ensure(validOrigin(req), 'Origem inválida.', 403)
-      const s = auth.session(req)
-      if (!post && path === '/api/state') return json({ ...auth.info(), media:!!media,
+      const s = session(req)
+      if (!post && path === '/api/state') return json({ ...account.info(), media:!!call,
+        vpn:!!vpn, canHost:!!(local && radmin && !guest && s && db.member(s.user).owner),
+        ...(local && !guest && vpn && s && db.member(s.user).owner ? {address:vpn.address} : {}),
         ...(s ? { me:s.user, members:db.members(), channels:db.channels() } : {}) })
       if (post && (path === '/api/login' || path === '/api/register')) {
         const ip = local ? req.socket.remoteAddress : req.headers['x-real-ip'] || req.socket.remoteAddress
         rate('auth:' + ip, 20)
         rate('auth-all', 120)
-        const user = await auth.authenticate(path, await payload(req), res, s)
+        if (guest) ensure(!account.info().first,'Configure o administrador no PC anfitrião.',403)
+        const user = await account.authenticate(path, await payload(req), res, s)
         if (s) hub.revoke(s.hash)
         hub.broadcast({ type:'member', user })
         return json({ id:user.id })
@@ -102,13 +117,36 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       rate('post:' + user.id, 150)
       const body = await payload(req)
       if (path === '/api/logout') {
-        auth.logout(res,s)
+        account.logout(res,s)
+        if (!guest && user.owner && vpn) { vpn.stop(); vpn=null }
         hub.revoke(s.hash)
         return json({})
       }
+      if (path === '/api/radmin') {
+        ensure(local && radmin && !guest && user.owner, 'Somente o administrador neste PC pode hospedar.',403)
+        ensure(!changing && !closing, 'Aguarde a mudança de servidor.',409)
+        ensure(typeof body.enabled === 'boolean','Escolha se quer hospedar.')
+        changing=true
+        try {
+          if (body.enabled && !vpn) {
+            try {
+              const host = await hostVpn(radmin,http)
+              if (closing || !session(req)) { host.stop(); return res.destroy() }
+              vpn=host
+            } catch(e) {
+              ensure(false, e.message.startsWith('Ligue o Radmin') ? e.message :
+                'Não foi possível hospedar. Confira o Radmin e as portas 4391, 4392 e 7882.',503)
+            }
+          } else if (!body.enabled && vpn) { vpn.stop(); vpn=null }
+          return json({enabled:!!vpn})
+        } finally { changing=false }
+      }
       if (path === '/api/invite' || path === '/api/channel') {
         ensure(user.owner, 'Só a pessoa que criou o servidor pode fazer isso.', 403)
-        if (path === '/api/invite') return json(auth.invite())
+        if (path === '/api/invite') {
+          const invite = auth.invite()
+          return json({ ...invite, ...(vpn ? {address:vpn.address} : {}) })
+        }
         const kind = body.kind
         ensure(['text','voice'].includes(kind), 'Escolha o tipo de canal.')
         let label = field(body.name,2,26,'O canal').replace(/\s+/g,' ')
@@ -129,10 +167,10 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         const channel = db.get('SELECT * FROM channels WHERE id=?',number(body.channel))
         ensure(channel && channel.kind === (path === '/api/call'?'voice':'text'), 'Canal inválido.')
         if (channel.kind === 'voice') {
-          ensure(media, 'Configure o LiveKit para ativar as chamadas.', 503)
-          const token = new AccessToken(media.key, media.secret, { identity:String(user.id), name:user.name, ttl:180 })
+          ensure(call, 'Configure o LiveKit para ativar as chamadas.', 503)
+          const token = new AccessToken(call.key, call.secret, { identity:String(user.id), name:user.name, ttl:180 })
           token.addGrant({ roomJoin:true, room:'brasa-' + channel.id, canPublish:true, canSubscribe:true, canPublishData:false })
-          return json({ url:media.url, token:await token.toJwt() })
+          return json({ url:mediaUrl, token:await token.toJwt() })
         }
         const text = field(body.text,1,2000,'A mensagem')
         const reply = number(body.reply) || null
@@ -171,12 +209,14 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       json({ error:err.status ? err.message : 'O servidor não conseguiu concluir a ação.' }, err.status || 500)
     }
   })
-  const hub = realtime(http, db, validOrigin, auth.session)
+  const hub = realtime(http, db, validOrigin, session)
   try {
     await new Promise((resolve,reject) => http.once('error',reject).listen(port,host,resolve))
     origin ||= 'http://127.0.0.1:' + http.address().port
   } catch (err) { hub.stop(); db.close(); throw err }
   return { origin, async close() {
+    closing=true
+    vpn?.stop()
     hub.stop()
     await new Promise(resolve => { http.close(resolve); http.closeAllConnections() })
     db.close()

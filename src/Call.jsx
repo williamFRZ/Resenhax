@@ -53,7 +53,7 @@ export function useCall(report, send, connected) {
     } catch(e) {
       if (current === seq.current) {
         leave()
-        report(e.message.includes('Configure')?e.message:'Não foi possível entrar na chamada. Confira a conexão com o LiveKit.')
+        report(e.message.includes('Configure')?e.message:'Não foi possível entrar. Se usa Radmin, confira a VPN e as portas TCP 4392 e UDP 7882 do anfitrião.')
       }
     }
   }
@@ -72,7 +72,9 @@ export function useCall(report, send, connected) {
         if (deaf) await room.startAudio()
       }
       if (type==='cam') await local.setCameraEnabled(!local.isCameraEnabled)
-      if (type==='screen') await local.setScreenShareEnabled(!local.isScreenShareEnabled,{audio:false})
+      if (type==='screen') await local.setScreenShareEnabled(!local.isScreenShareEnabled,{
+        audio:false,resolution:{width:1280,height:720,frameRate:15},contentHint:'detail'
+      },{screenShareEncoding:{maxBitrate:1500000,maxFramerate:15}})
     } catch(e) {
       if (type==='screen') report('A tela não foi compartilhada.')
       else report(e.name === 'NotFoundError'?'Dispositivo não encontrado. Confira o que está conectado.':'Verifique as permissões do microfone e da câmera.')

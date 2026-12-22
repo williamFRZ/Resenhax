@@ -28,7 +28,20 @@ for (const [pkg,item] of Object.entries(lock.packages)){
 }
 copyFileSync('bin/LICENSE',join(notices,'livekit-server.txt'))
 copyFileSync('desktop/protobuf-LICENSE.txt',join(notices,'protobuf.txt'))
-writeFileSync(join(out,'LEIA-ME.txt'),'Brasa 0.1 para Windows x64\r\n\r\nExtraia a pasta inteira e execute Brasa.exe.\r\nA primeira conta administra o servidor local. Use a engrenagem para trocar a foto.\r\nNo modo local, os convites só funcionam no mesmo PC. Para entrar no servidor do grupo, use Trocar servidor na tela de entrada e cole o link HTTPS de confiança.\r\nPara voltar ao modo local, pressione Ctrl+Shift+L no aplicativo.\r\nEsta versão de teste não tem assinatura digital nem atualização automática.\r\n')
+copyFileSync('desktop/Firewall-Radmin.ps1',join(out,'Firewall-Radmin.ps1'))
+copyFileSync('docs/RADMIN.md',join(out,'RADMIN.md'))
+writeFileSync(join(out,'LEIA-ME.txt'),[
+  'WE: Call ERA 0.2 | Windows x64',
+  '',
+  'Feche a versão anterior, extraia a pasta inteira e abra Brasa.exe.',
+  'Radmin VPN: todos entram na mesma rede privada. O anfitrião mantém o PC e o app ligados.',
+  'Anfitrião: crie ou use a primeira conta local. Abra Convidar amigos > Hospedar via Radmin > Gerar convite Radmin.',
+  'Convidado: clique em Entrar via Radmin ou trocar servidor. Cole o convite recebido em particular. Crie sua conta.',
+  'Entrem em Fogueira e ativem o microfone. Compartilhar tela transmite o monitor escolhido sem o áudio do jogo.',
+  'Para trocar a foto, clique na engrenagem. Ctrl+Shift+L volta ao servidor local.',
+  'Veja RADMIN.md para mais detalhes, inclusive as regras de firewall opcionais e como removê-las.',
+  'Esta versão de teste não tem assinatura digital nem atualização automática.'
+].join('\r\n')+'\r\n')
 const zip=join(dirname(out),basename(out)+'-Windows-x64.zip')
 execFileSync('tar.exe',['-a','-cf',zip,'-C',out,'.'],{windowsHide:true})
 console.log(zip)

@@ -88,3 +88,13 @@ dialog code{user-select:all;display:block;margin:0 0 16px;color:#ffc09c;backgrou
 @media(max-width:1000px){.login{grid-template-columns:50% 50%}}
 @media(max-width:760px){.login{display:block;position:relative;overflow:auto}.landscape{height:clamp(120px,24vh,220px);background-position:50% 69%}.landscape .brand{top:18px;left:22px;font-size:25px}.landscape .brand img{width:31px;height:34px}.login-form{padding:28px 24px}.login-form p:not(.error){margin-bottom:20px}h1{font-size:29px}}
 @media(max-height:680px){.login-form{padding-block:20px}.server-hint{margin-top:14px}.login-form p:not(.error){margin:5px 0 14px}.login .photo-control{margin-bottom:15px}.login .stack{gap:14px}.login .eyebrow{margin-bottom:9px}}
+
+.vpn-card{background:#292832;padding:16px;border:1px solid #403f4d;border-radius:14px;margin-bottom:18px}
+.vpn-card b{display:flex;align-items:center;gap:9px;font-size:15px}
+.vpn-card b svg{color:var(--accent);width:19px}
+.vpn-card.active b,.vpn-card.active b svg{color:var(--green)}
+.vpn-card p:not(.error){margin:9px 0 13px;font-size:13px;line-height:1.48}
+.address{font-size:13px;margin-top:16px;color:var(--muted)}
+.address summary{cursor:pointer}
+.address .copy{margin-top:10px}
+.copy{margin-bottom:10px}.copy input{min-width:0}
