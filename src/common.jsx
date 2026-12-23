@@ -75,14 +75,14 @@ export function Modal({title, close, children, cls=''}) {
     </section>
   </dialog>
 }
-export function Avatar({user, size=40, online, photo}) {
+export function Avatar({user, size=40, online, photo, placeholder=false}) {
   const raw = photo ?? user?.avatar ?? 0
   let src = getPreset(raw)?.src ?? defaultAvatar.src
   if (typeof raw === 'string') src=raw
   else if (raw > 8) src='/api/gallery/'+raw
   else if (raw === -1 && user) src='/api/photo/'+user.id+'?v='+user.version
   return <span className="avatar" style={{width:size,height:size}} role="img" aria-label={'Avatar de ' + (user?.name || 'perfil')}>
-    <img src={src} alt=""/>
+    {placeholder ? <span className="avatar-placeholder"/> : <img src={src} alt=""/>}
     {online != null && <i className={'status-dot ' + (online?'':'away')}/>}
   </span>
 }

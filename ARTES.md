@@ -4,7 +4,7 @@ O recurso integrado **Imagegen** gerou as duas ilustrações. Os arquivos origin
 
 ## Acampamento
 
-[public/acampamento.png](public/acampamento.png) foi a arte original da tela de entrada e da capa da comunidade.
+[docs/artes/acampamento.png](docs/artes/acampamento.png) foi a arte original da tela de entrada e da capa da comunidade.
 
 **Prompt usado**
 
@@ -15,7 +15,7 @@ Composition: centered campfire at x=52%, y=70%, three small friends clearly read
 
 ## Avatares
 
-[public/personagens.png](public/personagens.png) contém os nove perfis da primeira versão. A coleção atual usa retratos quadrados individuais em `public/avatars/`, exibidos com recorte circular no seletor.
+[docs/artes/personagens.png](docs/artes/personagens.png) contém os nove perfis da primeira versão. A coleção atual usa retratos quadrados individuais em `public/avatars/`, exibidos com recorte circular no seletor.
 
 **Prompt usado**
 

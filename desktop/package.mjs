@@ -38,7 +38,7 @@ writeFileSync(join(out,'LEIA-ME.txt'),[
   'Anfitrião: crie ou use a primeira conta local. Abra Convidar amigos > Hospedar via Radmin > Gerar convite Radmin.',
   'Convidado: clique em Entrar via Radmin ou trocar servidor. Cole o convite recebido em particular. Crie sua conta.',
   'Entrem em Fogueira e ativem o microfone. Compartilhar tela transmite o monitor escolhido sem o áudio do jogo.',
-  'Galeria: clique na engrenagem > Alterar foto. O administrador pode adicionar avatares nas abas Galera e Memes.',
+  'Galeria: clique na engrenagem > Alterar foto. Escolha um dos avatares da coleção.',
   'Para trocar a foto, clique na engrenagem. Ctrl+Shift+L volta ao servidor local.',
   'Veja RADMIN.md para mais detalhes, inclusive as regras de firewall opcionais e como removê-las.',
   'Esta versão de teste não tem assinatura digital nem atualização automática.'

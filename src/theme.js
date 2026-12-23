@@ -7,7 +7,7 @@ const THEME_COLORS = {
   dark: '#071728',
 }
 
-export function getStoredTheme() {
+function getStoredTheme() {
   try {
     return localStorage.getItem(STORAGE_KEY) === 'dark' ? 'dark' : 'light'
   } catch {
@@ -15,7 +15,7 @@ export function getStoredTheme() {
   }
 }
 
-export function applyTheme(theme) {
+function applyTheme(theme) {
   const next = theme === 'dark' ? 'dark' : 'light'
   const root = document.documentElement
   root.dataset.theme = next
@@ -25,7 +25,6 @@ export function applyTheme(theme) {
   try {
     localStorage.setItem(STORAGE_KEY, next)
   } catch {}
-  return next
 }
 
 // Apply stored theme before initial React mount to avoid flicker.

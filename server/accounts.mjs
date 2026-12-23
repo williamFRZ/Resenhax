@@ -53,14 +53,15 @@ export function accounts(db, { local, bootstrap, title }) {
     return db.member(id)
   }
   function update(user, body) {
-    const display = name(body.name)
-    const bio = field(body.bio, 0, 80, 'O status')
+    const avatarOnly = body.avatar !== undefined && body.name === undefined && body.bio === undefined
+    const display = avatarOnly ? null : name(body.name)
+    const bio = avatarOnly ? null : field(body.bio, 0, 80, 'O status')
     if (body.avatar !== undefined) {
       const shared = Number.isSafeInteger(body.avatar) && body.avatar > 8
       if (shared) ensure(db.get('SELECT id FROM gallery WHERE id=?',body.avatar-8),
         'Este avatar saiu da galeria. Escolha outro.',404)
       const [avatar, image] = shared ? [body.avatar,null] : picture(body.avatar)
-      db.run('UPDATE users SET name=?,bio=?,avatar=?,image=?,version=version+1 WHERE id=?',
+      db.run('UPDATE users SET name=COALESCE(?,name),bio=COALESCE(?,bio),avatar=?,image=?,version=version+1 WHERE id=?',
         display, bio, avatar, image, user.id)
     } else {
       db.run('UPDATE users SET name=?,bio=? WHERE id=?', display, bio, user.id)

@@ -1,10 +1,15 @@
-import React, { useEffect, useState, useRef, useLayoutEffect } from 'react'
-import { X, SendHorizontal, SmilePlus, Reply, Pencil, Trash2, Hash, UserRoundPlus, Volume2, Check, Smile, ChevronDown } from 'lucide-react'
+import React, { useEffect, useState, useRef, useLayoutEffect, useMemo } from 'react'
+import { X, SendHorizontal, SmilePlus, Reply, Pencil, Trash2, UserRoundPlus, Volume2, Check, Smile, ChevronDown } from 'lucide-react'
 import { Avatar, api, Icon, Modal, reactions, upsert } from './common'
 
+const dateTime = new Intl.DateTimeFormat('pt-BR',{year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'})
+const time = new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit'})
+const day = new Intl.DateTimeFormat('pt-BR')
+const longDate = new Intl.DateTimeFormat('pt-BR',{day:'numeric',month:'long',year:'numeric'})
+
 function Clock({ts}) {
-  return <time dateTime={new Date(ts).toISOString()} title={new Date(ts).toLocaleString('pt-BR')}>
-    {new Date(ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
+  return <time dateTime={new Date(ts).toISOString()} title={dateTime.format(ts)}>
+    {time.format(ts)}
   </time>
 }
 function textParts(text) {
@@ -62,12 +67,12 @@ function Welcome({channel, me, invite, firstVoice, call}) {
     </div>
   </div>
 }
-function dateKey(ts) {return new Date(ts).toLocaleDateString('pt-BR')}
+const dateKey = ts => day.format(ts)
 function dateLabel(ts) {
   if (dateKey(ts)===dateKey(Date.now())) return 'Hoje'
   const yesterday = new Date(); yesterday.setDate(yesterday.getDate()-1)
   if (dateKey(ts)===dateKey(yesterday)) return 'Ontem'
-  return new Date(ts).toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'})
+  return longDate.format(ts)
 }
 
 export function Chat({channel, me, people, search, reset, online, send, receive, report, onUser, ...opts}) {
@@ -158,7 +163,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
       area.current.style.height=Math.min(area.current.scrollHeight,120)+'px'
     }
   },[draft,q])
-  const byId=Object.fromEntries(messages.map(m=>[m.id,m]))
+  const byId = useMemo(()=>Object.fromEntries(messages.map(m=>[m.id,m])),[messages])
   return <div className={'chat ' + (opts.call.expanded?'hide':'')}>
     {q && <div className="filter">Busca em #{channel.name}<button onClick={reset}>Limpar busca <X/></button></div>}
     <div className="scroller" ref={scroller} onScroll={e=>{const n=e.target;if(n.scrollHeight-n.scrollTop-n.clientHeight<60)newBelow(false)}}>

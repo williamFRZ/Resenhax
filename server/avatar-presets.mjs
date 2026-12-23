@@ -66,6 +66,8 @@ export const presets = [
   [-55, 'Gorila', 'gorila'],
 ].map(([avatar, label, slug]) => ({avatar, label, src:'/avatars/'+slug+'.png'}))
 
-const byCode = new Map(presets.map(preset => [preset.avatar, preset]))
+export const sadAvatar = { avatar:-56, label:'to triste', src:'/avatars/to-triste.png' }
+
+const byCode = new Map([...presets,sadAvatar].map(preset => [preset.avatar, preset]))
 export const defaultAvatar = presets[0]
 export const getPreset = code => byCode.get(code)

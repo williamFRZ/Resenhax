@@ -89,7 +89,7 @@ async function load(address) {
   } finally {clearTimeout(timer)}
   if (!preview) {
     win.show()
-    win.webContents.on('before-input-event',(event,input)=>{
+    win.webContents.on('before-input-event',(_event,input)=>{
       if(input.type==='keyDown' && input.control && input.shift && input.code==='KeyL' && remote)change('')
     })
   }
@@ -141,7 +141,7 @@ function setupSecurity(){
     try {
       const source=origin
       const screens=await desktopCapturer.getSources({ types:['screen'],thumbnailSize:{width:0,height:0} })
-      const result=await dialog.showMessageBox(win,{type:'question',buttons:['Cancelar',...screens.map((s,i)=>'Tela '+(i+1))],
+      const result=await dialog.showMessageBox(win,{type:'question',buttons:['Cancelar',...screens.map((_,i)=>'Tela '+(i+1))],
         defaultId:0,cancelId:0,message:'Compartilhar uma tela inteira?',detail:source+'\nTudo o que estiver visível na tela escolhida será transmitido, inclusive notificações. O áudio do computador ficará de fora.'})
       const chosen=screens[result.response-1]
       respond(chosen && source===origin?{video:chosen}:null)

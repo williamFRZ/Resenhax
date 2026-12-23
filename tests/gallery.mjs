@@ -1,9 +1,10 @@
 import { chromium } from 'playwright'
+import jpeg from 'jpeg-js'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { mkdir } from 'node:fs/promises'
 import { serve } from '../server/app.mjs'
-import { presets } from '../server/avatar-presets.mjs'
+import { presets, sadAvatar } from '../server/avatar-presets.mjs'
 
 await mkdir('test-results',{recursive:true})
 const app=await serve({port:0,file:':memory:',dist:resolve('dist')})
@@ -19,7 +20,14 @@ async function join(user,invite='') {
   await p.goto(app.origin+(invite?'#convite='+invite:''))
   await p.locator('.login-form').waitFor()
   assert.equal(await p.title(),'Resenhax')
-  if (!invite) await shot(p,'resenhax-login')
+  if (!invite) {
+    await shot(p,'resenhax-login')
+    await click(p,'Alterar foto de perfil')
+    const picker=p.getByRole('dialog',{name:'Foto de perfil'})
+    assert.equal(await picker.locator('input[type=file]').count(),0)
+    await click(p,'FrEZ')
+    await click(p,'Usar esta foto')
+  }
   await p.fill('[name=username]',user)
   await p.fill('[name=password]','somente-para-teste')
   await p.locator('form .primary').click()
@@ -32,43 +40,82 @@ async function edit(p){
 }
 try {
   const owner=await join('luna')
+  await owner.locator('.account img[src="/avatars/frez.png"]').waitFor()
   await click(owner,'Convidar amigos')
   await click(owner,'Gerar código')
   const code=await owner.getByLabel('Convite',{exact:true}).inputValue()
   await click(owner,'Fechar')
   const guest=await join('leo',code)
-  await edit(owner)
-  await owner.waitForFunction((expected)=>{
-    const portraits=[...document.querySelectorAll('.avatar-grid img')]
-    return portraits.length===expected && portraits.every(img=>img.naturalWidth===512 && img.naturalHeight===512)
-  }, presets.length)
-  await shot(owner,'resenhax-perfil')
-  await click(owner,'Galera')
-  await shot(owner,'resenhax-galera')
-  await click(owner,'Memes')
-  await edit(guest)
-  await click(guest,'Memes')
-  assert.equal(await guest.locator('.add-shared').count(),0)
-  await owner.locator('.add-shared input').setInputFiles('public/acampamento.png')
-  await owner.getByLabel('Nome do avatar').fill('Acampamento')
-  await click(owner,'Adicionar')
-  await click(guest,'Acampamento')
-  await guest.waitForFunction(()=>document.querySelector('.picker-head img')?.naturalWidth===256)
-  await shot(guest,'resenhax-memes')
+  const image='data:image/jpeg;base64,'+jpeg.encode({width:256,height:256,data:Buffer.alloc(256*256*4,140)}).data.toString('base64')
+  const response=await owner.request.post(app.origin+'/api/gallery',{headers:{origin:app.origin},data:{category:'meme',label:'Avatar antigo',image}})
+  assert.ok(response.ok(),await response.text())
+  const {avatar}=await response.json()
+  const profile=await guest.request.post(app.origin+'/api/profile',{headers:{origin:app.origin},data:{name:'Leo',bio:'Em jogo',avatar}})
+  assert.ok(profile.ok(),await profile.text())
+  const current=guest.locator('.account img[src="/api/gallery/'+avatar+'"]')
+  await current.waitFor()
+
+  for (const page of [owner,guest]) {
+    await edit(page)
+    const picker=page.getByRole('dialog',{name:'Foto de perfil'})
+    assert.equal(await picker.locator('input[type=file]').count(),0)
+    assert.equal(await picker.getByRole('group',{name:'Coleções'}).count(),0)
+    assert.equal(await picker.getByRole('button',{name:'Avatar antigo',exact:true}).count(),0)
+    assert.deepEqual(await picker.locator('.choose').evaluateAll(choices=>choices.map(choice=>choice.getAttribute('aria-label'))),
+      presets.map(preset=>preset.label))
+  }
+  const picker=guest.getByRole('dialog',{name:'Foto de perfil'})
+  assert.equal(await picker.locator('.picker-head img').getAttribute('src'),'/api/gallery/'+avatar)
   await click(guest,'Usar esta foto')
   await click(guest,'Salvar alterações')
-  await guest.locator('.account img').waitFor()
   await guest.reload()
-  await guest.locator('.account img').waitFor()
-  await click(owner,'Remover Acampamento')
-  await click(owner,'Remover')
-  await guest.locator('.account img[src="/avatars/kholt.png"]').waitFor()
+  await current.waitFor()
+
   await edit(guest)
-  const latestPreset = presets.at(-1)
+  const grid=picker.locator('.avatar-grid')
+  const images=grid.locator('img')
+  await images.first().waitFor()
+  assert.ok(await images.count()<presets.length)
+  await shot(guest,'resenhax-perfil')
+  for (const preset of presets) {
+    const choice=grid.getByRole('button',{name:preset.label,exact:true})
+    await choice.scrollIntoViewIfNeeded()
+    await choice.locator('img').waitFor()
+  }
+  await guest.waitForFunction(expected=>{
+    const portraits=[...document.querySelectorAll('.avatar-grid img')]
+    return portraits.length===expected && portraits.every(img=>img.naturalWidth===512 && img.naturalHeight===512)
+  },presets.length)
+  const latestPreset=presets.at(-1)
   await click(guest,latestPreset.label)
   await click(guest,'Usar esta foto')
   await click(guest,'Salvar alterações')
   await guest.reload()
-  await guest.locator('.account img[src="' + latestPreset.src + '"]').waitFor()
-  console.log('Galeria, recorte, sincronização, seleção, persistência e remoção OK')
+  await guest.locator('.account img[src="'+latestPreset.src+'"]').waitFor()
+  await owner.getByRole('dialog',{name:'Foto de perfil'}).getByRole('button',{name:'Fechar',exact:true}).click()
+  await owner.getByRole('dialog',{name:'Meu perfil'}).getByRole('button',{name:'Fechar',exact:true}).click()
+  await click(guest,'Editar perfil')
+  const editor=guest.getByRole('dialog',{name:'Meu perfil'})
+  await editor.getByRole('textbox',{name:'Status'}).fill('Ainda não salvo')
+  const saveAvatar=guest.waitForResponse(r=>new URL(r.url()).pathname==='/api/profile' && r.request().method()==='POST')
+  await click(guest,sadAvatar.label)
+  assert.ok((await saveAvatar).ok())
+  const sadImage='img[src="'+sadAvatar.src+'"]'
+  await editor.locator('.photo-sample '+sadImage).waitFor()
+  await owner.locator('.members .person').filter({hasText:'Leo'}).locator(sadImage).waitFor()
+  await guest.waitForFunction(src=>{
+    const picture=document.querySelector('.photo-sample img')
+    return picture?.getAttribute('src')===src && picture.naturalWidth===512 && picture.naturalHeight===512
+  },sadAvatar.src)
+  assert.equal(await editor.getByRole('textbox',{name:'Status'}).inputValue(),'Ainda não salvo')
+  await guest.reload()
+  await guest.locator('.account '+sadImage).waitFor()
+  await edit(guest)
+  assert.equal(await picker.getByRole('button',{name:sadAvatar.label,exact:true}).count(),0)
+  await click(guest,'FrEZ')
+  await click(guest,'Usar esta foto')
+  assert.equal(await editor.getByRole('textbox',{name:'Status'}).inputValue(),'Em jogo')
+  await click(guest,'Salvar alterações')
+  await guest.locator('.account img[src="/avatars/frez.png"]').waitFor()
+  console.log('Avatares predefinidos, compatibilidade e troca instantânea com “to triste” OK')
 } finally { await browser.close(); await app.close() }

@@ -84,7 +84,6 @@ function NewChannel({kind,close,change}) {
 
 function Room({state,refresh,theme,toggleTheme}) {
   const [members,setMembers]=useState(state.members)
-  const [gallery,setGallery]=useState(state.gallery || [])
   const [channels,setChannels]=useState(state.channels)
   const [current,choose]=useState(channels[0].id)
   const [peers,presence]=useState([])
@@ -109,13 +108,12 @@ function Room({state,refresh,theme,toggleTheme}) {
   useEffect(()=>{
     if (location.hash) history.replaceState(null,'','/')
     let active=true, retry, backoff=750
-    const ws=async()=>{
+    const ws=()=>{
       if (!active) return
       const conn = socket.current=new WebSocket(location.origin.replace(/^http/,'ws')+'/events')
       conn.onmessage=e=>{
         if(!active)return
         const data=JSON.parse(e.data)
-        if(data.gallery) setGallery(data.gallery)
         if(data.type==='sync'){setMembers(data.members);setChannels(data.channels);connect(true);backoff=750}
         if(data.type==='channels')setChannels(data.channels)
         if(data.type==='member')setMembers(prev=>upsert(prev,data.user))
@@ -207,7 +205,7 @@ function Room({state,refresh,theme,toggleTheme}) {
         })}
       </div>
     </aside>}
-    {modal==='profile' && <Profile gallery={gallery} user={me} updated={u=>setMembers(old=>upsert(old,u))} report={report} logout={logout} close={close}/>}
+    {modal==='profile' && <Profile user={me} updated={u=>setMembers(old=>upsert(old,u))} report={report} logout={logout} close={close}/>}
     {modal==='invite' && <Invite state={state} inCall={!!call.channel} close={close}/>}
     {modal==='member' && details && <Modal title="Perfil" close={close} cls="detail">
       <Avatar user={details} size={128} online={!!status[detail]}/>
