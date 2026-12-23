@@ -8,7 +8,7 @@ Documento de referência rápida com tudo o que foi implementado, empacotado, pu
 
 - **Pasta local:** `C:\Users\Usuário\Desktop\Resenhax\WE-Call-ERA`
 - **Remoto GitHub:** https://github.com/williamFRZ/WE-Call-ERA.git (branch `main`)
-- **Versão atual (`package.json`):** `0.3.1`
+- **Versão atual (`package.json`):** `0.3.2`
 - **Dependências instaladas:** `npm.cmd ci` concluído (`node_modules/` populado, inclusive `electron` e `livekit-server.exe` em `bin/`).
 
 ---
