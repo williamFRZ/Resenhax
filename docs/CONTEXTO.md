@@ -8,7 +8,7 @@ Documento de referência rápida com tudo o que foi implementado, empacotado, pu
 
 - **Pasta local:** `C:\Users\Usuário\Desktop\Resenhax\WE-Call-ERA`
 - **Remoto GitHub:** https://github.com/williamFRZ/WE-Call-ERA.git (branch `main`)
-- **Versão atual (`package.json`):** `0.3.0`
+- **Versão atual (`package.json`):** `0.3.1`
 - **Dependências instaladas:** `npm.cmd ci` concluído (`node_modules/` populado, inclusive `electron` e `livekit-server.exe` em `bin/`).
 
 ---
@@ -42,7 +42,7 @@ Mantendo a disposição de painéis estilo Discord (barra lateral de canais/sala
 
 ---
 
-## 4. Coleção de Avatares (Total: 57 em `public/avatars/`)
+## 4. Coleção de Avatares (Total: 63 em `public/avatars/`)
 
 Todos os arquivos foram convertidos para **PNG 512×512** e registrados em `server/avatar-presets.mjs`:
 
@@ -50,6 +50,7 @@ Todos os arquivos foram convertidos para **PNG 512×512** e registrados em `serv
 - **Lote 1 (`-22` a `-25`):** Davy Jones, Clovis, Vinicius Silva, Raulzito.
 - **Lote 2 (`-26` a `-39`):** Leozin React, John Leivas, Fit Girl, Raluca, Diggo, Pisca, Quem Gozou Isto, Renan Play, MW Informática, Boto BC, Vitor e Leo, Paitroll, Sr Wilson, Ana Tarouco.
 - **Lote 3 (`-40` a `-49`):** Yoseba Jartangas, Charlie K., CR7, Assoprapicas, Luis Sosia, Pete Magrela, Damiani, ID Postada, Adolf Rifler Baiano, Vito Polaroid *(imagens não quadradas foram recortadas em 1:1 antes de redimensionar)*.
+- **Lote 4 (`-50` a `-55`):** Triz, Tucano, Djonga, Peruano, Chilling at the Tikki e Gorila. As imagens foram recortadas em 1:1 antes de redimensionar.
 
 ---
 
@@ -62,7 +63,7 @@ Todos os arquivos foram convertidos para **PNG 512×512** e registrados em `serv
     - `Resenhax-Windows-x64.zip.sha256` (`91` bytes) — https://github.com/williamFRZ/WE-Call-ERA/releases/download/v0.3.0/Resenhax-Windows-x64.zip.sha256
 - **Build local gerado:** `release/Resenhax-1798005746467/Resenhax.exe` (`250.922.496` bytes) e `release/Resenhax-1798005746467-Windows-x64.zip`.
 
-> **Atenção:** O release `v0.3.0` e o `.exe` empacotado acima foram gerados no commit `9e242d0` (**47 avatares** + tema Frutiger Aero). Os **10 personagens do Lote 3** (commit `2146503`, totalizando **57 avatares**) já estão na branch `main`, mas ainda não foram reempacotados em um novo `.exe`/release.
+> O pacote de teste da [v0.3.1](https://github.com/williamFRZ/WE-Call-ERA/releases/tag/v0.3.1) inclui os lotes 3 e 4, com **63 avatares**. O pacote anterior da `v0.3.0`, gerado no commit `9e242d0`, contém **47 avatares** e o tema Frutiger Aero.
 
 ---
 
@@ -72,11 +73,11 @@ Todos os arquivos foram convertidos para **PNG 512×512** e registrados em `serv
 - `npm.cmd run build`: build Vite (`dist/`) concluído sem erros.
 - `node tests/desktop.mjs` com `BRASA_TEST_EXE` apontando para o `Resenhax.exe` empacotado: janela, cadastro, mensagem, sala de voz (áudio/câmera simulados) e persistência após reabrir validados com sucesso.
 - Inspeção visual no Electron (modo claro, modo escuro, seletor de avatares e quadro intermediário da transição de 2s): concluída sem erros no console (`ERRORS: []`).
-- *(Observação: `node tests/gallery.mjs` não foi executado porque o binário do Chromium do Playwright não está instalado — requer `npx playwright install chromium`.)*
+- Na atualização com 63 avatares, `node tests/gallery.mjs` passou com o Chromium disponível na máquina. O teste conferiu as 63 imagens de 512 × 512, a seleção de Gorila e a persistência após recarregar.
 
 ---
 
 ## 7. Próximos Passos Sugeridos
 
 1. Realizar os primeiros testes reais entre amigos pelo **Radmin VPN** (seguir `docs/RADMIN.md`).
-2. Quando quiser incluir os 10 personagens do commit `2146503` no executável distribuível, rodar `npm.cmd run package:win` e publicar um novo release (ex.: `v0.3.1`) no GitHub.
+2. Coletar o retorno dos testes da v0.3.1 com a coleção de 63 avatares.

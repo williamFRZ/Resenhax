@@ -1,6 +1,6 @@
 # Resenhax
 
-**Versão 0.3 para Windows x64.** O antigo WE: Call ERA agora é Resenhax. A pasta de dados continua a mesma para preservar contas, histórico e convites.
+**Versão 0.3.1 para Windows x64.** O antigo WE: Call ERA agora é Resenhax. A pasta de dados continua a mesma para preservar contas, histórico e convites.
 
 Aplicativo privado de mensagens, voz e vídeo em português. O pacote é para Windows x64 e foi pensado para um grupo de até dez amigos no Brasil. O aplicativo e o navegador compartilham a mesma interface. Cada instalação administra uma comunidade.
 
@@ -17,7 +17,7 @@ Leia o [guia do Radmin](docs/RADMIN.md) antes de convidar pessoas. Ele explica c
 ## Abrir o aplicativo
 
 1. Extraia **Resenhax-Windows-x64.zip** por inteiro. Abra **Resenhax.exe** dentro da pasta extraída. Não é necessário instalar Node.js, Docker ou LiveKit para testar o pacote.
-2. Para testar no próprio PC, escolha uma foto ou um dos 57 avatares da coleção, defina o usuário e crie uma senha de 10 a 128 caracteres. O primeiro cadastro administra esse servidor. Guarde a senha, pois ainda não há recuperação por e-mail.
+2. Para testar no próprio PC, escolha uma foto ou um dos 63 avatares da coleção, defina o usuário e crie uma senha de 10 a 128 caracteres. O primeiro cadastro administra esse servidor. Guarde a senha, pois ainda não há recuperação por e-mail.
 3. Para trocar a foto, clique no seu nome no canto inferior esquerdo, escolha **Alterar foto** e carregue JPG, PNG ou WebP de até 8 MB. Arraste a imagem, ajuste o zoom, clique em **Usar esta foto** e finalize em **Salvar alterações**. Selecionar um dos avatares ilustrados substitui a foto enviada.
 4. Abra **#geral** e envie com Enter. Use Shift+Enter para pular linha. Passe o mouse sobre uma mensagem para responder, reagir ou editar. A busca filtra o canal atual.
 5. Clique na sala **Fogueira**. O microfone e a câmera começam desligados. Use os botões da chamada para ligá-los. No Windows, Ctrl+Shift+M alterna o microfone com o jogo em primeiro plano se o atalho estiver disponível. O compartilhamento de tela do aplicativo transmite o monitor escolhido sem o som do PC.
@@ -29,7 +29,7 @@ Leia o [guia do Radmin](docs/RADMIN.md) antes de convidar pessoas. Ele explica c
 
 ## Fotos e memes da turma
 
-Abra a engrenagem e escolha **Alterar foto**. A aba **Coleção** traz 57 retratos quadrados em estilo low poly com membros e memes da turma. Escolha o avatar, clique em **Usar esta foto** e finalize em **Salvar alterações**. Para uma foto pessoal, use **Enviar foto pessoal**. Ela ficará visível no seu perfil.
+Abra a engrenagem e escolha **Alterar foto**. A aba **Coleção** traz 63 avatares quadrados com membros, retratos low poly e memes da turma. Escolha o avatar, clique em **Usar esta foto** e finalize em **Salvar alterações**. Para uma foto pessoal, use **Enviar foto pessoal**. Ela ficará visível no seu perfil.
 
 Na aba **Galera** ou **Memes**, o administrador pode clicar em **Adicionar à galeria**, escolher o arquivo, ajustar o recorte e informar um apelido ou título. **Adicionar** publica o recorte para os membros da comunidade imediatamente. Os perfis podem usar o mesmo avatar. Excluir um item pelo ícone de lixeira devolve o avatar padrão a quem o usava.
 

@@ -64,10 +64,11 @@ try {
   await click(owner,'Remover')
   await guest.locator('.account img[src="/avatars/kholt.png"]').waitFor()
   await edit(guest)
-  await click(guest,'Rica Games')
+  const latestPreset = presets.at(-1)
+  await click(guest,latestPreset.label)
   await click(guest,'Usar esta foto')
   await click(guest,'Salvar alterações')
   await guest.reload()
-  await guest.locator('.account img[src="/avatars/rica-games.png"]').waitFor()
+  await guest.locator('.account img[src="' + latestPreset.src + '"]').waitFor()
   console.log('Galeria, recorte, sincronização, seleção, persistência e remoção OK')
 } finally { await browser.close(); await app.close() }

@@ -31,7 +31,7 @@ copyFileSync('desktop/protobuf-LICENSE.txt',join(notices,'protobuf.txt'))
 copyFileSync('desktop/Firewall-Radmin.ps1',join(out,'Firewall-Radmin.ps1'))
 copyFileSync('docs/RADMIN.md',join(out,'RADMIN.md'))
 writeFileSync(join(out,'LEIA-ME.txt'),[
-  'Resenhax 0.3 | Windows x64',
+  'Resenhax ' + lock.version + ' | Windows x64',
   '',
   'Feche a versão anterior, extraia a pasta inteira e abra Resenhax.exe.',
   'Radmin VPN: todos entram na mesma rede privada. O anfitrião mantém o PC e o app ligados.',

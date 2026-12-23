@@ -58,6 +58,12 @@ export const presets = [
   [-47, 'ID Postada', 'id-postada'],
   [-48, 'Adolf Rifler Baiano', 'adolf-rifler-baiano'],
   [-49, 'Vito Polaroid', 'vito-polaroid'],
+  [-50, 'Triz', 'triz'],
+  [-51, 'Tucano', 'tucano'],
+  [-52, 'Djonga', 'djonga'],
+  [-53, 'Peruano', 'peruano'],
+  [-54, 'Chilling at the Tikki', 'chilling-at-the-tikki'],
+  [-55, 'Gorila', 'gorila'],
 ].map(([avatar, label, slug]) => ({avatar, label, src:'/avatars/'+slug+'.png'}))
 
 const byCode = new Map(presets.map(preset => [preset.avatar, preset]))
