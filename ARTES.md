@@ -4,7 +4,7 @@ O recurso integrado **Imagegen** gerou as duas ilustrações. Os arquivos origin
 
 ## Acampamento
 
-[public/acampamento.png](public/acampamento.png) é a arte da capa da comunidade.
+[public/acampamento.png](public/acampamento.png) foi a arte original da tela de entrada e da capa da comunidade.
 
 **Prompt usado**
 
@@ -40,3 +40,11 @@ Create one striking original vertical 4:5 Frutiger Aero login illustration for a
 ### Ajuste de espécies na arte do login
 
 Edit the supplied Frutiger Aero login artwork, preserving its full-bleed vertical 4:5 composition, blue sky, sun in upper-right, shore, lagoon, glass bubbles, water ribbon, flowers, camera, lighting, and unobstructed blue area in upper left. Replace the three existing ornate fish with recognizable Brazilian freshwater fish. In the central position occupied by the large golden fish, create ONE anatomically accurate traíra (Hoplias malabaricus): long robust torpedo body in olive brown with darker irregular markings, scaled sides, large strong head with wide mouth, short ordinary fins, and a rounded tail. At the upper right create a small school of 4 slender silver lambaris (Astyanax) with short translucent fins, fine blue-silver scales, slightly yellow forked tails and dark spots near the tail base. In the lower-right fish position create ONE jundiá-type bagre (Rhamdia quelen), with smooth dark gray-brown scaleless skin, flattened broad head, long slender whisker barbels, a small front dorsal fin and forked tail. All six fish are visibly in flight ABOVE the water, swimming through the same glassy ribbon and airy arc. Keep the image's radiant Frutiger Aero photo-composite finish, retain the cobalt, cyan, and green palette and water optics, and render the fish realistically enough to distinguish them in a small panel. Ordinary freshwater fish anatomy, no ornamental or tropical-reef fins, no extra marine animals. Do not alter the rest of the scene, no writing or frame.
+
+## Capa da comunidade
+
+[Capa da Turma do Resenhax](public/resenhax-aero-cover.jpg) mostra os peixes do login em novas poses. O título da comunidade é sobreposto pelo aplicativo e recebe um degradê escuro atrás do texto.
+
+### Prompt da capa
+
+Design one original wide 2.2:1 image for a tiny 225 by 106 pixel left-sidebar banner in the Resenhax app. Use the supplied login art only to identify the Brazilian freshwater fish and the Frutiger Aero aesthetic; invent a new composition and distinctly different fish poses. A fresh aqua river at sunrise, green hills as clean silhouettes and light glass bubbles. A large olive mottled traíra with long rounded tail BANKS diagonally up-left in an S-curve on the middle-left, its head clearly facing left. A sleek gray-brown jundiá catfish viewed in three-quarter front angle enters from the upper-right, head turned down-left with distinct whiskers floating in the breeze. A compact group of four silvery yellow-tailed lambaris leaps diagonally upward between the two larger fish, with staggered orientations and a few glassy droplets. Keep the fish grouped in the central 85% of width and upper 68% of canvas, generous margins, use confident large silhouettes legible after shrinking. The bottom quarter should be smooth darker blue-teal water, calm and empty to support a white title overlaid by the application. Airy glossy Frutiger Aero water reflections, transparent water arcs, touches of cerulean and spring green. Limit noisy details. Image full-bleed, wide landscape banner composition, no actual UI, typography, branding, frame or border.

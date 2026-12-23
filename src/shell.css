@@ -101,7 +101,8 @@
 
 .cover {
   height: 106px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, transparent 38%, rgba(6, 20, 38, 0.72) 100%), url('/acampamento.png') center 42%/cover;
+  background: linear-gradient(180deg, transparent 48%, rgba(5, 23, 41, 0.82) 100%),
+    url('/resenhax-aero-cover.jpg') center / cover no-repeat, #0a4261;
   border-radius: 15px;
   display: flex;
   align-items: flex-end;
