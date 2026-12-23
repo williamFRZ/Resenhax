@@ -42,7 +42,7 @@ export function realtime(http, db, validOrigin, session) {
           presence()
         }
       })
-      send(client, { type:'sync', members:db.members(), channels:db.channels() })
+      send(client, { type:'sync', members:db.members(), channels:db.channels(), gallery:db.gallery() })
       presence()
     })
   })

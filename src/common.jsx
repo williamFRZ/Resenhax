@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
+import { defaultAvatar, getPreset } from '../server/avatar-presets.mjs'
 
 export async function api(path, data) {
   let res
@@ -16,7 +17,7 @@ export async function api(path, data) {
   return value
 }
 export function Brand() {
-  return <div className="brand"><img src="/brasa.svg" alt=""/>Brasa</div>
+  return <div className="brand"><img src="/brasa.svg" alt=""/><span>resenha<strong>x</strong></span></div>
 }
 export function Icon({label,children,className='',...props}) {
   return <button className={'icon ' + className} title={label} aria-label={label} type="button" {...props}>{children}</button>
@@ -38,9 +39,12 @@ export function Modal({title, close, children, cls=''}) {
 }
 export function Avatar({user, size=40, online, photo}) {
   const raw = photo ?? user?.avatar ?? 0
-  const src = typeof raw === 'string' ? raw : raw < 0 ? '/api/photo/' + user.id + '?v=' + user.version : null
+  let src = getPreset(raw)?.src ?? defaultAvatar.src
+  if (typeof raw === 'string') src=raw
+  else if (raw > 8) src='/api/gallery/'+raw
+  else if (raw === -1 && user) src='/api/photo/'+user.id+'?v='+user.version
   return <span className="avatar" style={{width:size,height:size}} role="img" aria-label={'Avatar de ' + (user?.name || 'perfil')}>
-    {src ? <img src={src} alt=""/> : <span className="character" style={{backgroundPosition:(raw%3*50) + '% ' + Math.floor(raw/3)*50 + '%'}}/>}
+    <img src={src} alt=""/>
     {online != null && <i className={'status-dot ' + (online?'':'away')}/>}
   </span>
 }

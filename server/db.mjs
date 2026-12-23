@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { randomBytes, createHash, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import jpeg from 'jpeg-js'
+import { getPreset } from './avatar-presets.mjs'
 
 const derive = promisify(scrypt)
 export const random = (n = 32) => randomBytes(n).toString('base64url')
@@ -25,7 +26,7 @@ export function same(buffer, other) {
   return !!other && buffer.length === other.length && timingSafeEqual(buffer, other)
 }
 export function picture(avatar) {
-  if (Number.isInteger(avatar) && avatar >= 0 && avatar <= 8) return [avatar, null]
+  if (getPreset(avatar)) return [avatar, null]
   ensure(typeof avatar === 'string' && avatar.startsWith('data:image/jpeg;base64,') &&
     avatar.length < 210000, 'Selecione uma foto válida.')
   try {
@@ -48,6 +49,10 @@ export function openDatabase(file) {
       salt TEXT NOT NULL, hash BLOB NOT NULL, owner INTEGER DEFAULT 0 NOT NULL,
       avatar INTEGER NOT NULL DEFAULT 0, image BLOB, version INTEGER NOT NULL DEFAULT 0,
       bio TEXT NOT NULL DEFAULT ''
+    );
+    CREATE TABLE IF NOT EXISTS gallery (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT NOT NULL CHECK(category IN ('group','meme')),
+      label TEXT NOT NULL, image BLOB NOT NULL
     );
     CREATE TABLE IF NOT EXISTS sessions (
       hash TEXT PRIMARY KEY, user INTEGER NOT NULL REFERENCES users(id), expires INTEGER NOT NULL
@@ -86,6 +91,7 @@ export function openDatabase(file) {
   const publicFields = 'id,username,name,owner,avatar,version,bio'
   const member = id => get('SELECT ' + publicFields + ' FROM users WHERE id=?', id)
   const members = () => all('SELECT ' + publicFields + ' FROM users ORDER BY id')
+  const gallery = () => all('SELECT id+8 AS avatar,category,label FROM gallery ORDER BY id DESC')
   const channels = () => all('SELECT * FROM channels ORDER BY id')
   const messageSQL = `SELECT m.*, COALESCE((
     SELECT json_group_array(json_object('user',r.user,'emoji',r.emoji))
@@ -101,5 +107,5 @@ export function openDatabase(file) {
     run('DELETE FROM invites WHERE expires<=?', now)
   }
   clean()
-  return { get, all, run, tx, member, members, channels, message, history, clean, close: () => db.close() }
+  return { get, all, run, tx, member, members, gallery, channels, message, history, clean, close: () => db.close() }
 }

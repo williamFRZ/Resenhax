@@ -1,4 +1,4 @@
-# WE: Call ERA 0.2 · Voz e tela pelo Radmin VPN
+# Resenhax 0.3 · Voz e tela pelo Radmin VPN
 
 O PC anfitrião executa o chat e o servidor de mídia. Todos usam o pacote do Windows x64. Não é preciso alugar uma máquina, configurar DNS ou redirecionar portas no roteador. O grupo só fica online enquanto o anfitrião estiver com o aplicativo aberto, a hospedagem ativa e o Radmin conectado.
 
@@ -7,7 +7,7 @@ O PC anfitrião executa o chat e o servidor de mídia. Todos usam o pacote do Wi
 1. Baixem o [Radmin VPN oficial](https://www.radmin-vpn.com/pt/) em todos os PCs. Só é necessário o VPN. O aplicativo não usa controle remoto do Windows.
 2. O anfitrião cria uma rede privada no Radmin, escolhe uma senha exclusiva e compartilha o nome e a senha em particular com o grupo. Evitem redes públicas de jogos.
 3. Cada amigo escolhe **Entrar em rede**, informa esses dados e confere se o anfitrião aparece online. O Radmin deve mostrar um IPv4 começando com 26 em cada PC. [Ajuda oficial do Radmin](https://www.radmin-vpn.com/help/index.html).
-4. Fechem a versão anterior do Brasa, extraiam o ZIP novo inteiro em uma pasta separada e abram **Brasa.exe**. O aplicativo ainda utiliza o nome Brasa para o executável e a pasta de dados. Ele não tem atualização automática nem assinatura digital. Não é preciso instalar Docker ou Node.js para usar o ZIP.
+4. Fechem a versão anterior, extraiam o ZIP novo inteiro em uma pasta separada e abram **Resenhax.exe**. A pasta de dados continua a mesma da versão 0.2. Se você usou o script de firewall antes, atualize as regras para o novo caminho do executável. Ele não tem atualização automática nem assinatura digital. Não é preciso instalar Docker ou Node.js para usar o ZIP.
 
 ## 2. No PC anfitrião
 
@@ -41,7 +41,7 @@ A transmissão mostra o monitor inteiro, incluindo notificações. Feche dados s
 
 | Sintoma | O que verificar |
 |---|---|
-| O botão de hospedagem não aparece | Abra o pacote 0.2 no PC que criou a comunidade e use o administrador local. Saia da chamada antes de mudar de modo. |
+| O botão de hospedagem não aparece | Abra o pacote 0.3 no PC que criou a comunidade e use o administrador local. Saia da chamada antes de mudar de modo. |
 | O app não encontrou o Radmin | Ligue o VPN, confira o adaptador **Radmin VPN** e seu IP 26.x.x.x. O app não escolhe Wi-Fi ou Ethernet como substituto. |
 | O convite não conecta | Verifique a rede, o IP e a identidade do servidor. Confirme que o anfitrião clicou em **Hospedar via Radmin**. Peça outro convite se expirou, se o IP mudou ou se o certificado foi renovado. Confira o relógio dos dois PCs. |
 | Há chat, mas a chamada não conecta | Verifique a sinalização TCP 4392 e a mídia UDP 7882 no anfitrião. Não há TURN neste modo. Um bloqueio de UDP pode impedir a chamada. |
@@ -55,11 +55,11 @@ O app não muda as regras do Windows. Se o firewall bloquear, use regras de entr
 
 | Aplicativo | Porta | Uso |
 |---|---|---|
-| Brasa.exe | TCP 4391 | HTTPS, conta, conversa, fotos e presença |
-| Brasa.exe | TCP 4392 | Sinalização WSS do LiveKit |
+| Resenhax.exe | TCP 4391 | HTTPS, conta, conversa, fotos e presença |
+| Resenhax.exe | TCP 4392 | Sinalização WSS do LiveKit |
 | resources/app/bin/livekit-server.exe | UDP 7882 | Mídia WebRTC multiplexada |
 
-O ZIP traz **Firewall-Radmin.ps1**. Se necessário, abra PowerShell como administrador na pasta de Brasa.exe. Substitua os IPs de exemplo pelos IPv4 dos amigos exibidos no Radmin. Inclua todos em uma execução. Cada execução substitui apenas as duas regras específicas do WE Call ERA. A primeira linha simula a operação. A segunda aplica as regras.
+O ZIP traz **Firewall-Radmin.ps1**. Se necessário, abra PowerShell como administrador na pasta de Resenhax.exe. Substitua os IPs de exemplo pelos IPv4 dos amigos exibidos no Radmin. Inclua todos em uma execução. Cada execução substitui apenas as duas regras específicas do Resenhax. A primeira linha simula a operação. A segunda aplica as regras.
 
 ```powershell
 .\Firewall-Radmin.ps1 -Amigos '26.1.2.3','26.4.5.6' -WhatIf
@@ -76,7 +76,7 @@ O script acrescenta permissões. Ele não remove permissões mais amplas que pos
 
 ## Dados e transição para a nuvem
 
-O anfitrião guarda contas, fotos, histórico e convites em `%APPDATA%\Brasa\brasa.sqlite`. Feche o app antes de copiar o banco para um backup privado. O arquivo `radmin-tls.json` na mesma pasta contém a chave particular do servidor. Nunca o envie aos convidados ou ao GitHub. Cada convite vincula o endereço à impressão SHA-256 do certificado. O app verifica IP, validade, assinatura e impressão em uma sessão isolada, sem instalar uma autoridade no Windows. A conexão não oferece criptografia ponta a ponta entre participantes.
+O anfitrião guarda contas, fotos, galeria, histórico e convites em `%APPDATA%\Brasa\brasa.sqlite`. Feche o app antes de copiar o banco para um backup privado. O arquivo `radmin-tls.json` na mesma pasta contém a chave particular do servidor. Nunca o envie aos convidados ou ao GitHub. Cada convite vincula o endereço à impressão SHA-256 do certificado. O app verifica IP, validade, assinatura e impressão em uma sessão isolada, sem instalar uma autoridade no Windows. A conexão não oferece criptografia ponta a ponta entre participantes.
 
 Todos os membros cadastrados têm acesso à comunidade enquanto a alcançarem e possuírem uma sessão ou login válido. Não há painel de expulsão nesta versão. Ao retirar alguém, remova-o da rede privada, troque a senha da VPN, revise as regras do firewall e encerre a hospedagem se precisar suspender o acesso do grupo.
 

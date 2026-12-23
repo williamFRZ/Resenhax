@@ -19,7 +19,7 @@ function Remove-WeCallRules {
     }
 }
 if ($Remover) {
-    if ($PSCmdlet.ShouldProcess('WE Call ERA', 'Remover as duas regras do Radmin')) {
+    if ($PSCmdlet.ShouldProcess('Resenhax', 'Remover as duas regras do Radmin')) {
         Remove-WeCallRules
     }
     return
@@ -35,7 +35,7 @@ $nic = @(Get-NetIPAddress -AddressFamily IPv4 | Where-Object {
     $_.InterfaceAlias -match '^Radmin VPN( \d+)?$' -and $_.IPAddress -like '26.*' -and $_.AddressState -eq 'Preferred'
 })
 if ($nic.Count -ne 1) { throw 'Ligue o Radmin e confira o adaptador Radmin VPN.' }
-$app = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'Brasa.exe')).Path
+$app = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'Resenhax.exe')).Path
 $media = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'resources\app\bin\livekit-server.exe')).Path
 $scope = @{
     Direction = 'Inbound'
@@ -46,11 +46,11 @@ $scope = @{
     RemoteAddress = $Amigos
     EdgeTraversalPolicy = 'Block'
 }
-if ($PSCmdlet.ShouldProcess(($Amigos -join ', '), 'Substituir as duas regras do WE Call ERA para Radmin')) {
+if ($PSCmdlet.ShouldProcess(($Amigos -join ', '), 'Substituir as duas regras do Resenhax para Radmin')) {
     Remove-WeCallRules
     try {
-        New-NetFirewallRule @scope -Name $names[0] -DisplayName 'WE Call ERA - Radmin (chat e sinalizacao)' -Program $app -Protocol TCP -LocalPort 4391,4392 | Out-Null
-        New-NetFirewallRule @scope -Name $names[1] -DisplayName 'WE Call ERA - Radmin (voz e tela)' -Program $media -Protocol UDP -LocalPort 7882 | Out-Null
+        New-NetFirewallRule @scope -Name $names[0] -DisplayName 'Resenhax - Radmin (chat e sinalizacao)' -Program $app -Protocol TCP -LocalPort 4391,4392 | Out-Null
+        New-NetFirewallRule @scope -Name $names[1] -DisplayName 'Resenhax - Radmin (voz e tela)' -Program $media -Protocol UDP -LocalPort 7882 | Out-Null
     } catch {
         Remove-WeCallRules
         throw

@@ -2,7 +2,7 @@ import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { join, extname } from 'node:path'
 import { AccessToken } from 'livekit-server-sdk'
-import { openDatabase, ensure, field } from './db.mjs'
+import { openDatabase, ensure, field, picture } from './db.mjs'
 import { accounts } from './accounts.mjs'
 import { hostVpn } from './radmin.mjs'
 import { realtime } from './realtime.mjs'
@@ -27,7 +27,7 @@ async function payload(req) {
 }
 
 export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, bootstrap='',
-  title='Clube da Brasa', media, radmin } = {}) {
+  title='Turma do Resenhax', media, radmin } = {}) {
   const local = !origin
   ensure(local ? host === '127.0.0.1' : /^https:\/\//.test(origin) && new URL(origin).origin === origin &&
     bootstrap.length >= 20, 'Use PUBLIC_ORIGIN em HTTPS sem barra final e BOOTSTRAP_CODE de pelo menos 20 caracteres.')
@@ -77,7 +77,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       if (!path.startsWith('/api/')) {
         const asset = path === '/' ? 'index.html' : path.slice(1)
         const mime = types[extname(asset)]
-        ensure(!post && mime && /^(assets\/)?[\w.-]+$/.test(asset), 'Não encontrado.', 404)
+        ensure(!post && mime && /^(?:(?:assets|avatars)\/)?[\w.-]+$/.test(asset), 'Não encontrado.', 404)
         const bytes = await readFile(join(dist,asset)).catch(() => null)
         ensure(bytes, 'Não encontrado.', 404)
         res.setHeader('Content-Type', mime)
@@ -89,7 +89,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       if (!post && path === '/api/state') return json({ ...account.info(), media:!!call,
         vpn:!!vpn, canHost:!!(local && radmin && !guest && s && db.member(s.user).owner),
         ...(local && !guest && vpn && s && db.member(s.user).owner ? {address:vpn.address} : {}),
-        ...(s ? { me:s.user, members:db.members(), channels:db.channels() } : {}) })
+        ...(s ? { me:s.user, members:db.members(), channels:db.channels(), gallery:db.gallery() } : {}) })
       if (post && (path === '/api/login' || path === '/api/register')) {
         const ip = local ? req.socket.remoteAddress : req.headers['x-real-ip'] || req.socket.remoteAddress
         rate('auth:' + ip, 20)
@@ -102,6 +102,13 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       }
       ensure(s, 'Entre de novo para continuar.', 401)
       const user = db.member(s.user)
+      if (!post && path.startsWith('/api/gallery/')) {
+        const code = number(path.slice('/api/gallery/'.length))
+        const photo = db.get('SELECT image FROM gallery WHERE id=?',code-8)
+        ensure(photo, 'Avatar não encontrado.',404)
+        res.setHeader('Content-Type','image/jpeg')
+        return res.end(photo.image)
+      }
       if (!post && path.startsWith('/api/photo/')) {
         const photo = db.get('SELECT image FROM users WHERE id=?', number(path.split('/').at(-1)))
         ensure(photo?.image, 'Foto não encontrada.', 404)
@@ -156,6 +163,30 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         const id = db.run('INSERT INTO channels(kind,name) VALUES(?,?)',kind,label).lastInsertRowid
         hub.broadcast({ type:'channels', channels:db.channels() })
         return json({ id })
+      }
+      if (path === '/api/gallery' || path === '/api/gallery/remove') {
+        ensure(user.owner,'Só o administrador pode editar a galeria.',403)
+        rate('gallery:'+user.id,30)
+        if (path === '/api/gallery') {
+          const label = field(body.label,1,32,'O título')
+          ensure(['group','meme'].includes(body.category),'Escolha Galera ou Memes.')
+          ensure(db.get('SELECT count(*) AS n FROM gallery').n < 200,'A galeria já tem 200 avatares.')
+          const [,image] = picture(body.image)
+          ensure(image,'Envie uma foto para a galeria.')
+          const avatar = 8 + db.run('INSERT INTO gallery(category,label,image) VALUES(?,?,?)',
+            body.category,label,image).lastInsertRowid
+          hub.broadcast({type:'gallery', gallery:db.gallery()})
+          return json({avatar})
+        }
+        const code = number(body.avatar)
+        ensure(code>8,'Selecione um avatar do grupo.')
+        const affected = db.tx(()=>{
+          ensure(db.run('DELETE FROM gallery WHERE id=?',code-8).changes,'Avatar não encontrado.',404)
+          return db.all('UPDATE users SET avatar=0,version=version+1 WHERE avatar=? RETURNING id',code)
+        })
+        for (const {id} of affected) hub.broadcast({type:'member',user:db.member(id)})
+        hub.broadcast({type:'gallery', gallery:db.gallery()})
+        return json({})
       }
       if (path === '/api/profile') {
         rate('profile:' + user.id, 15)

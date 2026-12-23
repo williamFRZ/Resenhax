@@ -6,7 +6,7 @@ const valid = addr => typeof addr==='string' && addr.length < 254 &&
 if (!valid(chat) || !valid(rtc) || chat===rtc) throw new Error('Informe dois nomes DNS distintos em minúsculas, sem protocolo ou barra.')
 const key = length => randomBytes(length).toString('hex')
 const fields = [
-  'CHAT_DOMAIN='+chat, 'RTC_DOMAIN='+rtc, 'COMMUNITY_NAME=Clube da Brasa',
+  'CHAT_DOMAIN='+chat, 'RTC_DOMAIN='+rtc, 'COMMUNITY_NAME=Turma do Resenhax',
   'LIVEKIT_API_KEY=brasa'+key(12), 'LIVEKIT_API_SECRET='+key(32), 'BOOTSTRAP_CODE='+key(24)
 ]
 writeFileSync('.env',fields.join('\n')+'\n',{flag:'wx',mode:0o600})

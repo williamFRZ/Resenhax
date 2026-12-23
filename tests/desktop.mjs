@@ -6,8 +6,8 @@ import assert from 'node:assert/strict'
 const out=resolve('test-results')
 await mkdir(out,{recursive:true})
 const data=await mkdtemp(resolve(out,'isolated-'))
-const binary=process.env.BRASA_TEST_EXE
 for (let step=0;step<2;step++) {
+  const binary=(!step && process.env.BRASA_UPGRADE_FROM) || process.env.BRASA_TEST_EXE
   const instance=await electron.launch({
     executablePath:binary || undefined,
     args:[...(binary?[]:['.']),'--user-data-dir='+data,'--use-fake-device-for-media-stream'],
@@ -48,6 +48,7 @@ for (let step=0;step<2;step++) {
       console.log('Janela, cadastro, mensagem e sala de voz OK')
     } else {
       await page.locator('.account').waitFor()
+      assert.equal(await page.title(),'Resenhax')
       assert.match(await page.locator('article').innerText(),/Persistência no computador/)
       console.log('Sessão e mensagem recuperadas ao reabrir OK')
     }

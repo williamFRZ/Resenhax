@@ -15,7 +15,7 @@ Composition: centered campfire at x=52%, y=70%, three small friends clearly read
 
 ## Avatares
 
-[public/personagens.png](public/personagens.png) é a grade usada no seletor de nove perfis. Cada avatar é enquadrado por CSS.
+[public/personagens.png](public/personagens.png) contém os nove perfis da primeira versão. A coleção atual usa retratos quadrados individuais em `public/avatars/`, exibidos com recorte circular no seletor.
 
 **Prompt usado**
 

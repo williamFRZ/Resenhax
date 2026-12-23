@@ -8,7 +8,7 @@ services:
     environment:
       PORT: "4390"
       PUBLIC_ORIGIN: "https://${CHAT_DOMAIN:?Configure CHAT_DOMAIN}"
-      COMMUNITY_NAME: "${COMMUNITY_NAME:-Clube da Brasa}"
+      COMMUNITY_NAME: "${COMMUNITY_NAME:-Turma do Resenhax}"
       BOOTSTRAP_CODE: "${BOOTSTRAP_CODE:?Configure BOOTSTRAP_CODE}"
       LIVEKIT_URL: "wss://${RTC_DOMAIN:?Configure RTC_DOMAIN}"
       LIVEKIT_API_KEY: "${LIVEKIT_API_KEY:?Configure LIVEKIT_API_KEY}"

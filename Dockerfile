@@ -4,6 +4,7 @@ COPY package*.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY public ./public
 COPY src ./src
+COPY server/avatar-presets.mjs ./server/avatar-presets.mjs
 COPY index.html ./
 RUN npm run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
 

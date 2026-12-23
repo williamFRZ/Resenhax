@@ -1,12 +1,12 @@
-# WE: Call ERA
+# Resenhax
 
-**Versão 0.2 para Windows x64.** O executável continua com o nome Brasa.exe para preservar os dados do protótipo.
+**Versão 0.3 para Windows x64.** O antigo WE: Call ERA agora é Resenhax. A pasta de dados continua a mesma para preservar contas, histórico e convites.
 
 Aplicativo privado de mensagens, voz e vídeo em português. O pacote é para Windows x64 e foi pensado para um grupo de até dez amigos no Brasil. O aplicativo e o navegador compartilham a mesma interface. Cada instalação administra uma comunidade.
 
 ## Jogar com os amigos pelo Radmin VPN
 
-1. Entrem na mesma rede privada no Radmin VPN. Fechem o Brasa anterior e extraiam todo o ZIP da versão nova.
+1. Entrem na mesma rede privada no Radmin VPN. Fechem a versão anterior e extraiam todo o ZIP da versão nova.
 2. O administrador local escolhe **Convidar amigos → Hospedar via Radmin → Gerar convite Radmin**. Envie um convite por amigo em particular. Mantenha o aplicativo e o PC ligados.
 3. Cada amigo escolhe **Entrar via Radmin ou trocar servidor** na tela inicial e cola o convite inteiro. Após confirmar o anfitrião, faça o cadastro com foto e senha.
 4. Entrem em **Fogueira** e ativem os microfones. Usem **Compartilhar tela** para mostrar o monitor escolhido. O som do computador fica de fora.
@@ -16,16 +16,24 @@ Leia o [guia do Radmin](docs/RADMIN.md) antes de convidar pessoas. Ele explica c
 
 ## Abrir o aplicativo
 
-1. Extraia **WE-Call-ERA-Windows-x64.zip** por inteiro. Abra **Brasa.exe** dentro da pasta extraída. Não é necessário instalar Node.js, Docker ou LiveKit para testar o pacote.
-2. Para testar no próprio PC, escolha uma foto ou um dos nove avatares, defina o usuário e crie uma senha de 10 a 128 caracteres. O primeiro cadastro administra esse servidor. Guarde a senha, pois ainda não há recuperação por e-mail.
+1. Extraia **Resenhax-Windows-x64.zip** por inteiro. Abra **Resenhax.exe** dentro da pasta extraída. Não é necessário instalar Node.js, Docker ou LiveKit para testar o pacote.
+2. Para testar no próprio PC, escolha uma foto ou um dos 29 avatares da coleção, defina o usuário e crie uma senha de 10 a 128 caracteres. O primeiro cadastro administra esse servidor. Guarde a senha, pois ainda não há recuperação por e-mail.
 3. Para trocar a foto, clique no seu nome no canto inferior esquerdo, escolha **Alterar foto** e carregue JPG, PNG ou WebP de até 8 MB. Arraste a imagem, ajuste o zoom, clique em **Usar esta foto** e finalize em **Salvar alterações**. Selecionar um dos avatares ilustrados substitui a foto enviada.
 4. Abra **#geral** e envie com Enter. Use Shift+Enter para pular linha. Passe o mouse sobre uma mensagem para responder, reagir ou editar. A busca filtra o canal atual.
 5. Clique na sala **Fogueira**. O microfone e a câmera começam desligados. Use os botões da chamada para ligá-los. No Windows, Ctrl+Shift+M alterna o microfone com o jogo em primeiro plano se o atalho estiver disponível. O compartilhamento de tela do aplicativo transmite o monitor escolhido sem o som do PC.
 6. Para simular a segunda pessoa, clique em **Convidar amigos** e gere um código. No mesmo computador, abra o endereço local indicado em uma janela anônima, clique em **Criar conta** e use outro nome e o código. Ele vale uma vez por 24 horas. Prefira fones para evitar eco.
 
-**Modo local** · O aplicativo inicia o servidor de chat e o LiveKit de teste no computador. O endereço indicado deixa de funcionar ao fechar o Brasa e pode mudar a cada abertura. O histórico permanece no banco da pasta de dados da aplicação, em `%APPDATA%\Brasa\brasa.sqlite` no Windows. A conexão de controle usa 127.0.0.1. O LiveKit pode abrir uma porta de mídia TCP em todas as interfaces com autenticação própria. Não é preciso encaminhar portas do roteador para testar.
+**Modo local** · O aplicativo inicia o servidor de chat e o LiveKit de teste no computador. O endereço indicado deixa de funcionar ao fechar o Resenhax e pode mudar a cada abertura. O histórico permanece no banco da pasta de dados da aplicação, em `%APPDATA%\Brasa\brasa.sqlite` no Windows. A conexão de controle usa 127.0.0.1. O LiveKit pode abrir uma porta de mídia TCP em todas as interfaces com autenticação própria. Não é preciso encaminhar portas do roteador para testar.
 
 **Com os amigos pela internet** · Após publicar uma instalação comum, escolha **Trocar servidor** na tela de entrada e cole o endereço HTTPS de confiança ou o convite. Se já estiver conectado, use o perfil para sair da conta. Também é possível usar o link em um navegador. Ctrl+Shift+L permite voltar ao servidor local no aplicativo. Os usuários e dados do teste local ficam separados dos da nuvem.
+
+## Fotos e memes da turma
+
+Abra a engrenagem e escolha **Alterar foto**. A aba **Coleção** traz 29 retratos quadrados em estilo low poly com membros e memes da turma. Escolha o avatar, clique em **Usar esta foto** e finalize em **Salvar alterações**. Para uma foto pessoal, use **Enviar foto pessoal**. Ela ficará visível no seu perfil.
+
+Na aba **Galera** ou **Memes**, o administrador pode clicar em **Adicionar à galeria**, escolher o arquivo, ajustar o recorte e informar um apelido ou título. **Adicionar** publica o recorte para os membros da comunidade imediatamente. Os perfis podem usar o mesmo avatar. Excluir um item pelo ícone de lixeira devolve o avatar padrão a quem o usava.
+
+A galeria comporta 200 imagens. O servidor guarda apenas o recorte JPEG de 256 × 256 pixels no banco da comunidade. A lista e os arquivos exigem uma sessão ativa. Mantenha os originais fora do repositório e proteja os backups. Use imagens com permissão das pessoas retratadas.
 
 ## Como funciona
 
@@ -63,6 +71,7 @@ npx.cmd playwright install chromium
 npm.cmd run test:media
 npm.cmd run test:desktop
 node tests/group.mjs
+node tests/gallery.mjs
 ```
 
 Com o adaptador Radmin ativo, use `npm.cmd run test:radmin`. O teste inicia temporariamente um anfitrião de teste na interface VPN. Não use o ambiente de testes para conversar com o grupo.

@@ -35,7 +35,7 @@ async function signup(p,username,code){
   if(code){
     await p.fill('[name=invite]',code)
     await click(p,'Alterar foto de perfil')
-    await click(p,'Gato')
+    await click(p,'Keitwo')
     await click(p,'Usar esta foto')
   }
   await p.locator('form [type=submit],form .primary').first().click()

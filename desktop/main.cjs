@@ -4,8 +4,9 @@ const fs = require('node:fs')
 const { pathToFileURL } = require('node:url')
 const root = path.resolve(__dirname,'..')
 const preview = process.env.BRASA_TEST_DIR && process.argv.includes('--user-data-dir='+process.env.BRASA_TEST_DIR) ? process.env.BRASA_TEST_DIR : ''
-if (preview) app.setPath('userData',path.resolve(preview))
-app.setName('Brasa')
+// Keep the existing database, server identity and Electron sessions on upgrade.
+app.setPath('userData',preview ? path.resolve(preview) : path.join(app.getPath('appData'),'Brasa'))
+app.setName('Resenhax')
 const data = app.getPath('userData')
 const preference = path.join(data,'servidor.txt')
 const icon = path.join(__dirname,'brasa.png')
@@ -27,7 +28,7 @@ async function startLocal() {
     const binary=path.join(root,'bin','livekit-server.exe')
     try { proc = await localMedia(binary) } catch(e) {
       if(preview) throw e
-      dialog.showErrorBox('Brasa','As chamadas não iniciaram. Confira se a pasta bin contém livekit-server.exe. O chat continua disponível.')
+      dialog.showErrorBox('Resenhax','As chamadas não iniciaram. Confira se a pasta bin contém livekit-server.exe. O chat continua disponível.')
     }
     local=await serve({port:0,radmin:{data,binary}, file:path.join(data,'brasa.sqlite'),dist:path.join(root,'dist'),media:proc?.media})
   }
@@ -56,7 +57,7 @@ async function load(address) {
       if (!res.ok || !(await res.json()).vpn) throw new Error('Servidor indisponível')
     } catch {
       if (win) throw new Error('Confira a VPN e o convite do anfitrião.')
-      if (!preview) dialog.showErrorBox('WE: Call ERA','Não consegui validar o servidor. Confira se o anfitrião está online e peça o endereço para voltar.')
+      if (!preview) dialog.showErrorBox('Resenhax','Não consegui validar o servidor. Confira se o anfitrião está online e peça o endereço para voltar.')
       return load('')
     }
   }
@@ -64,7 +65,7 @@ async function load(address) {
   origin=remote?.origin || await startLocal()
   const target=origin+'/'+(remote?.hash || '')
   win=new BrowserWindow({width:1320,height:840,minWidth:890,minHeight:630,backgroundColor:'#17171d',
-    icon,show:false,title:'WE: Call ERA · '+(remote?.ip?'Radmin':remote?new URL(target).hostname:'Local'),
+    icon,show:false,title:'Resenhax · '+(remote?.ip?'Radmin':remote?new URL(target).hostname:'Local'),
     webPreferences:{partition,preload:path.join(__dirname,'preload.cjs'),
       contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,webviewTag:false,devTools:!app.isPackaged || !!preview}})
   setupSecurity()
@@ -80,7 +81,7 @@ async function load(address) {
     if (previous) current.destroy()
     else if (remote) {
       win=current
-      if(!preview) dialog.showErrorBox('WE: Call ERA','O servidor não respondeu ou a identidade mudou. Confira a VPN e peça um endereço atualizado. Abrindo o modo local.')
+      if(!preview) dialog.showErrorBox('Resenhax','O servidor não respondeu ou a identidade mudou. Confira a VPN e peça um endereço atualizado. Abrindo o modo local.')
       fs.writeFileSync(preference,'')
       return load('')
     }
@@ -106,7 +107,7 @@ async function change(address) {
   try {
     const url=serverInfo(address)
     if (url?.pin) radmin.vpnAddress()
-    const result=await dialog.showMessageBox(win,{type:'question',title:'WE: Call ERA',buttons:['Cancelar','Conectar'],
+    const result=await dialog.showMessageBox(win,{type:'question',title:'Resenhax',buttons:['Cancelar','Conectar'],
       defaultId:0,cancelId:0,message:'Trocar de servidor?',detail:url ?
       'Aceite apenas convites de pessoas de confiança.\n\n'+url.origin+(url.pin?'\nRadmin VPN · Identidade '+url.pin.slice(0,12):'')+
       '\n\nAo trocar, a hospedagem neste PC será encerrada.' : 'Você voltará ao servidor local deste computador.'})
@@ -130,7 +131,7 @@ function setupSecurity(){
     if(consent.has(key))return allow(true)
     const types=info.mediaTypes.map(t=>t==='audio'?'microfone':'câmera').join(' e ')
     const result=await dialog.showMessageBox(win,{type:'question',buttons:['Cancelar','Permitir'],defaultId:0,cancelId:0,
-      title:'Permissão de mídia',message:'Permitir acesso a ' + types + '?',detail:source+' solicita acesso nesta sessão do Brasa.'})
+      title:'Permissão de mídia',message:'Permitir acesso a ' + types + '?',detail:source+' solicita acesso nesta sessão do Resenhax.'})
     const ok=source===origin && owned(web) && result.response===1
     if(ok)consent.add(key)
     allow(ok)
@@ -185,7 +186,7 @@ else {
     })
   }).catch(e=>{
     if(preview)console.error(e)
-    else dialog.showErrorBox('Não foi possível abrir o Brasa',e.message)
+    else dialog.showErrorBox('Não foi possível abrir o Resenhax',e.message)
     app.quit()
   })
   app.on('window-all-closed',()=>app.quit())

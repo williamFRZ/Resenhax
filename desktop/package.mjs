@@ -5,12 +5,12 @@ import { execFileSync } from 'node:child_process'
 
 const require = createRequire(import.meta.url)
 const electron = dirname(require('electron'))
-const out = resolve('release','Brasa-'+Date.now())
+const out = resolve('release','Resenhax-'+Date.now())
 const src = join(out,'resources','app')
 mkdirSync(src,{recursive:true})
 for (const file of readdirSync(electron)){
   if(file==='resources')continue
-  cpSync(join(electron,file),join(out,file==='electron.exe'?'Brasa.exe':file),{recursive:true})
+  cpSync(join(electron,file),join(out,file==='electron.exe'?'Resenhax.exe':file),{recursive:true})
 }
 for(const file of ['package.json','package-lock.json','dist','server','bin','desktop/main.cjs','desktop/preload.cjs','desktop/brasa.png']){
   cpSync(file,join(src,file),{recursive:true})
@@ -31,13 +31,14 @@ copyFileSync('desktop/protobuf-LICENSE.txt',join(notices,'protobuf.txt'))
 copyFileSync('desktop/Firewall-Radmin.ps1',join(out,'Firewall-Radmin.ps1'))
 copyFileSync('docs/RADMIN.md',join(out,'RADMIN.md'))
 writeFileSync(join(out,'LEIA-ME.txt'),[
-  'WE: Call ERA 0.2 | Windows x64',
+  'Resenhax 0.3 | Windows x64',
   '',
-  'Feche a versão anterior, extraia a pasta inteira e abra Brasa.exe.',
+  'Feche a versão anterior, extraia a pasta inteira e abra Resenhax.exe.',
   'Radmin VPN: todos entram na mesma rede privada. O anfitrião mantém o PC e o app ligados.',
   'Anfitrião: crie ou use a primeira conta local. Abra Convidar amigos > Hospedar via Radmin > Gerar convite Radmin.',
   'Convidado: clique em Entrar via Radmin ou trocar servidor. Cole o convite recebido em particular. Crie sua conta.',
   'Entrem em Fogueira e ativem o microfone. Compartilhar tela transmite o monitor escolhido sem o áudio do jogo.',
+  'Galeria: clique na engrenagem > Alterar foto. O administrador pode adicionar avatares nas abas Galera e Memes.',
   'Para trocar a foto, clique na engrenagem. Ctrl+Shift+L volta ao servidor local.',
   'Veja RADMIN.md para mais detalhes, inclusive as regras de firewall opcionais e como removê-las.',
   'Esta versão de teste não tem assinatura digital nem atualização automática.'

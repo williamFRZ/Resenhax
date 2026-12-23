@@ -1,3 +1,4 @@
+import jpeg from 'jpeg-js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
@@ -80,4 +81,31 @@ test('Canal de voz recebe concessão curta e limitada à sala solicitada',async 
   assert.ok(!claims.video.roomAdmin)
   assert.equal(claims.sub,'1')
   assert.ok(claims.exp - Math.floor(Date.now()/1000)<=180)
+})
+
+test('Galeria privada, publicação pelo administrador e remoção sincronizada',async t=>{
+  const {call,admin,s}=await start(t)
+  const invite=(await admin('invite',{})).body.code
+  const {cookie}=await call('register',{username:'convidado',password,invite})
+  const guest=(path,data)=>call(path,data,cookie)
+  const image='data:image/jpeg;base64,'+jpeg.encode({width:256,height:256,data:Buffer.alloc(256*256*4,140)}).data.toString('base64')
+  const item={category:'meme',label:'Sextou',image}
+  assert.equal((await guest('gallery',item)).status,403)
+  assert.equal((await admin('gallery',{...item,image:0})).status,400)
+  assert.equal((await admin('gallery',{...item,category:'other'})).status,400)
+  const {avatar}= (await admin('gallery',item)).body
+  assert.equal(avatar,9)
+  assert.equal((await call('state')).body.gallery,undefined)
+  assert.equal((await call('gallery/9')).status,401)
+  assert.deepEqual((await guest('state')).body.gallery,[{avatar,category:'meme',label:'Sextou'}])
+  const res=await fetch(s.origin+'/api/gallery/9',{headers:{cookie}})
+  assert.equal(res.headers.get('content-type'),'image/jpeg')
+  assert.equal(jpeg.decode(Buffer.from(await res.arrayBuffer())).width,256)
+  assert.equal((await guest('profile',{name:'Lucas',avatar})).body.avatar,avatar)
+  assert.equal((await guest('gallery/remove',{avatar})).status,403)
+  assert.equal((await admin('gallery/remove',{avatar})).status,200)
+  assert.equal((await guest('gallery/9')).status,404)
+  assert.equal((await guest('profile',{name:'Lucas',avatar})).status,404)
+  assert.equal((await guest('state')).body.members[1].avatar,0)
+  assert.ok((await admin('gallery',item)).body.avatar>avatar)
 })

@@ -1,4 +1,4 @@
-# Publicar uma comunidade Brasa
+# Publicar uma comunidade Resenhax
 
 O modelo é para **uma VM Linux com IPv4 público, Docker Engine e Docker Compose v2 ou posterior**, usando rede do host. O app e o LiveKit ficam na mesma máquina, com Caddy atendendo dois nomes DNS. Nenhum domínio ou servidor foi contratado. O Docker local estava parado durante a preparação. Os arquivos passaram pela validação de configuração, sem um ensaio de produção.
 
@@ -33,7 +33,7 @@ O arquivo `.env` traz o nome do grupo, os endereços, as credenciais do LiveKit 
 ## 3. Entrar e testar
 
 - Confira a resposta pública de `https://chat.exemplo.com/api/state`. Antes do primeiro cadastro, espere `first=true`, `local=false` e `media=true`. O último campo só sinaliza a existência da configuração.
-- Acesse a tela pelo navegador ou pelo botão **Trocar servidor** no Brasa. Leia `BOOTSTRAP_CODE` no arquivo privado da VM e use-o no campo de configuração da primeira conta. Os outros cadastros passam a exigir convites individuais.
+- Acesse a tela pelo navegador ou pelo botão **Trocar servidor** no Resenhax. Leia `BOOTSTRAP_CODE` no arquivo privado da VM e use-o no campo de configuração da primeira conta. Os outros cadastros passam a exigir convites individuais.
 - Gere um convite e teste em outro computador com conexão diferente. Confira mensagens, foto e chamada de pelo menos dez minutos com um participante por Wi-Fi e outro em rede móvel. Repita com o jogo aberto e câmera ligada.
 - Se o chat funcionar e a mídia falhar, verifique o certificado de `rtc`, as rotas de rede, as duas portas de mídia e a descoberta do IP público. O padrão do modelo usa `use_external_ip: true`. Para redes restritivas avalie a [configuração oficial com TURN/TLS](https://docs.livekit.io/transport/self-hosting/vm/). Não há TURN/TLS neste modelo. Não use o modo de desenvolvimento do LiveKit na internet.
 

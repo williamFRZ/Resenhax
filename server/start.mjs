@@ -12,7 +12,7 @@ const media = env.LIVEKIT_URL ? { url:env.LIVEKIT_URL, key:env.LIVEKIT_API_KEY, 
 const server = await serve({ host:env.BIND || '127.0.0.1', port:Number(env.PORT || 4390), file:join(data,'brasa.sqlite'),
   title:env.COMMUNITY_NAME || undefined, origin:env.PUBLIC_ORIGIN, bootstrap:env.BOOTSTRAP_CODE,
   dist:resolve('dist'), media })
-console.log('Brasa em ' + server.origin + (media ? ' · chamadas ativas' : ' · configure o LiveKit para chamadas'))
+console.log('Resenhax em ' + server.origin + (media ? ' · chamadas ativas' : ' · configure o LiveKit para chamadas'))
 let closing = false
 async function close() {
   if (closing) return
