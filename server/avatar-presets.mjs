@@ -34,6 +34,20 @@ export const presets = [
   [-23, 'Clovis', 'clovis'],
   [-24, 'Vinicius Silva', 'vinicius-silva'],
   [-25, 'Raulzito', 'raulzito'],
+  [-26, 'Leozin React', 'leozin-react'],
+  [-27, 'John Leivas', 'john-leivas'],
+  [-28, 'Fit Girl', 'fit-girl'],
+  [-29, 'Raluca', 'raluca'],
+  [-30, 'Diggo', 'diggo'],
+  [-31, 'Pisca', 'pisca'],
+  [-32, 'Quem Gozou Isto', 'quem-gozou-isto'],
+  [-33, 'Renan Play', 'renan-play'],
+  [-34, 'MW Informática', 'mw-informatica'],
+  [-35, 'Boto BC', 'boto-bc'],
+  [-36, 'Vitor e Leo', 'vitor-e-leo'],
+  [-37, 'Paitroll', 'paitroll'],
+  [-38, 'Sr Wilson', 'sr-wilson'],
+  [-39, 'Ana Tarouco', 'ana-tarouco'],
 ].map(([avatar, label, slug]) => ({avatar, label, src:'/avatars/'+slug+'.png'}))
 
 const byCode = new Map(presets.map(preset => [preset.avatar, preset]))
