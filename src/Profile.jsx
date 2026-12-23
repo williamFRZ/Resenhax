@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { AtSign, LockKeyhole, Eye, EyeOff, Camera, ImagePlus, ZoomIn, ZoomOut, ArrowRight, Monitor, Globe, LogOut, KeyRound, Smile, Users, Trash2, Plus, Check } from 'lucide-react'
-import { api, Avatar, Brand, Icon, Modal } from './common'
+import { api, Avatar, Brand, Icon, Modal, ThemeToggle } from './common'
 import { presets } from '../server/avatar-presets.mjs'
 
 const categories=[['preset','Coleção'],['group','Galera'],['meme','Memes']]
@@ -206,7 +206,7 @@ function SwitchServer({local, close}) {
       {!local && <button type="button" className="btn secondary" onClick={()=>connect('')}>Voltar ao servidor local</button>}
     </form></Modal>
 }
-export function Login({state,refresh}) {
+export function Login({state,refresh,theme,toggleTheme}) {
   const [switching,setSwitch] = useState(false)
   const code = new URLSearchParams(location.hash.slice(1)).get('convite') || ''
   const [register,setRegister] = useState(state.first || !!code)
@@ -229,6 +229,7 @@ export function Login({state,refresh}) {
   return <main className="login">
     <div className="landscape"><Brand/></div>
     <div className="login-form">
+      <div className="login-theme"><ThemeToggle theme={theme} onToggle={toggleTheme} labeled/></div>
       <section>
         <Brand/>
         <div className="eyebrow"><LockKeyhole/>{state.title}</div>

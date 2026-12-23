@@ -5,7 +5,8 @@ import { Users, UserRoundPlus, Plus, Volume2, Hash, X, Copy, Check, MicOff, Crow
 import '@fontsource-variable/inter'
 import '@fontsource-variable/plus-jakarta-sans'
 import './style.css'
-import { api, Avatar, Brand, Icon, Modal, upsert } from './common'
+import { api, AeroBackdrop, Avatar, Brand, Icon, Modal, ThemeToggle, upsert } from './common'
+import { useTheme } from './theme'
 import { Login, Profile } from './Profile'
 import { Chat } from './Chat'
 import { useCall, CallPanel } from './Call'
@@ -81,7 +82,7 @@ function NewChannel({kind,close,change}) {
   </Modal>
 }
 
-function Room({state,refresh}) {
+function Room({state,refresh,theme,toggleTheme}) {
   const [members,setMembers]=useState(state.members)
   const [gallery,setGallery]=useState(state.gallery || [])
   const [channels,setChannels]=useState(state.channels)
@@ -186,6 +187,7 @@ function Room({state,refresh}) {
         {channel.topic && <span className="topic">{channel.topic}</span>}
         <div className="right">
           <label className="finder"><Search/><input value={search} maxLength={100} type="search" placeholder="Buscar" aria-label="Buscar no canal" onChange={e=>query(e.target.value)}/></label>
+          <ThemeToggle theme={theme} onToggle={toggleTheme}/>
           <Icon label="Membros" className={roster?'selected':''} onClick={()=>showRoster(!roster)}><Users/></Icon>
         </div>
       </header>
@@ -218,6 +220,7 @@ function Room({state,refresh}) {
 
 function App() {
   const [state,set]=useState(null)
+  const [theme,toggleTheme]=useTheme()
   async function refresh() {
     try {set(await api('state'))} catch(e){set({error:e.message})}
   }
@@ -226,7 +229,7 @@ function App() {
     window.addEventListener('signed-out',refresh)
     return ()=>window.removeEventListener('signed-out',refresh)
   },[])
-  if(!state || state.error)return <main className="loading"><Brand/>{state?.error && <><p>{state.error}</p><button className="btn secondary" onClick={refresh}>Reconectar</button></>}</main>
-  return state.me ? <Room state={state} refresh={refresh}/> : <Login state={state} refresh={refresh}/>
+  if(!state || state.error)return <><AeroBackdrop/><main className="loading"><Brand/>{state?.error && <><p>{state.error}</p><button className="btn secondary" onClick={refresh}>Reconectar</button></>}</main></>
+  return <><AeroBackdrop/>{state.me ? <Room state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/> : <Login state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/>}</>
 }
 createRoot(document.getElementById('root')).render(<App/>)

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react'
-import { X } from 'lucide-react'
+import { Moon, Sun, X } from 'lucide-react'
 import { defaultAvatar, getPreset } from '../server/avatar-presets.mjs'
 
 export async function api(path, data) {
@@ -18,6 +18,44 @@ export async function api(path, data) {
 }
 export function Brand() {
   return <div className="brand"><img src="/brasa.svg" alt=""/><span>resenha<strong>x</strong></span></div>
+}
+export function AeroBackdrop() {
+  return <div className="aero-bg" aria-hidden="true">
+    <span className="aero-sun"/>
+    <span className="aero-orb orb-1"/>
+    <span className="aero-orb orb-2"/>
+    <span className="aero-orb orb-3"/>
+    <svg className="aero-waves" viewBox="0 0 1440 900" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="aero-wave-a" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="var(--wave-a1)"/>
+          <stop offset="100%" stopColor="var(--wave-a2)"/>
+        </linearGradient>
+        <linearGradient id="aero-wave-b" x1="0" y1="1" x2="1" y2="0">
+          <stop offset="0%" stopColor="var(--wave-b1)"/>
+          <stop offset="100%" stopColor="var(--wave-b2)"/>
+        </linearGradient>
+        <linearGradient id="aero-ribbon" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="transparent"/>
+          <stop offset="35%" stopColor="var(--wave-line)"/>
+          <stop offset="70%" stopColor="var(--wave-line)"/>
+          <stop offset="100%" stopColor="transparent"/>
+        </linearGradient>
+      </defs>
+      <path d="M0 560 C320 470 590 670 960 560 C1190 492 1335 450 1440 488 L1440 900 L0 900 Z" fill="url(#aero-wave-a)"/>
+      <path d="M0 680 C290 605 620 770 980 665 C1205 600 1350 615 1440 650 L1440 900 L0 900 Z" fill="url(#aero-wave-b)"/>
+      <path d="M-40 535 C340 435 615 655 985 535 C1210 462 1345 435 1480 475" fill="none" stroke="url(#aero-ribbon)" strokeWidth="2.5"/>
+    </svg>
+  </div>
+}
+export function ThemeToggle({theme, onToggle, labeled=false}) {
+  const dark = theme === 'dark'
+  const label = dark ? 'Ativar modo claro' : 'Ativar modo escuro'
+  return <button type="button" className={'theme-toggle ' + (labeled?'pill ':'icon ') + (dark?'is-dark':'')}
+    onClick={onToggle} title={label} aria-label={label} aria-pressed={dark}>
+    {dark ? <Sun/> : <Moon/>}
+    {labeled && <span>{dark ? 'Modo claro' : 'Modo escuro'}</span>}
+  </button>
 }
 export function Icon({label,children,className='',...props}) {
   return <button className={'icon ' + className} title={label} aria-label={label} type="button" {...props}>{children}</button>
