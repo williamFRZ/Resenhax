@@ -54,7 +54,6 @@ function Message({msg,me,person,people,answer,short,reply,report,onUser}) {
 
 function Welcome({channel, me, invite, firstVoice, call}) {
   return <div className="welcome">
-    <div className="scene" role="img" aria-label="Amigos à beira da fogueira"/>
     <h2>Boas-vindas ao #{channel.name}!</h2>
     <p>Escreva a primeira mensagem ou entre em uma sala de voz.</p>
     <div className="welcome-actions">

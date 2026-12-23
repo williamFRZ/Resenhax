@@ -4,7 +4,7 @@ O recurso integrado **Imagegen** gerou as duas ilustrações. Os arquivos origin
 
 ## Acampamento
 
-[public/acampamento.png](public/acampamento.png) é a arte da tela de entrada e do servidor.
+[public/acampamento.png](public/acampamento.png) é a arte da capa da comunidade.
 
 **Prompt usado**
 
@@ -20,3 +20,23 @@ Composition: centered campfire at x=52%, y=70%, three small friends clearly read
 **Prompt usado**
 
 Use case: illustration-story. Create a square, full-bleed character sprite sheet, exactly 3 columns and 3 rows of equally sized square tiles. Each tile is a unique original retro pixel art gamer profile picture. The nine tiles TOUCH each other, NO spacing, NO borders, NO grid lines, NO letters or numbers or typography. Every tile has a DIFFERENT uniform flat color background (pastel iris, peach, light jade, sky blue, plum, apricot, mint, periwinkle, dusty rose). Each features a cute, big, perfectly centered head-and-shoulders close-up of one friendly animal wearing a small fantasy adventurer's cape, headphones, scarf or helmet. In order: red fox wearing black headphones on a peach background, black cat wizard in a purple hat, a cream frog with a moss green hood, white polar bear with a blue scarf, brown capybara in dark sunglasses and red scarf, a little yellow duck with a tiny knight helmet, grey fluffy wolf, orange tiger in a turquoise hoodie, a happy white rabbit in pink headphones. Bold crisp black-navy outline. Balanced color. Very charming, hand-designed, confident, bright expressive eyes. Clean large readable flat square pixels like 48x48 pixel sprites enlarged with nearest-neighbor. Artwork with coordinated light and shadow, uniform in scale. Keep each entire face in the center of its own third of the image for a circular crop in the product. Maximum precision on the 3x3 evenly spaced square grid. No logos, no words.
+
+## Fundos Frutiger Aero
+
+O wallpaper do chat usa uma paisagem com desfoque na própria imagem. Uma camada de cor varia entre os temas claro e escuro para manter a leitura. A arte do login tem peixes voando e fica no painel ilustrado.
+
+[Wallpaper do chat](public/resenhax-aero-chat.jpg) · [Arte do login](public/resenhax-aero-login.jpg)
+
+As duas imagens foram criadas com o Imagegen integrado, a partir das referências do usuário.
+
+### Prompt do chat
+
+Create one original wide 16:9 background wallpaper for the Resenhax chat interface, inspired by the five supplied Frutiger Aero reference images (stylistic mood and motifs only). A nostalgic 2000s eco-futurist landscape: a luminous cyan sky and big soft white cloud forms, grass-green rolling hills and a calm blue-green lagoon in the foreground. Place a few glass soap bubbles with soft cyan iridescence along the side edges and near opposite corners, with distant subtly softened glass towers very low on the right horizon behind a large glass globe. Leave the middle of the composition broad and quiet for many lines of overlay text, composed mainly of diffuse cyan and blue. Fresh sunlit green, aqua and cerulean; use softly blended tonal transitions and lower local contrast, a photographic cinematic soft-focus look, intentional optical defocus across the whole picture. Shapes must remain identifiable in a softly blurred wallpaper. No sharp textures, central bright sun, specular hotspots in center, hard edges, logos, operating system or application icons, lettering, watermark, UI mockup or frames. Edge-to-edge image only. Use reference images for visual atmosphere, not as layouts to copy.
+
+### Prompt do login
+
+Create one striking original vertical 4:5 Frutiger Aero login illustration for an early-2000s-inspired community chat app, full bleed artwork only. Ref 1 shows the current split-screen placement and logo safe area ONLY: this new illustration replaces the left panel image. Refs 2 and 3 show the user's aesthetic direction, with glossy water, dreamy bright grass and fish. A turquoise lagoon beneath bright blue sky and distant white fair-weather clouds, viewed low at the shoreline. Three unmistakable tropical fish are flying freely IN THE AIR above the water in playful arcs, with flowing wet-looking fins: a large golden-yellow angelfish with subtle black accents near mid frame, a teal-and-blue fish below and right, a small coral fish higher at right. A translucent ribbon of water and a handful of glass bubbles float among the fish, reflecting emerald hills and sky. 2000s Frutiger Aero surreal polished compositing and volumetric image, sunlit aqua, emerald, cobalt; layered depth, controlled radiant reflections and softly textured background. Strong visual hierarchy, graceful motion. Keep the upper-left 26% largely clear, a deeper blue gradient with restrained texture for a white brand mark supplied by the app. Keep key fish close to center so they still read in a nearly-square crop. The old pixel campsite in ref 1 is just the layout target. No words, logos, characters, UI, borders or watermarks.
+
+### Ajuste de espécies na arte do login
+
+Edit the supplied Frutiger Aero login artwork, preserving its full-bleed vertical 4:5 composition, blue sky, sun in upper-right, shore, lagoon, glass bubbles, water ribbon, flowers, camera, lighting, and unobstructed blue area in upper left. Replace the three existing ornate fish with recognizable Brazilian freshwater fish. In the central position occupied by the large golden fish, create ONE anatomically accurate traíra (Hoplias malabaricus): long robust torpedo body in olive brown with darker irregular markings, scaled sides, large strong head with wide mouth, short ordinary fins, and a rounded tail. At the upper right create a small school of 4 slender silver lambaris (Astyanax) with short translucent fins, fine blue-silver scales, slightly yellow forked tails and dark spots near the tail base. In the lower-right fish position create ONE jundiá-type bagre (Rhamdia quelen), with smooth dark gray-brown scaleless skin, flattened broad head, long slender whisker barbels, a small front dorsal fin and forked tail. All six fish are visibly in flight ABOVE the water, swimming through the same glassy ribbon and airy arc. Keep the image's radiant Frutiger Aero photo-composite finish, retain the cobalt, cyan, and green palette and water optics, and render the fish realistically enough to distinguish them in a small panel. Ordinary freshwater fish anatomy, no ornamental or tropical-reef fins, no extra marine animals. Do not alter the rest of the scene, no writing or frame.

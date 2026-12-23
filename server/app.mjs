@@ -8,7 +8,7 @@ import { hostVpn } from './radmin.mjs'
 import { realtime } from './realtime.mjs'
 
 const types = { '.js':'text/javascript', '.css':'text/css', '.html':'text/html',
-  '.woff2':'font/woff2', '.svg':'image/svg+xml', '.png':'image/png' }
+  '.woff2':'font/woff2', '.svg':'image/svg+xml', '.png':'image/png', '.jpg':'image/jpeg' }
 const number = value => Number.isSafeInteger(Number(value)) && Number(value)>0 ? Number(value) : 0
 
 async function payload(req) {
