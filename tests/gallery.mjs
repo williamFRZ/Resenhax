@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { mkdir } from 'node:fs/promises'
 import { serve } from '../server/app.mjs'
+import { presets } from '../server/avatar-presets.mjs'
 
 await mkdir('test-results',{recursive:true})
 const app=await serve({port:0,file:':memory:',dist:resolve('dist')})
@@ -37,10 +38,10 @@ try {
   await click(owner,'Fechar')
   const guest=await join('leo',code)
   await edit(owner)
-  await owner.waitForFunction(()=>{
+  await owner.waitForFunction((expected)=>{
     const portraits=[...document.querySelectorAll('.avatar-grid img')]
-    return portraits.length===29 && portraits.every(img=>img.naturalWidth===512 && img.naturalHeight===512)
-  })
+    return portraits.length===expected && portraits.every(img=>img.naturalWidth===512 && img.naturalHeight===512)
+  }, presets.length)
   await shot(owner,'resenhax-perfil')
   await click(owner,'Galera')
   await shot(owner,'resenhax-galera')

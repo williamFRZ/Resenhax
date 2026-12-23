@@ -30,6 +30,10 @@ export const presets = [
   [-19, 'yNilo', 'ynilo'],
   [-20, '1155 do et', '1155-do-et'],
   [-21, 'Rica Games', 'rica-games'],
+  [-22, 'Davy Jones', 'davy-jones'],
+  [-23, 'Clovis', 'clovis'],
+  [-24, 'Vinicius Silva', 'vinicius-silva'],
+  [-25, 'Raulzito', 'raulzito'],
 ].map(([avatar, label, slug]) => ({avatar, label, src:'/avatars/'+slug+'.png'}))
 
 const byCode = new Map(presets.map(preset => [preset.avatar, preset]))
