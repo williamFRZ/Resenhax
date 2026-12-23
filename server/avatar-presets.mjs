@@ -48,6 +48,16 @@ export const presets = [
   [-37, 'Paitroll', 'paitroll'],
   [-38, 'Sr Wilson', 'sr-wilson'],
   [-39, 'Ana Tarouco', 'ana-tarouco'],
+  [-40, 'Yoseba Jartangas', 'yoseba-jartangas'],
+  [-41, 'Charlie K.', 'charlie-k'],
+  [-42, 'CR7', 'cr7'],
+  [-43, 'Assoprapicas', 'assoprapicas'],
+  [-44, 'Luis Sosia', 'luis-sosia'],
+  [-45, 'Pete Magrela', 'pete-magrela'],
+  [-46, 'Damiani', 'damiani'],
+  [-47, 'ID Postada', 'id-postada'],
+  [-48, 'Adolf Rifler Baiano', 'adolf-rifler-baiano'],
+  [-49, 'Vito Polaroid', 'vito-polaroid'],
 ].map(([avatar, label, slug]) => ({avatar, label, src:'/avatars/'+slug+'.png'}))
 
 const byCode = new Map(presets.map(preset => [preset.avatar, preset]))
