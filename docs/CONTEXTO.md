@@ -6,9 +6,9 @@ Documento de referência rápida com tudo o que foi implementado, empacotado, pu
 
 ## 1. Repositório e Ambiente
 
-- **Pasta local:** `C:\Users\Usuário\Desktop\Resenhax\WE-Call-ERA`
+- **Pasta local:** `C:\Users\Usuário\Desktop\Resenhax\Resenhax`
 - **Remoto GitHub:** https://github.com/williamFRZ/Resenhax.git (branch `main`)
-- **Versão atual (`package.json`):** `0.3.2`
+- **Versão atual (`package.json`):** `0.3.3`
 - **Dependências instaladas:** `npm.cmd ci` concluído (`node_modules/` populado, inclusive `electron` e `livekit-server.exe` em `bin/`).
 
 ---
