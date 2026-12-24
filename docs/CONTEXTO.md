@@ -8,7 +8,7 @@ Documento de referência rápida com tudo o que foi implementado, empacotado, pu
 
 - **Pasta local:** `C:\Users\Usuário\Desktop\Resenhax\Resenhax`
 - **Remoto GitHub:** https://github.com/williamFRZ/Resenhax.git (branch `main`)
-- **Versão atual (`package.json`):** `0.3.3`
+- **Versão atual (`package.json`):** `0.3.4`
 - **Dependências instaladas:** `npm.cmd ci` concluído (`node_modules/` populado, inclusive `electron` e `livekit-server.exe` em `bin/`).
 
 ---
