@@ -171,7 +171,7 @@ function Room({state,refresh,theme,toggleTheme}) {
   return <main className={'app ' + (roster?'has-roster ':'') + (nav?'has-nav':'')}>
     <button className="scrim" onClick={()=>{showNav(false);showRoster(false)}} aria-label="Fechar painel"/>
     <aside className="sidebar">
-      <div className="side-head"><Brand/><span className={'connection ' + (connected?'':'bad')} title={connected?'Conectado':'Reconectando'}><i/>{state.vpn?'Radmin':state.local?'Local':'Online'}</span></div>
+      <div className="side-head"><Brand/></div>
       <div className="nav-scroll">
         <div className="cover"><b><LockKeyhole/>{state.title}</b></div>
         {['text','voice'].map(kind=><div className="block" key={kind}>
@@ -201,7 +201,6 @@ function Room({state,refresh,theme,toggleTheme}) {
       <header className="top">
         <Icon className="nav-toggle" label="Abrir canais" onClick={()=>{showRoster(false);showNav(true)}}><Menu/></Icon>
         <b><Hash/>{channel.name}</b>
-        {channel.topic && <span className="topic">{channel.topic}</span>}
         <div className="right">
           <label className="finder"><Search/><input value={search} maxLength={100} type="search" placeholder="Buscar" aria-label="Buscar no canal" onChange={e=>query(e.target.value)}/></label>
           <ThemeToggle theme={theme} onToggle={toggleTheme}/>

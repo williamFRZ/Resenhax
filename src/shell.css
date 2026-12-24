@@ -71,29 +71,12 @@
 
 .member-head .icon, .nav-toggle.icon, .scrim { display: none; }
 
-.connection {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--ink-soft);
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--glass-chip);
-  border: 1px solid var(--border-glass);
-  box-shadow: inset 0 1px 0 var(--bevel-top);
-}
-.connection i, .channel i {
+.channel i {
   width: 8px;
   height: 8px;
   border-radius: 100%;
   background: radial-gradient(circle at 35% 30%, #bbf7d0 0%, var(--green) 65%, #0e7a38 100%);
   box-shadow: 0 0 8px rgba(34, 197, 94, 0.45);
-}
-.connection.bad i {
-  background: radial-gradient(circle at 35% 30%, #fecaca 0%, var(--danger) 70%, #991b1b 100%);
-  box-shadow: 0 0 8px rgba(220, 38, 38, 0.5);
 }
 
 .nav-scroll, .inside { flex: 1; overflow: auto; min-height: 0; }
@@ -173,7 +156,7 @@
   margin: 3px 0;
 }
 .channel > svg { width: 19px; height: 19px; color: var(--muted); stroke-width: 2; }
-.channel span, .names b, .names small, .topic, .top b {
+.channel span, .names b, .names small, .top b {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -239,12 +222,6 @@
   color: var(--ink);
 }
 .top > b svg { color: var(--accent); width: 22px; height: 22px; stroke-width: 2.1; }
-.topic {
-  color: var(--muted);
-  font-size: 13px;
-  border-left: 1px solid var(--border-water);
-  padding-left: 14px;
-}
 
 .right { gap: 10px; margin-left: auto; flex: none; }
 
@@ -293,7 +270,7 @@
 .reconnect svg { width: 15px; }
 
 @media(min-width: 1500px) { .app { --side: 278px; --members: 255px; --pad: 30px; } }
-@media(max-width: 1240px) { .app { --side: 230px; --members: 210px; --pad: 18px; } .has-roster .topic { display: none; } }
+@media(max-width: 1240px) { .app { --side: 230px; --members: 210px; --pad: 18px; } }
 @media(max-width: 1059px) {
   .has-roster .members { position: absolute; z-index: 6; inset: 0 0 0 auto; width: 243px; background: var(--glass-drawer); }
   .has-roster .member-head .icon { display: flex; margin-left: auto; }
@@ -307,7 +284,6 @@
     backdrop-filter: blur(4px);
   }
 }
-@media(max-width: 940px) { .topic { display: none; } }
 @media(max-width: 759px) {
   .app { --pad: 14px; --height: 56px; }
   .sidebar { display: none; }
