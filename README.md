@@ -31,6 +31,14 @@ Leia o [guia do Radmin](docs/RADMIN.md) antes de convidar pessoas. Ele explica c
 
 O seletor reúne 63 avatares predefinidos de membros e memes da turma. Fotos de versões anteriores continuam visíveis no perfil até serem trocadas. No perfil, **to triste** aplica o avatar especial imediatamente. Para trocar de volta, escolha um avatar da coleção e salve.
 
+## Excluir canais e salas
+
+O administrador pode passar o mouse sobre um canal de texto ou sala de voz e clicar na lixeira. A confirmação informa o que será removido. Excluir um canal de texto apaga seu histórico, enquanto excluir uma sala de voz desconecta os participantes. A comunidade precisa manter pelo menos um canal de texto.
+
+## Figurinhas
+
+No chat, clique em **Figurinhas** e escolha um dos 24 espaços para adicionar uma imagem PNG, JPG, WebP ou GIF de até 8 MB. O aplicativo transforma a imagem em uma figurinha quadrada e preserva a transparência. Em GIFs, usa o primeiro quadro. Clique em uma figurinha e depois em **Enviar figurinha**. Use **Remover** para liberar o espaço. As mensagens já enviadas permanecem no histórico. A coleção pertence à sua conta no servidor da comunidade.
+
 ## Como funciona
 
 | Peça | Tecnologia e responsabilidade | Código |

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="glass" x1="11" y1="4" x2="54" y2="62" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#33d9f7"/>
+      <stop offset=".55" stop-color="#087bc8"/>
+      <stop offset="1" stop-color="#143a83"/>
+    </linearGradient>
+    <linearGradient id="glint" x1="32" y1="6" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff" stop-opacity=".62"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="bubble" x1="31" y1="15" x2="31" y2="51" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#b7eaff"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="17" fill="url(#glass)" stroke="#124d87" stroke-width="2"/>
+  <path fill="url(#glint)" d="M19 5h26c8 0 14 6 14 14v6C44 34 22 34 5 27v-8C5 11 11 5 19 5Z"/>
+  <path fill="#064988" fill-opacity=".55" d="M24 17h16a12 12 0 0 1 12 12v4a12 12 0 0 1-12 12h-9l-9 7v-7a12 12 0 0 1-10-12v-4a12 12 0 0 1 12-12Z"/>
+  <path fill="url(#bubble)" d="M24 14h16a12 12 0 0 1 12 12v4a12 12 0 0 1-12 12h-9l-9 7v-7a12 12 0 0 1-10-12v-4a12 12 0 0 1 12-12Z"/>
+  <path d="M24 26v5m8-9v13m8-10v7" stroke="#0e629e" stroke-linecap="round" stroke-width="4"/>
+</svg>

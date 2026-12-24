@@ -60,6 +60,7 @@ async function call(p) {
   })
   await p.locator('.channel').filter({hasText:'Fogueira'}).click()
   await click(p,'Ativar microfone')
+  await p.getByRole('dialog',{name:'Permissão de mídia'}).getByRole('button',{name:'Permitir'}).click()
   await button(p,'Silenciar microfone').waitFor()
 }
 async function incoming(p,kind) {
@@ -86,17 +87,21 @@ try {
   assert.equal(parseInvite(invite).ip,ip)
   console.log('Anfitrião e convite na interface Radmin OK')
   const guest=await start(), first=guest.page
+  await first.locator('.login-form').waitFor()
   // A wrong pin must fail without replacing the open local window.
   const parsed=parseInvite(invite)
   const invalid=invite.replace(parsed.pin,'a'.repeat(64))
-  assert.equal(await first.evaluate(async text=>{
+  const rejected=first.evaluate(async text=>{
     try { await window.brasa.change(text); return false } catch { return true }
-  },invalid),true)
+  },invalid)
+  await first.getByRole('dialog',{name:'Trocar de servidor?'}).getByRole('button',{name:'Conectar'}).click()
+  assert.equal(await rejected,true)
   console.log('Identidade divergente rejeitada antes do cadastro OK')
   await click(first,'Trocar servidor')
   await first.fill('[name=address]',invite)
   const loaded=guest.instance.waitForEvent('window',{timeout:12000})
   await click(first,'Conectar')
+  await first.getByRole('dialog',{name:'Trocar de servidor?'}).getByRole('button',{name:'Conectar'}).click()
   const b=await loaded
   b.setDefaultTimeout(16000)
   await b.locator('[name=invite]').waitFor()

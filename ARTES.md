@@ -1,6 +1,6 @@
 # Artes do Brasa
 
-O recurso integrado **Imagegen** gerou as duas ilustrações. Os arquivos originais ficam no projeto e a interface carrega ambos localmente. A marca em [public/brasa.svg](public/brasa.svg) foi desenhada em SVG para a aplicação e renderizada para o ícone da janela na etapa de preparo.
+O recurso integrado **Imagegen** gerou as duas ilustrações. Os arquivos originais ficam no projeto e a interface carrega ambos localmente. A marca em [public/resenhax.png](public/resenhax.png) apresenta o Cachorro Ouvido e o personagem de óculos vermelhos em estilo Frutiger Aero, envolvidos por uma fita dourada. O mesmo desenho aparece no app, na aba do navegador e no ícone do executável do Windows. A versão com balão está no [arquivo de artes](docs/artes/resenhax-aero.svg).
 
 ## Acampamento
 

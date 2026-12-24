@@ -7,7 +7,7 @@ Documento de referência rápida com tudo o que foi implementado, empacotado, pu
 ## 1. Repositório e Ambiente
 
 - **Pasta local:** `C:\Users\Usuário\Desktop\Resenhax\WE-Call-ERA`
-- **Remoto GitHub:** https://github.com/williamFRZ/WE-Call-ERA.git (branch `main`)
+- **Remoto GitHub:** https://github.com/williamFRZ/Resenhax.git (branch `main`)
 - **Versão atual (`package.json`):** `0.3.2`
 - **Dependências instaladas:** `npm.cmd ci` concluído (`node_modules/` populado, inclusive `electron` e `livekit-server.exe` em `bin/`).
 
@@ -56,14 +56,14 @@ Todos os arquivos foram convertidos para **PNG 512×512** e registrados em `serv
 
 ## 5. Build, Executável e Release no GitHub
 
-- **Release publicado:** https://github.com/williamFRZ/WE-Call-ERA/releases/tag/v0.3.0
+- **Release publicado:** https://github.com/williamFRZ/Resenhax/releases/tag/v0.3.0
   - **Tag:** `v0.3.0` (apontando para o commit `9e242d0`).
   - **Assets no GitHub:**
-    - `Resenhax-Windows-x64.zip` (`206.808.440` bytes) — https://github.com/williamFRZ/WE-Call-ERA/releases/download/v0.3.0/Resenhax-Windows-x64.zip
-    - `Resenhax-Windows-x64.zip.sha256` (`91` bytes) — https://github.com/williamFRZ/WE-Call-ERA/releases/download/v0.3.0/Resenhax-Windows-x64.zip.sha256
+    - `Resenhax-Windows-x64.zip` (`206.808.440` bytes) — https://github.com/williamFRZ/Resenhax/releases/download/v0.3.0/Resenhax-Windows-x64.zip
+    - `Resenhax-Windows-x64.zip.sha256` (`91` bytes) — https://github.com/williamFRZ/Resenhax/releases/download/v0.3.0/Resenhax-Windows-x64.zip.sha256
 - **Build local gerado:** `release/Resenhax-1798005746467/Resenhax.exe` (`250.922.496` bytes) e `release/Resenhax-1798005746467-Windows-x64.zip`.
 
-> O pacote de teste da [v0.3.1](https://github.com/williamFRZ/WE-Call-ERA/releases/tag/v0.3.1) inclui os lotes 3 e 4, com **63 avatares**. O pacote anterior da `v0.3.0`, gerado no commit `9e242d0`, contém **47 avatares** e o tema Frutiger Aero.
+> O pacote de teste da [v0.3.1](https://github.com/williamFRZ/Resenhax/releases/tag/v0.3.1) inclui os lotes 3 e 4, com **63 avatares**. O pacote anterior da `v0.3.0`, gerado no commit `9e242d0`, contém **47 avatares** e o tema Frutiger Aero.
 
 ---
 

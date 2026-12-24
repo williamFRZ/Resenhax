@@ -1,4 +1,3 @@
-import { Resvg } from '@resvg/resvg-js'
 import { createHash } from 'node:crypto'
 import { existsSync,readFileSync,writeFileSync,mkdirSync,unlinkSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -19,6 +18,4 @@ if(!verify()){
   unlinkSync('bin/media.zip')
   if(!verify())throw new Error('Falha na verificação do executável do LiveKit.')
 }
-const pic = new Resvg(readFileSync('public/brasa.svg'),{fitTo:{mode:'height',value:256}}).render()
-writeFileSync('desktop/brasa.png',pic.asPng())
-console.log('LiveKit 1.14.1 e ícone prontos.')
+console.log('Servidor LiveKit 1.14.1 pronto.')

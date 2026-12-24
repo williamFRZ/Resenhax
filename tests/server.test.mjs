@@ -109,3 +109,48 @@ test('Galeria privada, publicação pelo administrador e remoção sincronizada'
   assert.equal((await guest('state')).body.members[1].avatar,0)
   assert.ok((await admin('gallery',item)).body.avatar>avatar)
 })
+
+test('Figurinhas preservam mensagens após liberar espaço e respeitam propriedade',async t=>{
+  const {s,admin,call}=await start(t)
+  const {PNG}=await import('pngjs')
+  const picture=new PNG({width:192,height:192})
+  picture.data.fill(180)
+  const image='data:image/png;base64,'+PNG.sync.write(picture).toString('base64')
+  const invite=(await admin('invite',{})).body.code
+  const {cookie}=await call('register',{username:'amiga',password,invite})
+  const guest=(path,data)=>call(path,data,cookie)
+  const saved=await admin('stickers/save',{slot:0,image})
+  assert.equal(saved.status,200)
+  const id=saved.body.id
+  assert.equal((await admin('stickers/save',{slot:0,image})).status,409)
+  assert.equal((await guest('stickers/remove',{id})).status,404)
+  assert.equal((await guest('message',{channel:1,sticker:id})).status,404)
+  const sent=await admin('message',{channel:1,sticker:id})
+  assert.equal(sent.status,200)
+  assert.equal(sent.body.sticker,id)
+  assert.equal((await guest('messages?channel=1')).body[0].sticker,id)
+  assert.equal((await admin('edit',{id:sent.body.id,text:'alteração'})).status,400)
+  assert.equal((await admin('stickers/remove',{id})).status,200)
+  assert.deepEqual((await admin('stickers')).body,[])
+  assert.equal((await fetch(s.origin+'/api/stickers/'+id,{headers:{cookie}})).status,200)
+  assert.equal((await admin('stickers/save',{slot:0,image})).status,200)
+  assert.equal((await admin('delete',{id:sent.body.id})).status,200)
+  assert.equal((await fetch(s.origin+'/api/stickers/'+id,{headers:{cookie}})).status,404)
+})
+
+test('Exclusão de canais respeita permissões, histórico e mantém um canal de texto',async t=>{
+  const {admin,call}=await start(t)
+  const invite=(await admin('invite',{})).body.code
+  const {cookie}=await call('register',{username:'visita',password,invite})
+  const guest=(path,data)=>call(path,data,cookie)
+  const channel=(await admin('channel',{kind:'text',name:'temporario'})).body.id
+  await admin('message',{channel,text:'Conteúdo a apagar'})
+  assert.equal((await guest('channel/remove',{id:channel})).status,403)
+  assert.equal((await admin('channel/remove',{id:channel})).status,200)
+  assert.deepEqual((await admin('messages?channel='+channel)).body,[])
+  const next=(await admin('channel',{kind:'voice',name:'Sala nova'})).body.id
+  assert.ok(next>channel)
+  assert.equal((await admin('channel/remove',{id:next})).status,200)
+  for (const id of [1,2]) assert.equal((await admin('channel/remove',{id})).status,200)
+  assert.equal((await admin('channel/remove',{id:3})).status,409)
+})

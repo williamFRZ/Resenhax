@@ -55,6 +55,10 @@ export function realtime(http, db, validOrigin, session) {
   }, 25000)
   return {
     broadcast,
+    removeVoice(id) {
+      for(const client of hub.clients) if(client.voice===id) client.voice=null
+      presence()
+    },
     revoke(hash) { for (const c of hub.clients) if (c.token === hash) c.close(4001, 'logout') },
     stop() {
       clearInterval(timer)

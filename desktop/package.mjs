@@ -2,6 +2,9 @@ import { createRequire } from 'node:module'
 import { dirname, join, resolve, basename } from 'node:path'
 import { cpSync, copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { NtExecutable, NtExecutableResource } from 'pe-library'
+import { Data, Resource } from 'resedit'
+import { renderIcon } from './icon.mjs'
 
 const require = createRequire(import.meta.url)
 const electron = dirname(require('electron'))
@@ -9,10 +12,19 @@ const out = resolve('release','Resenhax-'+Date.now())
 const src = join(out,'resources','app')
 mkdirSync(src,{recursive:true})
 for (const file of readdirSync(electron)){
-  if(file==='resources')continue
-  cpSync(join(electron,file),join(out,file==='electron.exe'?'Resenhax.exe':file),{recursive:true})
+  if(file==='resources' || file==='electron.exe')continue
+  cpSync(join(electron,file),join(out,file),{recursive:true})
 }
-for(const file of ['package.json','package-lock.json','dist','server','bin','desktop/main.cjs','desktop/preload.cjs','desktop/brasa.png']){
+const exe = NtExecutable.from(readFileSync(join(electron,'electron.exe')),{ignoreCert:true})
+const resources = NtExecutableResource.from(exe)
+const group = Resource.IconGroupEntry.fromEntries(resources.entries)[0]
+if (!group) throw new Error('Ícone original do executável não encontrado.')
+const icons = [16,24,32,48,64,128,256].map(size=>Data.RawIconItem.from(renderIcon(size),size,size,32))
+Resource.IconGroupEntry.replaceIconsForResource(resources.entries,group.id,group.lang,icons)
+resources.outputResource(exe)
+writeFileSync(join(out,'Resenhax.exe'),Buffer.from(exe.generate()))
+
+for(const file of ['package.json','package-lock.json','dist','server','bin','desktop/main.cjs','desktop/preload.cjs']){
   cpSync(file,join(src,file),{recursive:true})
 }
 const lock = JSON.parse(readFileSync('package-lock.json'))

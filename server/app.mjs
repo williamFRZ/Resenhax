@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { join, extname } from 'node:path'
+import { PNG } from 'pngjs'
 import { AccessToken } from 'livekit-server-sdk'
 import { openDatabase, ensure, field, picture } from './db.mjs'
 import { accounts } from './accounts.mjs'
@@ -102,6 +103,15 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       }
       ensure(s, 'Entre de novo para continuar.', 401)
       const user = db.member(s.user)
+      if (!post && path === '/api/stickers') {
+        return json(db.all('SELECT id,slot FROM stickers WHERE owner=? AND slot IS NOT NULL ORDER BY slot',user.id))
+      }
+      if (!post && path.startsWith('/api/stickers/')) {
+        const sticker=db.get('SELECT image FROM stickers WHERE id=?',number(path.slice('/api/stickers/'.length)))
+        ensure(sticker,'Figurinha não encontrada.',404)
+        res.setHeader('Content-Type','image/png')
+        return res.end(sticker.image)
+      }
       if (!post && path.startsWith('/api/gallery/')) {
         const code = number(path.slice('/api/gallery/'.length))
         const photo = db.get('SELECT image FROM gallery WHERE id=?',code-8)
@@ -123,6 +133,33 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       ensure(post, 'Não encontrado.', 404)
       rate('post:' + user.id, 150)
       const body = await payload(req)
+      if (path === '/api/stickers/save') {
+        const slot=body.slot
+        ensure(Number.isInteger(slot) && slot>=0 && slot<24,'Espaço inválido.')
+        ensure(typeof body.image==='string' && /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(body.image),'Selecione uma imagem válida.')
+        const bytes=Buffer.from(body.image.slice(22),'base64')
+        ensure(bytes.length<=150000 && bytes.length>=33 && bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])) &&
+          bytes.readUInt32BE(16)===192 && bytes.readUInt32BE(20)===192,'Imagem inválida ou muito grande.')
+        let image
+        try {
+          const decoded=PNG.sync.read(bytes,{checkCRC:true})
+          ensure(decoded.width===192 && decoded.height===192,'Imagem inválida.')
+          image=PNG.sync.write(decoded)
+        } catch { ensure(false,'Não foi possível abrir a imagem.') }
+        const id=db.tx(()=>{
+          ensure(!db.get('SELECT id FROM stickers WHERE owner=? AND slot=?',user.id,slot),'Este espaço já foi ocupado.',409)
+          return db.run('INSERT INTO stickers(owner,slot,image) VALUES(?,?,?)',user.id,slot,image).lastInsertRowid
+        })
+        return json({id:Number(id),slot})
+      }
+      if (path === '/api/stickers/remove') {
+        const id=number(body.id)
+        db.tx(()=>{
+          ensure(db.run('UPDATE stickers SET slot=NULL WHERE id=? AND owner=? AND slot IS NOT NULL',id,user.id).changes,'Figurinha não encontrada.',404)
+          db.run('DELETE FROM stickers WHERE id=? AND NOT EXISTS(SELECT 1 FROM message_stickers WHERE sticker=?)',id,id)
+        })
+        return json({})
+      }
       if (path === '/api/logout') {
         account.logout(res,s)
         if (!guest && user.owner && vpn) { vpn.stop(); vpn=null }
@@ -148,6 +185,24 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
           return json({enabled:!!vpn})
         } finally { changing=false }
       }
+      if (path === '/api/channel/remove') {
+        ensure(user.owner,'Só o administrador pode excluir canais.',403)
+        const id=number(body.id)
+        const channel=db.get('SELECT id,kind FROM channels WHERE id=?',id)
+        ensure(channel,'Canal não encontrado.',404)
+        db.tx(()=>{
+          if(channel.kind==='text') {
+            ensure(db.get("SELECT count(*) AS total FROM channels WHERE kind='text'").total>1,
+              'Mantenha pelo menos um canal de texto.',409)
+            db.run('DELETE FROM messages WHERE channel=?',id)
+            db.run('DELETE FROM stickers WHERE slot IS NULL AND NOT EXISTS(SELECT 1 FROM message_stickers WHERE sticker=stickers.id)')
+          }
+          db.run('DELETE FROM channels WHERE id=?',id)
+        })
+        hub.removeVoice(id)
+        hub.broadcast({type:'channels',channels:db.channels()})
+        return json({})
+      }
       if (path === '/api/invite' || path === '/api/channel') {
         ensure(user.owner, 'Só a pessoa que criou o servidor pode fazer isso.', 403)
         if (path === '/api/invite') {
@@ -160,7 +215,11 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         if (kind === 'text') label = label.toLowerCase().replaceAll(' ','-')
         ensure(!db.get('SELECT id FROM channels WHERE kind=? AND name=? COLLATE NOCASE', kind,label),
           'Já existe um canal com esse nome.', 409)
-        const id = db.run('INSERT INTO channels(kind,name) VALUES(?,?)',kind,label).lastInsertRowid
+        const id = db.tx(()=>{
+          const next=db.get('UPDATE channel_sequence SET last=last+1 WHERE id=1 RETURNING last').last
+          db.run('INSERT INTO channels(id,kind,name) VALUES(?,?,?)',next,kind,label)
+          return next
+        })
         hub.broadcast({ type:'channels', channels:db.channels() })
         return json({ id })
       }
@@ -203,11 +262,17 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
           token.addGrant({ roomJoin:true, room:'brasa-' + channel.id, canPublish:true, canSubscribe:true, canPublishData:false })
           return json({ url:mediaUrl, token:await token.toJwt() })
         }
-        const text = field(body.text,1,2000,'A mensagem')
+        const sticker=body.sticker === undefined ? null : number(body.sticker)
+        if (body.sticker !== undefined) ensure(sticker && db.get('SELECT id FROM stickers WHERE id=? AND owner=? AND slot IS NOT NULL',sticker,user.id),'Figurinha não encontrada.',404)
+        const text = sticker ? 'Figurinha' : field(body.text,1,2000,'A mensagem')
         const reply = number(body.reply) || null
         if (reply) ensure(db.get('SELECT id FROM messages WHERE id=? AND channel=?',reply,channel.id),'Resposta inválida.')
-        const id = db.run('INSERT INTO messages(author,channel,text,sent,reply) VALUES(?,?,?,?,?)',
-          user.id,channel.id,text,Date.now(),reply).lastInsertRowid
+        const id = db.tx(()=>{
+          const messageId=db.run('INSERT INTO messages(author,channel,text,sent,reply) VALUES(?,?,?,?,?)',
+            user.id,channel.id,text,Date.now(),reply).lastInsertRowid
+          if(sticker) db.run('INSERT INTO message_stickers(message,sticker) VALUES(?,?)',messageId,sticker)
+          return messageId
+        })
         const message = db.message(id)
         hub.broadcast({ type:'message', message, fresh:true })
         return json(message)
@@ -224,10 +289,15 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         } else {
           ensure(msg.author === user.id || (user.owner && path === '/api/delete'), 'Sem permissão.', 403)
           if (path === '/api/delete') {
-            db.run('DELETE FROM messages WHERE id=?',id)
+            db.tx(()=>{
+              const sticker=db.get('SELECT sticker FROM message_stickers WHERE message=?',id)?.sticker
+              db.run('DELETE FROM messages WHERE id=?',id)
+              if(sticker) db.run('DELETE FROM stickers WHERE id=? AND slot IS NULL AND NOT EXISTS(SELECT 1 FROM message_stickers WHERE sticker=?)',sticker,sticker)
+            })
             hub.broadcast({ type:'remove', id, channel:msg.channel })
             return json({})
           }
+          ensure(!db.get('SELECT message FROM message_stickers WHERE message=?',id),'Figurinhas não podem ser editadas.')
           db.run('UPDATE messages SET text=?,edited=1 WHERE id=?',field(body.text,1,2000,'A mensagem'),id)
         }
         const message = db.message(id)

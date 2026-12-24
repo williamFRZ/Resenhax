@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Users, UserRoundPlus, Plus, Volume2, Hash, X, Copy, Check, MicOff, Crown, LockKeyhole,
-  Search, Menu, Settings, WifiOff, Network, Power } from 'lucide-react'
+  Search, Menu, Settings, WifiOff, Network, Power, Monitor, Trash2 } from 'lucide-react'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/plus-jakarta-sans'
 import './style.css'
@@ -85,12 +85,15 @@ function NewChannel({kind,close,change}) {
 function Room({state,refresh,theme,toggleTheme}) {
   const [members,setMembers]=useState(state.members)
   const [channels,setChannels]=useState(state.channels)
-  const [current,choose]=useState(channels[0].id)
+  const [current,choose]=useState(()=>channels.find(channel=>channel.kind==='text').id)
   const [peers,presence]=useState([])
   const [connected,connect]=useState(false)
   const [search,query]=useState('')
   const [modal,open]=useState(state.canHost && location.hash==='#radmin'?'invite':'')
   const [detail,person]=useState(null)
+  const [deleting,setDeleting]=useState(null)
+  const [deletingBusy,setDeletingBusy]=useState(false)
+  const [deleteError,setDeleteError]=useState('')
   const [notice,tell]=useState('')
   const [nav,showNav]=useState(false)
   const [roster,showRoster]=useState(window.innerWidth>=1060)
@@ -101,7 +104,7 @@ function Room({state,refresh,theme,toggleTheme}) {
   const call=useCall(report,send,connected)
   const people=Object.fromEntries(members.map(p=>[p.id,p]))
   const status=Object.fromEntries(peers.map(p=>[p.id,p]))
-  const me=people[state.me], channel=channels.find(c=>c.id===current) || channels[0]
+  const me=people[state.me], channel=channels.find(c=>c.id===current && c.kind==='text') || channels.find(c=>c.kind==='text')
   const close=()=>open('')
   const onUser=user=>{ if(user.id===me.id)open('profile');else{person(user.id);open('member')} }
   const change=id=>{ choose(id); selected.current=id; query(''); showNav(false); mark(u=>u.filter(c=>c!==id)); call.expand(false) }
@@ -134,6 +137,22 @@ function Room({state,refresh,theme,toggleTheme}) {
     window.addEventListener('resize',resized)
     return ()=>{ active=false; clearTimeout(retry); clearTimeout(timeout.current); socket.current?.close(); window.removeEventListener('resize',resized) }
   },[])
+  useEffect(()=>{
+    if(!channels.some(item=>item.id===current && item.kind==='text')) {
+      const next=channels.find(item=>item.kind==='text')
+      if(next) {choose(next.id);selected.current=next.id;query('')}
+    }
+    if(call.channel && !channels.some(item=>item.id===call.channel.id && item.kind==='voice')) {
+      call.leave()
+      report('A sala de voz foi excluída.')
+    }
+  },[channels,current,call.channel])
+  async function removeChannel() {
+    if(deletingBusy)return
+    setDeletingBusy(true);setDeleteError('')
+    try {await api('channel/remove',{id:deleting.id});setDeleting(null);report('Canal excluído.')}
+    catch(e){setDeleteError(e.message)} finally {setDeletingBusy(false)}
+  }
   async function logout() {
     signingOut.current=true
     try { call.leave(); await api('logout',{}); await refresh() }
@@ -160,11 +179,11 @@ function Room({state,refresh,theme,toggleTheme}) {
           {channels.filter(c=>c.kind===kind).map(c=>{
             const talking=peers.filter(p=>p.voice===c.id)
             return <React.Fragment key={c.id}>
-              <button className={'channel ' + (current===c.id?'active ':'') + (call.channel?.id===c.id?'speaking':'')}
+              <div className="channel-row"><button className={'channel ' + (current===c.id?'active ':'') + (call.channel?.id===c.id?'speaking':'')}
                 onClick={()=>{ if(kind==='text')change(c.id);else {call.join(c);showNav(false)} }}>
                 {kind==='text'?<Hash/>:<Volume2/>}<span>{c.name}</span>{unread.includes(c.id) && <i/>}
                 {!!talking.length && <small>{talking.length}</small>}
-              </button>
+              </button>{!!me.owner && <Icon className="delete-channel" label={'Excluir '+c.name} onClick={()=>{setDeleteError('');setDeleting(c)}}><Trash2/></Icon>}</div>
               {talking.map(p=><button key={p.id} className="voice-member" onClick={()=>onUser(people[p.id])}>
                 <Avatar user={people[p.id]} size={23}/>{people[p.id]?.name}{p.muted && <MicOff/>}</button>)}
             </React.Fragment>
@@ -205,6 +224,12 @@ function Room({state,refresh,theme,toggleTheme}) {
         })}
       </div>
     </aside>}
+    {deleting && <Modal title={deleting.kind==='text'?'Excluir canal de texto?':'Excluir sala de voz?'} close={()=>{if(!deletingBusy)setDeleting(null)}}>
+      <p>{deleting.kind==='text'?'O canal #'+deleting.name+' e todas as mensagens dele serão excluídos permanentemente.':'A sala '+deleting.name+' será excluída e os participantes serão desconectados.'}</p>
+      {deleteError && <p className="error" role="alert">{deleteError}</p>}
+      <div className="row"><button className="btn secondary" disabled={deletingBusy} onClick={()=>setDeleting(null)}>Cancelar</button>
+        <button className="btn remove" disabled={deletingBusy} onClick={removeChannel}>Excluir</button></div>
+    </Modal>}
     {modal==='profile' && <Profile user={me} updated={u=>setMembers(old=>upsert(old,u))} report={report} logout={logout} close={close}/>}
     {modal==='invite' && <Invite state={state} inCall={!!call.channel} close={close}/>}
     {modal==='member' && details && <Modal title="Perfil" close={close} cls="detail">
@@ -214,6 +239,38 @@ function Room({state,refresh,theme,toggleTheme}) {
     {['text','voice'].includes(modal) && <NewChannel close={close} kind={modal} change={change}/>}
     {notice && <div className="toast" role="status">{notice}<Icon label="Fechar aviso" onClick={()=>tell('')}><X/></Icon></div>}
   </main>
+}
+
+function Confirmation() {
+  const [request,setRequest]=useState(null)
+  useEffect(()=>window.brasa?.onConfirmation(setRequest),[])
+  if(!request)return null
+  function answer(accepted) {window.brasa.confirm(accepted);setRequest(null)}
+  return <Modal title={request.title} close={()=>answer(false)}>
+    {request.message && <p>{request.message}</p>}
+    {request.detail && <p className="confirmation-detail">{request.detail}</p>}
+    <div className="row">
+      <button className="btn secondary" onClick={()=>answer(false)}>Cancelar</button>
+      <button className="btn primary" onClick={()=>answer(true)}>{request.accept}</button>
+    </div>
+  </Modal>
+}
+
+function ScreenChoice() {
+  const [screens,setScreens]=useState(null)
+  useEffect(()=>window.brasa?.onScreenChoice(options=>setScreens(options)),[])
+  if(!screens)return null
+  function choose(id) {
+    window.brasa.chooseScreen(id)
+    setScreens(null)
+  }
+  return <Modal title="Compartilhar tela" close={()=>choose(null)} cls="screen-choice">
+    <p>Tudo o que estiver visível na tela escolhida será transmitido, inclusive notificações. O áudio do computador ficará de fora.</p>
+    <div className="screen-options">
+      {screens.map(screen=><button className="btn secondary" key={screen.id} onClick={()=>choose(screen.id)}><Monitor/>{screen.label}</button>)}
+    </div>
+    <button className="btn ghost" onClick={()=>choose(null)}>Cancelar</button>
+  </Modal>
 }
 
 function App() {
@@ -228,6 +285,6 @@ function App() {
     return ()=>window.removeEventListener('signed-out',refresh)
   },[])
   if(!state || state.error)return <><AeroBackdrop/><main className="loading"><Brand/>{state?.error && <><p>{state.error}</p><button className="btn secondary" onClick={refresh}>Reconectar</button></>}</main></>
-  return <><AeroBackdrop/>{state.me ? <Room state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/> : <Login state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/>}</>
+  return <><AeroBackdrop/><Confirmation/><ScreenChoice/>{state.me ? <Room state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/> : <Login state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/>}</>
 }
 createRoot(document.getElementById('root')).render(<App/>)

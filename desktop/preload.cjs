@@ -1,6 +1,22 @@
 const {contextBridge,ipcRenderer}=require('electron')
 contextBridge.exposeInMainWorld('brasa',{
   change: (address) => ipcRenderer.invoke('select-server', address),
+  onConfirmation: (fn) => {
+    const listener=(_event,options)=>fn(options)
+    const dismiss=()=>fn(null)
+    ipcRenderer.on('confirmation-request',listener)
+    ipcRenderer.on('confirmation-dismiss',dismiss)
+    return ()=>{ipcRenderer.removeListener('confirmation-request',listener);ipcRenderer.removeListener('confirmation-dismiss',dismiss)}
+  },
+  confirm: (accepted) => ipcRenderer.send('confirmation-result',accepted),
+  onScreenChoice: (fn) => {
+    const listener = (_event, options) => fn(options)
+    const dismiss = () => fn(null)
+    ipcRenderer.on('screen-choice',listener)
+    ipcRenderer.on('screen-choice-dismiss',dismiss)
+    return () => { ipcRenderer.removeListener('screen-choice',listener); ipcRenderer.removeListener('screen-choice-dismiss',dismiss) }
+  },
+  chooseScreen: (id) => ipcRenderer.send('screen-choice-result',id),
   onMute: (fn) => {
     const listener = () => fn()
     ipcRenderer.on('mute',listener)

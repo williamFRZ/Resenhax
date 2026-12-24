@@ -40,6 +40,7 @@ export function picture(avatar) {
 
 export function openDatabase(file) {
   const db = new DatabaseSync(file)
+  const fresh = !db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='channels'").get()
   db.exec(`
     PRAGMA foreign_keys=ON;
     PRAGMA journal_mode=WAL;
@@ -64,22 +65,29 @@ export function openDatabase(file) {
       id INTEGER PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, topic TEXT NOT NULL DEFAULT '',
       UNIQUE(name,kind)
     );
+    CREATE TABLE IF NOT EXISTS channel_sequence (id INTEGER PRIMARY KEY CHECK(id=1), last INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS messages (
       id INTEGER PRIMARY KEY AUTOINCREMENT, channel INTEGER NOT NULL REFERENCES channels(id),
       author INTEGER NOT NULL REFERENCES users(id), text TEXT NOT NULL, sent INTEGER NOT NULL,
       edited INTEGER DEFAULT 0, reply INTEGER REFERENCES messages(id) ON DELETE SET NULL
     );
     CREATE INDEX IF NOT EXISTS history ON messages(channel,id);
+    CREATE TABLE IF NOT EXISTS stickers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER NOT NULL REFERENCES users(id),
+      slot INTEGER CHECK(slot BETWEEN 0 AND 23), image BLOB NOT NULL,
+      UNIQUE(owner,slot)
+    );
+    CREATE TABLE IF NOT EXISTS message_stickers (
+      message INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+      sticker INTEGER NOT NULL REFERENCES stickers(id)
+    );
     CREATE TABLE IF NOT EXISTS reactions (
       message INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
       user INTEGER NOT NULL REFERENCES users(id), emoji TEXT NOT NULL, PRIMARY KEY (message,user,emoji)
     );
-    INSERT OR IGNORE INTO channels(id,name,kind,topic) VALUES
-      (1,'geral','text','O ponto de encontro da galera'),
-      (2,'partidas','text','Combine os jogos e horários'),
-      (3,'clipes','text','Compartilhe os links das melhores jogadas'),
-      (4,'Fogueira','voice',''), (5,'Em jogo','voice','');
   `)
+  if (fresh) db.exec("INSERT INTO channels(id,name,kind,topic) VALUES\n      (1,'geral','text','O ponto de encontro da galera'),\n      (2,'partidas','text','Combine os jogos e horários'),\n      (3,'clipes','text','Compartilhe os links das melhores jogadas'),\n      (4,'Fogueira','voice',''), (5,'Em jogo','voice','');")
+  db.exec('INSERT OR IGNORE INTO channel_sequence(id,last) SELECT 1,COALESCE(MAX(id),0) FROM channels')
   const get = (sql, ...p) => db.prepare(sql).get(...p)
   const all = (sql, ...p) => db.prepare(sql).all(...p)
   const run = (sql, ...p) => db.prepare(sql).run(...p)
@@ -93,7 +101,7 @@ export function openDatabase(file) {
   const members = () => all('SELECT ' + publicFields + ' FROM users ORDER BY id')
   const gallery = () => all('SELECT id+8 AS avatar,category,label FROM gallery ORDER BY id DESC')
   const channels = () => all('SELECT * FROM channels ORDER BY id')
-  const messageSQL = `SELECT m.*, COALESCE((
+  const messageSQL = `SELECT m.*, (SELECT sticker FROM message_stickers WHERE message=m.id) AS sticker, COALESCE((
     SELECT json_group_array(json_object('user',r.user,'emoji',r.emoji))
     FROM reactions r WHERE r.message=m.id),'[]') AS reacts FROM messages m`
   const unpack = row => ({ ...row, reacts: JSON.parse(row.reacts) })

@@ -17,7 +17,7 @@ export async function api(path, data) {
   return value
 }
 export function Brand() {
-  return <div className="brand"><img src="/brasa.svg" alt=""/><span>resenha<strong>x</strong></span></div>
+  return <div className="brand" aria-label="Resenhax"><img className="brand-icon" src="/resenhax.png" alt=""/><img className="brand-wordmark" src="/resenhax-nome.png" alt=""/></div>
 }
 export function AeroBackdrop() {
   return <div className="aero-bg" aria-hidden="true">

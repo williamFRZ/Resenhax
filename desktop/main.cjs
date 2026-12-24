@@ -9,7 +9,7 @@ app.setPath('userData',preview ? path.resolve(preview) : path.join(app.getPath('
 app.setName('Resenhax')
 const data = app.getPath('userData')
 const preference = path.join(data,'servidor.txt')
-const icon = path.join(__dirname,'brasa.png')
+const icon = path.join(__dirname,'..','dist','resenhax.png')
 let win, proc, local, origin, radmin, closing = false, choosing=false
 function validRemote(value) {
   const u = new URL(value)
@@ -21,6 +21,34 @@ function sameOrigin(address) {
   try { return new URL(address).origin === origin } catch { return false }
 }
 function owned(contents) { return win && !win.isDestroyed() && contents===win.webContents && sameOrigin(contents.getURL()) }
+let confirmationPending=false
+async function confirmPrompt(web,options) {
+  if(confirmationPending || !owned(web))return false
+  confirmationPending=true
+  try {
+    return await new Promise(resolve=>{
+      let done=false
+      const finish=value=>{
+        if(done)return
+        done=true
+        clearTimeout(timer)
+        ipcMain.removeListener('confirmation-result',answer)
+        web.removeListener('destroyed',cancel)
+        web.removeListener('did-start-navigation',cancel)
+        resolve(value)
+      }
+      const answer=(event,value)=>{
+        if(event.sender===web && event.senderFrame===web.mainFrame)finish(value===true && owned(web))
+      }
+      const cancel=()=>{if(!web.isDestroyed())web.send('confirmation-dismiss');finish(false)}
+      const timer=setTimeout(cancel,60000)
+      ipcMain.on('confirmation-result',answer)
+      web.once('destroyed',cancel)
+      web.once('did-start-navigation',cancel)
+      web.send('confirmation-request',options)
+    })
+  } finally {confirmationPending=false}
+}
 async function startLocal() {
   if (!local) {
     const {serve}=await import(pathToFileURL(path.join(root,'server/app.mjs')))
@@ -107,11 +135,10 @@ async function change(address) {
   try {
     const url=serverInfo(address)
     if (url?.pin) radmin.vpnAddress()
-    const result=await dialog.showMessageBox(win,{type:'question',title:'Resenhax',buttons:['Cancelar','Conectar'],
-      defaultId:0,cancelId:0,message:'Trocar de servidor?',detail:url ?
+    const accepted=await confirmPrompt(win.webContents,{title:'Trocar de servidor?',accept:'Conectar',detail:url ?
       'Aceite apenas convites de pessoas de confiança.\n\n'+url.origin+(url.pin?'\nRadmin VPN · Identidade '+url.pin.slice(0,12):'')+
       '\n\nAo trocar, a hospedagem neste PC será encerrada.' : 'Você voltará ao servidor local deste computador.'})
-    if(result.response!==1)return false
+    if(!accepted)return false
     await load(address)
     fs.writeFileSync(preference,url?.address || '')
     return true
@@ -130,9 +157,8 @@ function setupSecurity(){
     const key=source+'/'+info.mediaTypes.join(',')
     if(consent.has(key))return allow(true)
     const types=info.mediaTypes.map(t=>t==='audio'?'microfone':'câmera').join(' e ')
-    const result=await dialog.showMessageBox(win,{type:'question',buttons:['Cancelar','Permitir'],defaultId:0,cancelId:0,
-      title:'Permissão de mídia',message:'Permitir acesso a ' + types + '?',detail:source+' solicita acesso nesta sessão do Resenhax.'})
-    const ok=source===origin && owned(web) && result.response===1
+    const accepted=await confirmPrompt(web,{title:'Permissão de mídia',message:'Permitir acesso a '+types+'?',detail:source+' solicita acesso nesta sessão do Resenhax.',accept:'Permitir'})
+    const ok=source===origin && owned(web) && accepted
     if(ok)consent.add(key)
     allow(ok)
   })
@@ -141,10 +167,31 @@ function setupSecurity(){
     try {
       const source=origin
       const screens=await desktopCapturer.getSources({ types:['screen'],thumbnailSize:{width:0,height:0} })
-      const result=await dialog.showMessageBox(win,{type:'question',buttons:['Cancelar',...screens.map((_,i)=>'Tela '+(i+1))],
-        defaultId:0,cancelId:0,message:'Compartilhar uma tela inteira?',detail:source+'\nTudo o que estiver visível na tela escolhida será transmitido, inclusive notificações. O áudio do computador ficará de fora.'})
-      const chosen=screens[result.response-1]
-      respond(chosen && source===origin?{video:chosen}:null)
+      if(!screens.length)return respond(null)
+      const web=win.webContents
+      const chosen=await new Promise(resolve=>{
+        let done=false
+        const finish=value=>{
+          if(done)return
+          done=true
+          clearTimeout(timer)
+          ipcMain.removeListener('screen-choice-result',answer)
+          web.removeListener('destroyed',cancel)
+          web.removeListener('did-start-navigation',cancel)
+          resolve(value)
+        }
+        const answer=(event,id)=>{
+          if(event.sender!==web || event.senderFrame!==web.mainFrame)return
+          finish(screens.find(screen=>screen.id===id) || null)
+        }
+        const cancel=()=>{ if(!web.isDestroyed())web.send('screen-choice-dismiss'); finish(null) }
+        const timer=setTimeout(cancel,60000)
+        ipcMain.on('screen-choice-result',answer)
+        web.once('destroyed',cancel)
+        web.once('did-start-navigation',cancel)
+        web.send('screen-choice',screens.map((screen,i)=>({id:screen.id,label:'Tela '+(i+1)})))
+      })
+      respond(chosen && source===origin && owned(web)?{video:chosen}:null)
     } catch {respond(null)}
   })
   if(!ses.listenerCount('will-download')) ses.on('will-download',event=>event.preventDefault())
@@ -155,8 +202,7 @@ function setupSecurity(){
     try {
       const u=new URL(url)
       if (['https:','http:'].includes(u.protocol) && !u.username && !u.password && u.href.length<2000)
-        dialog.showMessageBox(win,{buttons:['Cancelar','Abrir'],cancelId:0,defaultId:0,
-          message:'Abrir no navegador?',detail:u.href}).then(result=>{ if(result.response===1)shell.openExternal(u.href) })
+        confirmPrompt(win.webContents,{title:'Abrir no navegador?',detail:u.href,accept:'Abrir'}).then(accepted=>{if(accepted)shell.openExternal(u.href)})
     } catch {}
     return {action:'deny'}
   })

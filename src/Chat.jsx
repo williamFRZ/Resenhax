@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef, useLayoutEffect, useMemo } from 'react'
-import { X, SendHorizontal, SmilePlus, Reply, Pencil, Trash2, UserRoundPlus, Volume2, Check, Smile, ChevronDown } from 'lucide-react'
+import { X, SendHorizontal, SmilePlus, Reply, Pencil, Trash2, UserRoundPlus, Volume2, Check, Smile, Sticker, ChevronDown } from 'lucide-react'
 import { Avatar, api, Icon, Modal, reactions, upsert } from './common'
+import { Stickers } from './Stickers'
 
 const dateTime = new Intl.DateTimeFormat('pt-BR',{year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'})
 const time = new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit'})
@@ -31,7 +32,7 @@ function Message({msg,me,person,people,answer,short,reply,report,onUser}) {
       {short ? <Clock ts={msg.sent}/> : <button className="face" onClick={()=>onUser(person)}><Avatar user={person}/></button>}
       <div className="bubble">
         {!short && <div className="meta"><button onClick={()=>onUser(person)}>{person?.name}</button><Clock ts={msg.sent}/></div>}
-        {mode==='edit' ? <form className="editing" onSubmit={e=>{e.preventDefault();change('edit',{text:draft})}}>
+        {msg.sticker ? <img className="chat-sticker" src={'/api/stickers/'+msg.sticker} alt="Figurinha"/> : mode==='edit' ? <form className="editing" onSubmit={e=>{e.preventDefault();change('edit',{text:draft})}}>
           <input autoFocus aria-label="Editar mensagem" required maxLength="2000" value={draft} onChange={e=>write(e.target.value)} onKeyDown={e=>{if(e.key==='Escape')close()}}/>
           <Icon label="Cancelar edição" onClick={close}><X/></Icon><Icon label="Salvar edição" type="submit"><Check/></Icon>
         </form> : <div className="msg-text">{textParts(msg.text)}{!!msg.edited && <small> (editada)</small>}</div>}
@@ -43,7 +44,7 @@ function Message({msg,me,person,people,answer,short,reply,report,onUser}) {
     {mode!=='edit' && <div className="tools">
       <Icon label="Reagir" onClick={()=>setMode('react')}><SmilePlus/></Icon>
       <Icon label="Responder" onClick={()=>reply(msg)}><Reply/></Icon>
-      {mine && <Icon label="Editar" onClick={()=>{write(msg.text);setMode('edit')}}><Pencil/></Icon>}
+      {mine && !msg.sticker && <Icon label="Editar" onClick={()=>{write(msg.text);setMode('edit')}}><Pencil/></Icon>}
       {(mine || !!me.owner) && <Icon label="Excluir" className="danger" onClick={()=>setMode('delete')}><Trash2/></Icon>}
     </div>}
     {mode==='react' && <Modal title="Reagir à mensagem" close={close}>
@@ -82,6 +83,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
   const [draft,write] = useState('')
   const [target,reply] = useState(null)
   const [picker,pick] = useState(false)
+  const [stickers,showStickers] = useState(false)
   const [typing,setTyping] = useState(null)
   const [below,newBelow] = useState(false)
   const [busy,setBusy] = useState(false)
@@ -157,6 +159,12 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
       area.current?.focus()
     } catch(e) {report(e.message)} finally {setBusy(false)}
   }
+  async function sendSticker(sticker) {
+    const message=await api('message',{channel:channel.id,sticker,reply:target?.id})
+    scroll.current='end'
+    show(prev=>upsert(prev,message))
+    reply(null)
+  }
   useLayoutEffect(()=>{
     if (area.current) {
       area.current.style.height='24px'
@@ -187,6 +195,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
     {!q && <div className="write">
       {target && <div className="replying">Respondendo a {people[target.author]?.name}<span>{target.text}</span><Icon label="Cancelar resposta" onClick={()=>reply(null)}><X/></Icon></div>}
       <form className="composer" onSubmit={submit}>
+        <Icon label="Figurinhas" onClick={()=>showStickers(true)}><Sticker/></Icon>
         <Icon label="Inserir emoji" onClick={()=>pick(!picker)}><Smile/></Icon>
         <textarea name="mensagem" aria-label="Enviar mensagem" ref={area} rows={1} maxLength={2000} placeholder={'Conversar em #' + channel.name}
           value={draft} readOnly={busy}
@@ -196,6 +205,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
         <Icon type="submit" className="send" disabled={!draft.trim() || !online || busy} label="Enviar"><SendHorizontal/></Icon>
       </form>
       <small>{typing?people[typing]?.name+' está digitando…':draft.length>1800?draft.length+'/2000':''}</small>
+      {stickers && <Stickers close={()=>showStickers(false)} send={sendSticker} online={online}/>}
       {picker && <Modal title="Escolha um emoji" close={()=>pick(false)}>
         <div className="emojis">{[...reactions,'😎','🥳','🤝','🫡','🙂','🤣','😅','🤔','👋','🙌','💜','🧡','🗡️','🏆','✅','🎯'].map(e=>
           <button key={e} onClick={()=>{write((draft+e).slice(0,2000));pick(false);area.current?.focus()}}>{e}</button>)}</div>
