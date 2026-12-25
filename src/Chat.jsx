@@ -255,7 +255,6 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
         {preview && <img src={preview} alt="Imagem colada"/>}
         <div><b>Imagem colada</b> <small>Enter para enviar</small><div className="row">
           <button className="btn secondary" disabled={busy} onClick={()=>setPasted(null)}>Remover anexo</button>
-          <button className="btn primary" disabled={busy || !online} onClick={()=>sendImage(pasted)}>Enviar imagem</button>
         </div></div>
       </div>}
       {target && <div className="replying">Respondendo a {people[target.author]?.name}<span>{target.text}</span><Icon label="Cancelar resposta" onClick={()=>reply(null)}><X/></Icon></div>}
