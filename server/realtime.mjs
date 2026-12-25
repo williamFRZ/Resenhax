@@ -9,11 +9,6 @@ export function realtime(http, db, validOrigin, session) {
   const broadcast = data => {
     for (const client of hub.clients) send(client, data)
   }
-  const watches=new Map()
-  const sendWatch=(client,channel,state)=>{
-    const time=state?state.time+(state.playing?(Date.now()-state.updated)/1000:0):0
-    send(client,{type:'watch',channel,state:state?{...state,time,updated:Date.now()}:null})
-  }
   function presence() {
     const online = new Map()
     for (const c of hub.clients) {
@@ -38,26 +33,11 @@ export function realtime(http, db, validOrigin, session) {
           lastTyping = now
           broadcast({ type:'typing', user:s.user, channel:data.channel })
         }
-        if(data?.type==='watch' && client.voice===data.channel) {
-          const previous=watches.get(data.channel)
-          const now=Date.now()
-          const time=previous?previous.time+(previous.playing?(now-previous.updated)/1000:0):0
-          let state
-          if(data.action==='load' && typeof data.video==='string' && /^[\w-]{11}$/.test(data.video)) state={video:data.video,time:0,playing:false,updated:now}
-          else if(data.action==='close')state=null
-          else if(previous && ['play','pause','seek'].includes(data.action)) {
-            if(data.action==='seek' && (!Number.isFinite(data.time)||data.time<0||data.time>86400))return
-            state={...previous,time:data.action==='seek'?data.time:time,playing:data.action==='play'?true:data.action==='pause'?false:previous.playing,updated:now}
-          } else return
-          watches.set(data.channel,state)
-          for(const c of hub.clients)if(c.voice===data.channel)sendWatch(c,data.channel,state)
-        }
         // Presence is a display hint. LiveKit itself checks signed room grants.
         if (data?.type === 'voice' && now - lastVoice > 80) {
           lastVoice = now
           client.voice = Number.isSafeInteger(data.channel) &&
             db.get("SELECT id FROM channels WHERE kind='voice' AND id=?", data.channel)?.id || null
-          if(client.voice)sendWatch(client,client.voice,watches.get(client.voice) || null)
           client.muted = !!data.muted
           presence()
         }
@@ -76,7 +56,6 @@ export function realtime(http, db, validOrigin, session) {
   return {
     broadcast,
     removeVoice(id) {
-      watches.delete(id)
       for(const client of hub.clients) if(client.voice===id) client.voice=null
       presence()
     },

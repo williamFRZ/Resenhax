@@ -53,8 +53,9 @@ export const presets = [
   [-42, 'CR7', 'cr7'],
   [-43, 'Assoprapicas', 'assoprapicas'],
   [-44, 'Luis Sosia', 'luis-sosia'],
-  [-45, 'Pete Magrela', 'pete-magrela'],
-  [-46, 'Damiani', 'damiani'],
+  // Keep existing codes and file paths so already selected photos stay the same.
+  [-45, 'Damiani', 'pete-magrela'],
+  [-46, 'Pete Magrela', 'damiani'],
   [-47, 'ID Postada', 'id-postada'],
   [-48, 'Adolf Rifler Baiano', 'adolf-rifler-baiano'],
   [-49, 'Vito Polaroid', 'vito-polaroid'],

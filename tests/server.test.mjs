@@ -160,13 +160,11 @@ test('Exclusão de canais respeita permissões, histórico e mantém um canal de
   assert.equal((await admin('channel/remove',{id:3})).status,409)
 })
 
-test('Enquetes, perfil e imagens são sincronizados e validados',async t=>{
+test('Enquetes e imagens são sincronizados e validados',async t=>{
   const {s,admin,call}=await start(t)
   const invite=(await admin('invite',{})).body.code
   const {cookie}=await call('enter',{name:'visitante',device:guestDevice(),invite})
   const guest=(path,data)=>call(path,data,cookie)
-  assert.equal((await admin('profile',{name:'Teste',bio:'Jogando',color:'verde'})).body.color,'verde')
-  assert.equal((await admin('profile',{name:'Teste',bio:'Jogando',color:'invalida'})).status,400)
   const created=await admin('poll/create',{channel:1,title:'Qual jogo?',options:['A','B']})
   assert.equal(created.status,200)
   assert.equal(created.body.poll.length,2)
@@ -208,45 +206,6 @@ test('Entrada com apelido, convite reutilizável e dispositivo persistente',asyn
   assert.equal(reenter.body.id,host.body.id)
   const state=await(await fetch(s.origin+'/api/state',{headers:{cookie:reenter.cookie}})).json()
   assert.equal(state.members.length,3)
-})
-
-test('Assistir juntos sincroniza estado só dentro da sala de voz',async t=>{
-  const {s,owner}=await start(t)
-  const ws=new WebSocket(s.origin.replace('http','ws')+'/events',{headers:{Cookie:owner.cookie,Origin:s.origin}})
-  t.after(()=>ws.close())
-  await once(ws,'open')
-  const outsider=new WebSocket(s.origin.replace('http','ws')+'/events',{headers:{Cookie:owner.cookie,Origin:s.origin}})
-  t.after(()=>outsider.close())
-  let leaks=0
-  outsider.on('message',raw=>{if(JSON.parse(raw.toString()).type==='watch')leaks++})
-  await once(outsider,'open')
-  const next=()=>new Promise(resolve=>{
-    const listener=raw=>{
-      const event=JSON.parse(raw.toString())
-      if(event.type==='watch'){ws.off('message',listener);resolve(event)}
-    }
-    ws.on('message',listener)
-  })
-  let response=next()
-  ws.send(JSON.stringify({type:'voice',channel:4,muted:true}))
-  assert.equal((await response).state,null)
-  response=next()
-  ws.send(JSON.stringify({type:'watch',channel:4,action:'load',video:'abcdefghijk'}))
-  assert.equal((await response).state.video,'abcdefghijk')
-  response=next()
-  ws.send(JSON.stringify({type:'watch',channel:4,action:'seek',time:42}))
-  assert.equal((await response).state.time,42)
-  response=next()
-  ws.send(JSON.stringify({type:'watch',channel:4,action:'play'}))
-  assert.equal((await response).state.playing,true)
-  const pong=once(outsider,'pong');outsider.ping();await pong
-  assert.equal(leaks,0)
-  const snapshot=new Promise(resolve=>outsider.on('message',raw=>{const message=JSON.parse(raw.toString());if(message.type==='watch')resolve(message)}))
-  outsider.send(JSON.stringify({type:'voice',channel:4,muted:true}))
-  const joined=await snapshot
-  assert.equal(joined.state.video,'abcdefghijk')
-  assert.equal(joined.state.playing,true)
-  assert.ok(joined.state.time>=42)
 })
 
 test('Migração desativa credenciais antigas, guarda backup e preserva autores',async()=>{

@@ -1,7 +1,10 @@
 const {contextBridge,ipcRenderer}=require('electron')
 contextBridge.exposeInMainWorld('brasa',{
   deviceKey: () => ipcRenderer.invoke('device-key'),
+  soundSettings: (value) => ipcRenderer.invoke('sound-settings',value),
   shortcuts: (keys) => ipcRenderer.invoke('shortcuts',keys),
+  captureShortcuts: (active) => ipcRenderer.invoke('capture-shortcuts',active),
+  recentServer: () => ipcRenderer.invoke('recent-server'),
   change: (address) => ipcRenderer.invoke('select-server', address),
   onConfirmation: (fn) => {
     const listener=(_event,options)=>fn(options)

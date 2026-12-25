@@ -92,13 +92,15 @@ async function load(address) {
   }
   const previous=win, previousOrigin=origin
   origin=remote?.origin || await startLocal()
-  const target=origin+'/'+(remote?.hash || '')
+  const target=origin+'/'+(remote?.hash || (!remote?'#modo':''))
   win=new BrowserWindow({width:1320,height:840,minWidth:890,minHeight:630,backgroundColor:'#17171d',
     icon,show:false,title:'Resenhax · '+(remote?.ip?'Radmin':remote?new URL(target).hostname:'Local'),
     webPreferences:{partition,preload:path.join(__dirname,'preload.cjs'),
       contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,webviewTag:false,devTools:!app.isPackaged || !!preview}})
   setupSecurity()
   const current=win
+  current.on('blur',()=>restoreShortcuts(current))
+  current.webContents.on('did-start-navigation',()=>restoreShortcuts(current))
   let timer
   try {
     if (remote) timer=setTimeout(()=>{if(!current.isDestroyed())current.webContents.stop()},12000)
@@ -141,7 +143,7 @@ async function change(address) {
       '\n\nAo trocar, a hospedagem neste PC será encerrada.' : 'Você voltará ao servidor local deste computador.'})
     if(!accepted)return false
     await load(address)
-    fs.writeFileSync(preference,url?.address || '')
+    if(url)fs.writeFileSync(preference,url.address)
     return true
   } finally {choosing=false}
 }
@@ -208,27 +210,54 @@ function setupSecurity(){
     return {action:'deny'}
   })
 }
+let shortcutRecorder
+function restoreShortcuts(window) {
+  if(shortcutRecorder!==window)return
+  shortcutRecorder=null
+  if(!preview)try{bindShortcuts(app.shortcutKeys)}catch{}
+}
 function bindShortcuts(keys) {
   const next={mic:keys?.mic || 'CommandOrControl+Shift+M',deaf:keys?.deaf || 'CommandOrControl+Shift+D'}
-  if(next.mic===next.deaf || Object.values(next).some(key=>typeof key!=='string' || key.length>80))throw Error('Escolha atalhos diferentes.')
+  if(Object.values(next).some(key=>typeof key!=='string' || key.length>80))throw Error('Escolha atalhos válidos.')
+  const canonical=key=>key.toLowerCase().replace(/commandorcontrol|control/g,'ctrl').split('+').sort().join('+')
+  if(canonical(next.mic)===canonical(next.deaf))throw Error('Escolha atalhos diferentes.')
+  if(Object.values(next).some(key=>canonical(key)===canonical('Ctrl+Shift+L')))throw Error('Ctrl+Shift+L está reservado para trocar de servidor.')
   const previous=app.shortcutKeys
+  const apply=(action,key)=>preview || globalShortcut.register(key,()=>{
+    if(win && !win.isDestroyed())win.webContents.send('mute',action)
+  })
   globalShortcut.unregisterAll()
-  const localShortcut=()=>globalShortcut.register('CommandOrControl+Shift+L',()=>{change('').catch(()=>{})})
+  const localShortcut=()=>!preview && globalShortcut.register('CommandOrControl+Shift+L',()=>{change('').catch(()=>{})})
   try {
     localShortcut()
     for(const [action,key] of Object.entries(next)) {
-      if(!globalShortcut.register(key,()=>{if(win && !win.isDestroyed())win.webContents.send('mute',action)}))throw Error('Atalho indisponível: '+key)
+      if(!apply(action,key))throw Error('Atalho indisponível: '+key)
     }
-    app.shortcutKeys=next
     fs.writeFileSync(path.join(data,'atalhos.json'),JSON.stringify(next))
+    app.shortcutKeys=next
   }catch(e){
     globalShortcut.unregisterAll()
     localShortcut()
-    if(previous)for(const [action,key] of Object.entries(previous))globalShortcut.register(key,()=>win?.webContents.send('mute',action))
+    if(previous)for(const [action,key] of Object.entries(previous))apply(action,key)
     throw e
   }
 }
 function registerSwitch(){
+  ipcMain.handle('recent-server',event=>{
+    if(!owned(event.sender) || event.senderFrame!==win.webContents.mainFrame || origin!==local?.origin)return ''
+    try{return serverInfo(fs.readFileSync(preference,'utf8').trim())?.address || ''}catch{return ''}
+  })
+  ipcMain.handle('sound-settings',(event,value)=>{
+    if(!owned(event.sender) || event.senderFrame!==win.webContents.mainFrame)throw Error('Origem inválida.')
+    const file=path.join(data,'sons.json')
+    if(value!==undefined) {
+      if(!value || !['enabled','clicks','calls'].every(key=>typeof value[key]==='boolean') || !Number.isFinite(value.volume) || value.volume<0 || value.volume>1)throw Error('Configuração de sons inválida.')
+      const {enabled,clicks,calls,volume}=value
+      fs.writeFileSync(file,JSON.stringify({enabled,clicks,calls,volume}))
+      return {enabled,clicks,calls,volume}
+    }
+    try{return JSON.parse(fs.readFileSync(file,'utf8'))}catch{return null}
+  })
   ipcMain.handle('device-key',event=>{
     if(!owned(event.sender) || event.senderFrame!==win.webContents.mainFrame)throw Error('Origem inválida.')
     const file=path.join(data,'cliente.txt')
@@ -240,6 +269,13 @@ function registerSwitch(){
     if(!owned(event.sender) || event.senderFrame!==win.webContents.mainFrame)throw Error('Origem inválida.')
     if(keys)bindShortcuts(keys)
     return app.shortcutKeys || {mic:'Ctrl+Shift+M',deaf:'Ctrl+Shift+D'}
+  })
+  ipcMain.handle('capture-shortcuts',(event,active)=>{
+    if(!owned(event.sender) || event.senderFrame!==win.webContents.mainFrame || typeof active!=='boolean')throw Error('Origem inválida.')
+    if(active) {
+      shortcutRecorder=win
+      globalShortcut.unregisterAll()
+    } else restoreShortcuts(win)
   })
   ipcMain.handle('select-server',(event,address)=>{
     if (owned(event.sender) && event.senderFrame===win.webContents.mainFrame)return change(address)
@@ -253,18 +289,10 @@ else {
     Menu.setApplicationMenu(null)
     radmin=await import(pathToFileURL(path.join(root,'server/radmin.mjs')))
     registerSwitch()
-    let address=''
-    try {
-      const saved=serverInfo(fs.readFileSync(preference,'utf8').trim())
-      if(saved?.pin) radmin.vpnAddress()
-      address=saved?.address || ''
-    } catch {}
-    await load(address)
-    if(!preview) {
-      let keys
-      try{keys=JSON.parse(fs.readFileSync(path.join(data,'atalhos.json'),'utf8'))}catch{}
-      try{bindShortcuts(keys)}catch{}
-    }
+    await load('')
+    let keys
+    try{keys=JSON.parse(fs.readFileSync(path.join(data,'atalhos.json'),'utf8'))}catch{}
+    try{bindShortcuts(keys)}catch{}
   }).catch(e=>{
     if(preview)console.error(e)
     else dialog.showErrorBox('Não foi possível abrir o Resenhax',e.message)

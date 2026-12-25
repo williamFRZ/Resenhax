@@ -10,7 +10,7 @@ for (let step=0;step<2;step++) {
   const binary=(!step && process.env.BRASA_UPGRADE_FROM) || process.env.BRASA_TEST_EXE
   const instance=await electron.launch({
     executablePath:binary || undefined,
-    args:[...(binary?[]:['.']),'--user-data-dir='+data,'--use-fake-device-for-media-stream'],
+    args:[...(binary?[]:['.']),'--user-data-dir='+data,'--use-fake-device-for-media-stream','--mute-audio'],
     env:{...process.env,BRASA_TEST_DIR:data},
     timeout:15000
   })
@@ -23,16 +23,32 @@ for (let step=0;step<2;step++) {
       await page.locator('.login-form').waitFor()
       await page.evaluate(()=>document.fonts.ready)
       if (!binary) await page.screenshot({path:resolve(out,'desktop.png'),timeout:25000})
-      await page.getByRole('button',{name:'Entrar via Radmin ou trocar servidor'}).click()
+      await page.getByRole('button',{name:'Entrar como cliente'}).click()
       await page.getByLabel('Fechar',{exact:true}).click()
+      await page.getByRole('button',{name:'Hospedar neste PC'}).click()
       await page.fill('[name=name]','teste01')
       await page.locator('form .primary').click()
       await page.locator('.account').waitFor()
+      await page.getByRole('dialog',{name:'Convidar amigos'}).getByRole('button',{name:'Fechar',exact:true}).click()
+      await page.getByRole('button',{name:'Sons do aplicativo',exact:true}).click()
+      await page.getByLabel('Volume dos sons',{exact:true}).fill('23')
+      await page.getByLabel('Sons dos botões',{exact:true}).uncheck()
+      await page.getByRole('dialog',{name:'Sons do aplicativo'}).getByRole('button',{name:'Fechar',exact:true}).click()
+      assert.equal((await page.evaluate(()=>window.brasa.soundSettings())).volume,.23)
       await page.locator('textarea').fill('Persistência no computador')
       await page.locator('textarea').press('Enter')
       await page.locator('article').waitFor()
       await page.locator('.channel').filter({hasText:'Fogueira'}).click()
       await page.getByLabel('Ativar microfone').waitFor({timeout:15000})
+      await page.getByLabel('Configurações de áudio').click()
+      const shortcut=page.getByRole('button',{name:'Gravar atalho do microfone'})
+      await shortcut.click()
+      await shortcut.getByText('Pressione as teclas…').waitFor()
+      await page.keyboard.press('Control+Alt+K')
+      await shortcut.getByText('Ctrl + Alt + K').waitFor()
+      await page.getByRole('button',{name:'Salvar atalhos'}).click()
+      await page.getByText('Atalhos salvos.',{exact:true}).waitFor()
+      await page.getByRole('dialog',{name:'Áudio e transmissão'}).getByRole('button',{name:'Fechar',exact:true}).click()
       // Only in the isolated test instance, with Chromium synthetic devices.
       await instance.evaluate(({dialog,app})=>{
         if(!app.commandLine.hasSwitch('use-fake-device-for-media-stream')) throw new Error('Dispositivos simulados ausentes')
@@ -48,9 +64,14 @@ for (let step=0;step<2;step++) {
       await page.getByLabel('Sair da chamada').click()
       console.log('Janela, cadastro, mensagem e sala de voz OK')
     } else {
+      await page.getByRole('button',{name:'Hospedar neste PC'}).click()
       await page.locator('.account').waitFor()
+      await page.getByRole('dialog',{name:'Convidar amigos'}).getByRole('button',{name:'Fechar',exact:true}).click()
       assert.equal(await page.title(),'Resenhax')
       assert.match(await page.locator('article').innerText(),/Persistência no computador/)
+      await page.getByRole('button',{name:'Sons do aplicativo',exact:true}).click()
+      await page.waitForFunction(()=>document.querySelector('[aria-label="Volume dos sons"]')?.value==='23')
+      assert.equal(await page.getByLabel('Sons dos botões',{exact:true}).isChecked(),false)
       console.log('Sessão e mensagem recuperadas ao reabrir OK')
     }
   } finally { await instance.close() }

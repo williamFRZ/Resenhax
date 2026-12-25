@@ -1,16 +1,17 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Users, UserRoundPlus, Plus, Volume2, Hash, X, Copy, Check, MicOff, Crown, LockKeyhole,
-  Search, Menu, Settings, WifiOff, Network, Power, Monitor, Trash2, Palette } from 'lucide-react'
+import { Users, UserRoundPlus, Plus, Volume2, Hash, X, Copy, Check, Crown, LockKeyhole,
+  Search, Menu, Settings, WifiOff, Network, Power, Monitor, Trash2 } from 'lucide-react'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/plus-jakarta-sans'
 import './style.css'
 import { api, AeroBackdrop, Avatar, Brand, Icon, Modal, ThemeToggle, upsert } from './common'
-import {WatchTogether} from './WatchTogether'
 import { useTheme } from './theme'
-import { Login, Profile } from './Profile'
+import { ChooseMode, Login, Profile } from './Profile'
 import { Chat } from './Chat'
 import { useCall, CallPanel } from './Call'
+import {SoundSettings} from './SoundSettings'
+import {installUiSounds} from './sounds'
 
 function CopyLink({value,label}) {
   const [copied,copy]=useState(false)
@@ -55,7 +56,7 @@ function Invite({close,state,inCall}) {
         <Power/>{vpn?'Parar hospedagem':'Hospedar via Radmin'}</button>
     </div>}
     {error && <p className="error">{error}</p>}
-    {vpn ? <p>Envie este convite ao grupo. Cada amigo deve colá-lo em <b>Entrar via Radmin</b> no aplicativo.</p> :
+    {vpn ? <p>Envie este convite ao grupo. Cada amigo deve colá-lo em <b>Entrar como cliente</b> no aplicativo.</p> :
       local ? <><p>Para testar só neste PC, abra este endereço numa janela anônima e use o código ao entrar com um apelido.</p><code>{location.origin}</code></> :
         <p>Envie o link em particular a quem você quer convidar.</p>}
     <p>O convite pode ser usado por vários amigos durante 30 dias.</p>
@@ -83,35 +84,41 @@ function NewChannel({kind,close,change}) {
   </Modal>
 }
 
-function Room({state,refresh,theme,toggleTheme}) {
+function Room({state,refresh,theme,toggleTheme,hosting}) {
   const [members,setMembers]=useState(state.members)
   const [channels,setChannels]=useState(state.channels)
   const [current,choose]=useState(()=>channels.find(channel=>channel.kind==='text').id)
   const [peers,presence]=useState([])
   const [connected,connect]=useState(false)
   const [search,query]=useState('')
-  const [modal,open]=useState(state.canHost && location.hash==='#radmin'?'invite':'')
+  const [modal,open]=useState(state.canHost && (hosting || location.hash==='#radmin')?'invite':'')
   const [detail,person]=useState(null)
   const [deleting,setDeleting]=useState(null)
   const [deletingBusy,setDeletingBusy]=useState(false)
   const [deleteError,setDeleteError]=useState('')
   const [notice,tell]=useState('')
-  const [watch,setWatch]=useState(null)
-  const [themePicker,setThemePicker]=useState(false)
-  const [palette,setPalette]=useState(()=>{try{return localStorage.getItem('resenhax-palette') || 'aero'}catch{return 'aero'}})
   const [nav,showNav]=useState(false)
-  const [roster,showRoster]=useState(window.innerWidth>=1060)
+  const [roster,showRoster]=useState(false)
+  const [voiceView,showVoice]=useState(false)
   const [unread,mark]=useState([])
   const socket=useRef(), receive=useRef(), selected=useRef(current), timeout=useRef(), signingOut=useRef(false)
   const report=useCallback(value=>{ tell(value); clearTimeout(timeout.current); timeout.current=setTimeout(()=>tell(''),4500) },[])
   const send=useCallback(value=>{ if(socket.current?.readyState===1)socket.current.send(JSON.stringify(value)) },[])
   const call=useCall(report,send,connected)
+  const viewingCall=voiceView && !!call.channel
+  const voiceVisible=useRef(false)
+  voiceVisible.current=viewingCall
   const people=Object.fromEntries(members.map(p=>[p.id,p]))
   const status=Object.fromEntries(peers.map(p=>[p.id,p]))
   const me=people[state.me], channel=channels.find(c=>c.id===current && c.kind==='text') || channels.find(c=>c.kind==='text')
   const close=()=>open('')
   const onUser=user=>{ if(user.id===me.id)open('profile');else{person(user.id);open('member')} }
-  const change=id=>{ choose(id); selected.current=id; query(''); showNav(false); mark(u=>u.filter(c=>c!==id)); call.expand(false) }
+  const change=id=>{ choose(id); selected.current=id; query(''); showNav(false); mark(u=>u.filter(c=>c!==id)); showVoice(false) }
+  const openCall=room=>{
+    showVoice(true)
+    showNav(false)
+    call.join(room)
+  }
   useEffect(()=>{
     if (location.hash) history.replaceState(null,'','/')
     let active=true, retry, backoff=750
@@ -125,8 +132,7 @@ function Room({state,refresh,theme,toggleTheme}) {
         if(data.type==='channels')setChannels(data.channels)
         if(data.type==='member')setMembers(prev=>upsert(prev,data.user))
         if(data.type==='presence')presence(data.online)
-        if(data.type==='watch')setWatch({channel:data.channel,state:data.state?{...data.state,updated:Date.now()}:null})
-        if(data.type==='message' && data.fresh && data.message.channel!==selected.current)
+        if(data.type==='message' && data.fresh && (data.message.channel!==selected.current || voiceVisible.current))
           mark(prev=>prev.includes(data.message.channel)?prev:[...prev,data.message.channel])
         receive.current?.(data)
       }
@@ -172,9 +178,8 @@ function Room({state,refresh,theme,toggleTheme}) {
         <small>{voice?'Em '+voice.name:user.bio || (active?'Online':'Offline')}</small></span>
     </button>
   }
-  useEffect(()=>{document.documentElement.dataset.palette=palette;try{localStorage.setItem('resenhax-palette',palette)}catch{}},[palette])
   const details=people[detail]
-  return <main className={'app ' + (roster?'has-roster ':'') + (nav?'has-nav':'')}>
+  return <main className={'app ' + (roster && !viewingCall?'has-roster ':'') + (nav?'has-nav':'')}>
     <button className="scrim" onClick={()=>{showNav(false);showRoster(false)}} aria-label="Fechar painel"/>
     <aside className="sidebar">
       <div className="side-head"><Brand/></div>
@@ -185,13 +190,11 @@ function Room({state,refresh,theme,toggleTheme}) {
           {channels.filter(c=>c.kind===kind).map(c=>{
             const talking=peers.filter(p=>p.voice===c.id)
             return <React.Fragment key={c.id}>
-              <div className="channel-row"><button className={'channel ' + (current===c.id?'active ':'') + (call.channel?.id===c.id?'speaking':'')}
-                onClick={()=>{ if(kind==='text')change(c.id);else {call.join(c);showNav(false)} }}>
+              <div className="channel-row"><button className={'channel ' + ((viewingCall?call.channel.id:current)===c.id?'active ':'') + (call.channel?.id===c.id?'speaking':'')}
+                onClick={()=>{ if(kind==='text')change(c.id);else openCall(c) }}>
                 {kind==='text'?<Hash/>:<Volume2/>}<span>{c.name}</span>{unread.includes(c.id) && <i/>}
                 {!!talking.length && <small>{talking.length}</small>}
               </button>{!!me.owner && <Icon className="delete-channel" label={'Excluir '+c.name} onClick={()=>{setDeleteError('');setDeleting(c)}}><Trash2/></Icon>}</div>
-              {talking.map(p=><button key={p.id} className="voice-member" onClick={()=>onUser(people[p.id])}>
-                <Avatar user={people[p.id]} size={23}/>{people[p.id]?.name}{p.muted && <MicOff/>}</button>)}
             </React.Fragment>
           })}
         </div>)}
@@ -206,21 +209,22 @@ function Room({state,refresh,theme,toggleTheme}) {
     <div className="content">
       <header className="top">
         <Icon className="nav-toggle" label="Abrir canais" onClick={()=>{showRoster(false);showNav(true)}}><Menu/></Icon>
-        <b><Hash/>{channel.name}</b>
+        <b>{viewingCall?<Volume2/>:<Hash/>}{viewingCall?call.channel.name:channel.name}</b>
         <div className="right">
-          <label className="finder"><Search/><input value={search} maxLength={100} type="search" placeholder="Buscar" aria-label="Buscar no canal" onChange={e=>query(e.target.value)}/></label>
-          <Icon label="Temas da comunidade" onClick={()=>setThemePicker(true)}><Palette/></Icon><ThemeToggle theme={theme} onToggle={toggleTheme}/>
-          <Icon label="Membros" className={roster?'selected':''} onClick={()=>showRoster(!roster)}><Users/></Icon>
+          {!viewingCall && <label className="finder"><Search/><input value={search} maxLength={100} type="search" placeholder="Buscar" aria-label="Buscar no canal" onChange={e=>query(e.target.value)}/></label>}
+          <SoundSettings/><ThemeToggle theme={theme} onToggle={toggleTheme}/>
+          {!viewingCall && <Icon label={roster?'Ocultar membros':'Mostrar membros'} aria-pressed={roster} className={roster?'selected':''} onClick={()=>showRoster(!roster)}><Users/></Icon>}
         </div>
       </header>
       {!connected && <div className="reconnect"><WifiOff/>Reconectando ao servidor…</div>}
-      <CallPanel call={call} people={people}/>
-      {call.room && <WatchTogether channel={call.channel} state={watch?.channel===call.channel.id?watch.state:null} send={send}/>}
-      <Chat key={channel.id} channel={channel} people={people} me={me} search={search} reset={()=>query('')}
-        online={connected} receive={receive} send={send} invite={invite} firstVoice={channels.find(c=>c.kind==='voice')}
-        call={call} report={report} onUser={onUser}/>
+      <div className="text-view" hidden={viewingCall}>
+        <Chat key={channel.id} channel={channel} people={people} me={me} search={search} reset={()=>query('')}
+          online={connected} receive={receive} send={send} invite={invite} firstVoice={channels.find(c=>c.kind==='voice')}
+          call={call} openCall={openCall} report={report} onUser={onUser}/>
+      </div>
+      <CallPanel call={call} people={people} visible={viewingCall} onShow={()=>showVoice(true)}/>
     </div>
-    {roster && <aside className="members">
+    {roster && !viewingCall && <aside className="members">
       <div className="member-head"><b>Membros</b><span>{peers.length}</span><Icon label="Fechar membros" onClick={()=>showRoster(false)}><X/></Icon></div>
       <div className="inside">
         {[true].map(active=>{
@@ -230,11 +234,6 @@ function Room({state,refresh,theme,toggleTheme}) {
         })}
       </div>
     </aside>}
-    {themePicker && <Modal title="Temas da comunidade" close={()=>setThemePicker(false)}>
-      <p>Escolha as cores do seu aplicativo.</p>
-      <div className="palette-options">{[['aero','Aero azul'],['floresta','Floresta'],['uva','Uva'],['por-do-sol','Pôr do sol']].map(([value,label])=>
-        <button key={value} className="btn secondary" aria-pressed={palette===value} onClick={()=>setPalette(value)}>{label}</button>)}</div>
-    </Modal>}
     {deleting && <Modal title={deleting.kind==='text'?'Excluir canal de texto?':'Excluir sala de voz?'} close={()=>{if(!deletingBusy)setDeleting(null)}}>
       <p>{deleting.kind==='text'?'O canal #'+deleting.name+' e todas as mensagens dele serão excluídos permanentemente.':'A sala '+deleting.name+' será excluída e os participantes serão desconectados.'}</p>
       {deleteError && <p className="error" role="alert">{deleteError}</p>}
@@ -243,7 +242,7 @@ function Room({state,refresh,theme,toggleTheme}) {
     </Modal>}
     {modal==='profile' && <Profile user={me} updated={u=>setMembers(old=>upsert(old,u))} report={report} logout={logout} close={close}/>}
     {modal==='invite' && <Invite state={state} inCall={!!call.channel} close={close}/>}
-    {modal==='member' && details && <Modal title="Perfil" close={close} cls={'detail profile-color-'+(details.color || 'azul')}>
+    {modal==='member' && details && <Modal title="Perfil" close={close} cls="detail">
       <Avatar user={details} size={128} online={!!status[detail]}/>
       <h2>{details.name}</h2><p>{details.bio || (status[detail]?'Online':'Offline')}</p>
     </Modal>}
@@ -285,7 +284,10 @@ function ScreenChoice() {
 }
 
 function App() {
+  useEffect(installUiSounds,[])
   const [state,set]=useState(null)
+  const [choosingMode,setChoosingMode]=useState(()=>!!window.brasa && location.hash==='#modo')
+  const [hosting,setHosting]=useState(false)
   const [theme,toggleTheme]=useTheme()
   async function refresh() {
     try {set(await api('state'))} catch(e){set({error:e.message})}
@@ -296,6 +298,11 @@ function App() {
     return ()=>window.removeEventListener('signed-out',refresh)
   },[])
   if(!state || state.error)return <><AeroBackdrop/><main className="loading"><Brand/>{state?.error && <><p>{state.error}</p><button className="btn secondary" onClick={refresh}>Reconectar</button></>}</main></>
-  return <><AeroBackdrop/><Confirmation/><ScreenChoice/>{state.me ? <Room state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/> : <Login state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/>}</>
+  if(choosingMode)return <><AeroBackdrop/><Confirmation/><ChooseMode theme={theme} toggleTheme={toggleTheme} host={()=>{
+    history.replaceState(null,'','/')
+    setHosting(true)
+    setChoosingMode(false)
+  }}/></>
+  return <><AeroBackdrop/><Confirmation/><ScreenChoice/>{state.me ? <Room hosting={hosting} state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/> : <Login state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/>}</>
 }
 createRoot(document.getElementById('root')).render(<App/>)

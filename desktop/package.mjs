@@ -33,23 +33,26 @@ mkdirSync(notices)
 for (const [pkg,item] of Object.entries(lock.packages)){
   if (!pkg || !existsSync(pkg))continue
   if (!item.dev)cpSync(pkg,join(src,pkg),{recursive:true})
-  if (item.dev && !/node_modules\/(react|react-dom|scheduler|lucide-react|livekit-client|@livekit\/(mutex|protocol)|machina|jose|events|loglevel|sdp|sdp-transform|webrtc-adapter|rxjs|tslib|typed-emitter|@fontsource-variable\/[^/]+)$/.test(pkg)) continue
+  if (item.dev && !/node_modules\/(react|react-dom|scheduler|lucide-react|livekit-client|@livekit\/(mutex|protocol)|machina|jose|events|loglevel|sdp|sdp-transform|webrtc-adapter|rxjs|tslib|typed-emitter|@sapphi-red\/web-noise-suppressor|@fontsource-variable\/[^/]+)$/.test(pkg)) continue
   for(const file of readdirSync(pkg).filter(x=>/^(licen[sc]e|notice|copyright)([.-]|$)/i.test(x))){
     copyFileSync(join(pkg,file),join(notices,pkg.slice(13).replaceAll('/','-')+'-'+file.replace(/\.txt$/i,'')+'.txt'))
   }
 }
 copyFileSync('bin/LICENSE',join(notices,'livekit-server.txt'))
 copyFileSync('desktop/protobuf-LICENSE.txt',join(notices,'protobuf.txt'))
+copyFileSync('desktop/rnnoise-wasm-LICENSE.txt',join(notices,'rnnoise-wasm.txt'))
+copyFileSync('desktop/rnnoise-LICENSE.txt',join(notices,'rnnoise.txt'))
 copyFileSync('desktop/Firewall-Radmin.ps1',join(out,'Firewall-Radmin.ps1'))
 copyFileSync('docs/RADMIN.md',join(out,'RADMIN.md'))
 copyFileSync('docs/PREVIA-0.4.md',join(out,'NOTAS-0.4.md'))
+copyFileSync('docs/SONS.md',join(out,'SONS.md'))
 writeFileSync(join(out,'LEIA-ME.txt'),[
   'Resenhax ' + lock.version + ' | Windows x64',
   '',
   'Feche a versão anterior, extraia a pasta inteira e abra Resenhax.exe.',
   'Radmin VPN: todos entram na mesma rede privada. O anfitrião mantém o PC e o app ligados.',
-  'Anfitrião: entre com seu apelido no servidor local. Abra Convidar amigos > Hospedar via Radmin > Gerar convite Radmin.',
-  'Convidado: clique em Entrar via Radmin ou trocar servidor. Cole o convite recebido em particular. Informe seu apelido.',
+  'Anfitrião: selecione Hospedar neste PC e entre com seu apelido. Abra Convidar amigos > Hospedar via Radmin > Gerar convite Radmin.',
+  'Convidado: clique em Entrar como cliente. Cole o convite recebido em particular. Informe seu apelido.',
   'Entrem em Fogueira e ativem o microfone. Em Áudio e transmissão, ative o áudio do PC antes de compartilhar, se desejar.',
   'Galeria: clique na engrenagem > Alterar foto. Escolha um dos avatares da coleção.',
   'No perfil, o botão “to triste” aplica o avatar especial na hora. Ctrl+Shift+L volta ao servidor local.',

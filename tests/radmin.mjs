@@ -75,8 +75,8 @@ async function incoming(p,kind) {
 }
 try {
   const host=await start(), a=host.page
+  await click(a,'Hospedar neste PC')
   await signup(a,'anfitriao')
-  await click(a,'Convidar amigos')
   await click(a,'Hospedar via Radmin')
   await Promise.race([button(a,'Gerar convite Radmin').waitFor(),a.locator('dialog .error').waitFor().then(async()=>{
     throw new Error(await a.locator('dialog .error').innerText())
@@ -96,7 +96,7 @@ try {
   await first.getByRole('dialog',{name:'Trocar de servidor?'}).getByRole('button',{name:'Conectar'}).click()
   assert.equal(await rejected,true)
   console.log('Identidade divergente rejeitada antes do cadastro OK')
-  await click(first,'Entrar via Radmin ou trocar servidor')
+  await click(first,'Entrar como cliente')
   await first.fill('[name=address]',invite)
   const loaded=guest.instance.waitForEvent('window',{timeout:12000})
   await click(first,'Conectar')
@@ -109,7 +109,9 @@ try {
   assert.equal(await readFile(resolve(guest.data,'servidor.txt'),'utf8'),parseInvite(invite).address)
   await signup(b,'visitante')
   await click(a,'Fechar')
+  await click(b,'Mostrar membros')
   await b.locator('.heading').filter({hasText:'Online — 2'}).waitFor()
+  await click(b,'Ocultar membros')
   const forbidden=await b.evaluate(async()=> (await fetch('/api/radmin',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"enabled":false}'})).status)
   assert.equal(forbidden,403)
   await b.fill('textarea','Teste VPN')
@@ -133,11 +135,16 @@ try {
   b.removeAllListeners('console')
   await guest.instance.close()
   const again=await start(guest.data)
-  await again.page.locator('.account').waitFor()
-  await again.page.getByText('Teste VPN',{exact:true}).waitFor()
+  await click(again.page,'Entrar como cliente')
+  const returning=again.instance.waitForEvent('window',{timeout:12000})
+  await click(again.page,'Reconectar ao último servidor')
+  await again.page.getByRole('dialog',{name:'Trocar de servidor?'}).getByRole('button',{name:'Conectar'}).click()
+  const returned=await returning
+  await returned.locator('.account').waitFor()
+  await returned.getByText('Teste VPN',{exact:true}).waitFor()
   await click(a,'Convidar amigos')
   await click(a,'Parar hospedagem')
   await button(a,'Hospedar via Radmin').waitFor()
-  await again.page.locator('.reconnect').waitFor()
+  await returned.locator('.reconnect').waitFor()
   console.log('Retorno sem reutilizar convite e encerramento pelo anfitrião OK')
 } finally { for (const instance of clients.reverse()) await instance.close().catch(()=>{}) }

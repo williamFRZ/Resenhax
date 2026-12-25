@@ -10,7 +10,7 @@ import { hostVpn } from './radmin.mjs'
 import { realtime } from './realtime.mjs'
 
 const types = { '.js':'text/javascript', '.css':'text/css', '.html':'text/html',
-  '.woff2':'font/woff2', '.svg':'image/svg+xml', '.png':'image/png', '.jpg':'image/jpeg' }
+  '.woff2':'font/woff2', '.svg':'image/svg+xml', '.png':'image/png', '.jpg':'image/jpeg', '.wav':'audio/wav', '.wasm':'application/wasm' }
 const number = value => Number.isSafeInteger(Number(value)) && Number(value)>0 ? Number(value) : 0
 
 async function payload(req, maxBytes=220000) {
@@ -65,7 +65,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
     const call = vpn?.media || media
     const mediaUrl = guest ? vpn.signal : call?.url
     const mediaConnect = mediaUrl ? ' ' + mediaUrl + ' ' + mediaUrl.replace(/^ws/,'http') : ''
-    res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src https://www.youtube.com; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' " + site.replace(/^http/,'ws') + mediaConnect)
+    res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' " + site.replace(/^http/,'ws') + mediaConnect)
     res.setHeader('X-Content-Type-Options','nosniff')
     res.setHeader('Referrer-Policy','no-referrer')
     res.setHeader('Cross-Origin-Resource-Policy','same-origin')

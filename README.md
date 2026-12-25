@@ -1,12 +1,12 @@
 # Resenhax
 
-## Prévia 0.4.0-beta.1 com entrada por apelido
+## Prévia 0.4.0-beta.3 com chat e chamada separados
 
 A entrada pede apenas o apelido. O dispositivo mantém sua identidade para recuperar perfil e figurinhas. A lista lateral mostra somente pessoas online. Na migração de dados antigos, o aplicativo cria uma cópia do banco com sufixo before-guest, desativa as senhas e solicita um novo apelido. Os autores anteriores são preservados no histórico.
 
 O convite aceita vários amigos por 30 dias. A chamada tem volume e mute individual, ocultar transmissão, mute separado do áudio de tela e tela cheia pelo botão ou duplo clique. Em **Áudio e transmissão**, escolha redução de ruído, efeito Rádio ou Robô e atalhos de microfone e áudio.
 
-A captura pode incluir o áudio geral do computador. O áudio isolado de jogo ou navegador ainda está pendente. **Assistir juntos** recebe um link do YouTube e sincroniza reprodução, pausa e mudança de tempo na sala. A reprodução real depende da disponibilidade para incorporação e da autorização do navegador.
+A captura pode incluir o áudio geral do computador. O áudio isolado de jogo ou navegador ainda está pendente. A sincronização do YouTube foi retirada desta prévia.
 
 Use **Salvar figurinha** na mensagem para guardar uma figurinha de outra pessoa. Imagens e GIFs podem ser enviados pelo chat.
 
@@ -20,8 +20,8 @@ Aplicativo privado de mensagens, voz e vídeo em português. O pacote é para Wi
 ## Jogar com os amigos pelo Radmin VPN
 
 1. Entrem na mesma rede privada no Radmin VPN. Fechem a versão anterior e extraiam todo o ZIP da versão nova.
-2. O administrador local escolhe **Convidar amigos → Hospedar via Radmin → Gerar convite Radmin**. Envie o convite reutilizável ao grupo em particular. Mantenha o aplicativo e o PC ligados.
-3. Cada amigo escolhe **Entrar via Radmin ou trocar servidor** na tela inicial e cola o convite inteiro. Após confirmar o anfitrião, informe seu apelido. A foto pode ser escolhida no perfil.
+2. O anfitrião escolhe **Hospedar neste PC**, entra com seu apelido e seleciona **Convidar amigos → Hospedar via Radmin → Gerar convite Radmin**. Envie o convite reutilizável ao grupo em particular. Mantenha o aplicativo e o PC ligados.
+3. Cada amigo escolhe **Entrar como cliente** na tela inicial e cola o convite inteiro. Após confirmar o anfitrião, informe seu apelido. A foto pode ser escolhida no perfil.
 4. Entrem em **Fogueira** e ativem os microfones. Usem **Compartilhar tela** para mostrar o monitor escolhido. Para incluir o áudio geral do PC, marque a opção em **Áudio e transmissão** antes de compartilhar.
 5. Para desligar, saia da chamada e clique em **Convidar amigos → Parar hospedagem**. Reative a hospedagem a cada abertura.
 
@@ -42,11 +42,23 @@ Leia o [guia do Radmin](docs/RADMIN.md) antes de convidar pessoas. Ele explica c
 
 ## Avatares da turma
 
+Os nomes de Pete Magrela e Damiani foram corrigidos na seleção, mantendo os códigos e as fotos já escolhidas.
+
 O seletor reúne 63 avatares predefinidos de membros e memes da turma. Fotos de versões anteriores continuam visíveis no perfil até serem trocadas. No perfil, **to triste** aplica o avatar especial imediatamente. Para trocar de volta, escolha um avatar da coleção e salve.
 
 ## Excluir canais e salas
 
 O administrador pode passar o mouse sobre um canal de texto ou sala de voz e clicar na lixeira. A confirmação informa o que será removido. Excluir um canal de texto apaga seu histórico, enquanto excluir uma sala de voz desconecta os participantes. A comunidade precisa manter pelo menos um canal de texto.
+
+## Chat, chamadas e atalhos
+
+Clique em uma sala de voz para ver as pessoas e transmissões daquela call. Clique em um canal de texto para voltar ao chat. O áudio da call continua e os controles ficam no rodapé. **Mostrar membros** abre a lista lateral sob demanda.
+
+Para colar uma imagem, use Ctrl+V no campo de mensagem e confirme em **Enviar imagem**. A transmissão tem um botão para entrar e sair da tela cheia. Em **Configurações de áudio**, clique no atalho desejado, pressione a combinação de teclas e salve. A opção **Supressão avançada de ruído** usa RNNoise no próprio computador.
+
+## Sons do aplicativo
+
+O alto-falante do cabeçalho permite controlar cliques de botões, avisos de entrada/saída da call e volume dos efeitos. Os avisos mostram também o apelido. As preferências são locais e ficam salvas. Consulte [Sons do Resenhax](docs/SONS.md).
 
 ## Figurinhas
 
@@ -98,7 +110,7 @@ Com o adaptador Radmin ativo, use `npm.cmd run test:radmin`. O teste inicia temp
 - Com dois clientes isolados e dispositivos simulados, passaram o chat, atualização da foto em outro cliente, persistência, reações, busca e chamadas com áudio e vídeo nos dois sentidos. O teste mediu pacotes de áudio, quadros de vídeo decodificados e reprodução nos elementos da interface.
 - O teste de grupo isolou dez dispositivos no mesmo PC. Cada uma reproduziu nove áudios, com nove clientes recebendo o vídeo de uma câmera simulada. Na janela de 1320 × 820, as dez pessoas ficaram visíveis na chamada ampliada. O teste não cobre dez câmeras ao mesmo tempo.
 - No Windows foram testados o executável extraído, o entrada por apelido, o envio de mensagem, o ingresso na sala, a câmera e o microfone simulados e a reabertura com histórico. Os testes usam identidades descartáveis e uma pasta separada.
-- A última execução completa do teste Radmin foi anterior a esta prévia. O novo teste ficou impedido por portas ocupadas pela instância em uso. O teste do Radmin usa dois aplicativos Electron isolados no mesmo PC. Verifica rejeição de uma identidade incorreta, entrada por apelido, leitura do chat, bloqueio de controle do anfitrião por convidado, áudio simulado nos dois sentidos, compartilhamento de uma animação sintética nos dois sentidos, reconexão e fim da hospedagem. Não captura o monitor real.
+- O teste do Radmin passou nesta prévia e usa dois aplicativos Electron isolados no mesmo PC. Verifica rejeição de uma identidade incorreta, entrada por apelido, leitura do chat, bloqueio de controle do anfitrião por convidado, áudio simulado nos dois sentidos, compartilhamento de uma animação sintética nos dois sentidos, reconexão e fim da hospedagem. Não captura o monitor real.
 - O Compose foi validado com `docker compose config --quiet`. O servidor de mídia leu os parâmetros de portas. Não houve implantação externa nem teste prolongado de carga, de periféricos reais, de captura do monitor ou de chamadas entre redes diferentes.
 
 ## Limites da primeira versão

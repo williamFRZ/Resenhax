@@ -49,7 +49,7 @@ Todos os arquivos foram convertidos para **PNG 512×512** e registrados em `serv
 - **Base anterior (`0` a `8` e `-2` a `-21`):** 29 avatares originais.
 - **Lote 1 (`-22` a `-25`):** Davy Jones, Clovis, Vinicius Silva, Raulzito.
 - **Lote 2 (`-26` a `-39`):** Leozin React, John Leivas, Fit Girl, Raluca, Diggo, Pisca, Quem Gozou Isto, Renan Play, MW Informática, Boto BC, Vitor e Leo, Paitroll, Sr Wilson, Ana Tarouco.
-- **Lote 3 (`-40` a `-49`):** Yoseba Jartangas, Charlie K., CR7, Assoprapicas, Luis Sosia, Pete Magrela, Damiani, ID Postada, Adolf Rifler Baiano, Vito Polaroid *(imagens não quadradas foram recortadas em 1:1 antes de redimensionar)*.
+- **Lote 3 (`-40` a `-49`):** Yoseba Jartangas, Charlie K., CR7, Assoprapicas, Luis Sosia, Damiani, Pete Magrela, ID Postada, Adolf Rifler Baiano, Vito Polaroid *(imagens não quadradas foram recortadas em 1:1 antes de redimensionar)*.
 - **Lote 4 (`-50` a `-55`):** Triz, Tucano, Djonga, Peruano, Chilling at the Tikki e Gorila. As imagens foram recortadas em 1:1 antes de redimensionar.
 
 ---

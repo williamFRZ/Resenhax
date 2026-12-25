@@ -63,13 +63,13 @@ function Message({msg,me,person,people,answer,short,reply,report,onUser}) {
   </article>
 }
 
-function Welcome({channel, me, invite, firstVoice, call}) {
+function Welcome({channel, me, invite, firstVoice, call, openCall}) {
   return <div className="welcome">
     <h2>Boas-vindas ao #{channel.name}!</h2>
     <p>Escreva a primeira mensagem ou entre em uma sala de voz.</p>
     <div className="welcome-actions">
       {!!me.owner && <button className="btn primary" onClick={invite}><UserRoundPlus/>Convidar amigos</button>}
-      {!call.channel && firstVoice && <button className="btn secondary" onClick={()=>call.join(firstVoice)}><Volume2/>Entrar na {firstVoice.name}</button>}
+      {!call.channel && firstVoice && <button className="btn secondary" onClick={()=>openCall(firstVoice)}><Volume2/>Entrar na {firstVoice.name}</button>}
     </div>
   </div>
 }
@@ -94,6 +94,8 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
   const [typing,setTyping] = useState(null)
   const [below,newBelow] = useState(false)
   const [busy,setBusy] = useState(false)
+  const [pasted,setPasted] = useState(null)
+  const [preview,setPreview] = useState('')
   const upload = useRef()
   const scroller = useRef(), area = useRef(), lastType = useRef(0), scroll = useRef('end')
   const q = search.trim()
@@ -167,15 +169,27 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
       area.current?.focus()
     } catch(e) {report(e.message)} finally {setBusy(false)}
   }
-  async function sendImage(event) {
-    const file=event.target.files?.[0]
-    event.target.value=''
-    if(!file)return
+  function validImage(file) {
     if(!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type) || file.size>4*1024*1024) {
       report('Escolha uma imagem ou GIF de até 4 MB.')
-      return
+      return false
     }
-    if(busy || !online)return
+    return true
+  }
+  useEffect(()=>{
+    if(!pasted){setPreview('');return}
+    const url=URL.createObjectURL(pasted)
+    setPreview(url)
+    return ()=>URL.revokeObjectURL(url)
+  },[pasted])
+  function pasteImage(event) {
+    const file=Array.from(event.clipboardData.files).find(item=>item.type.startsWith('image/'))
+    if(!file)return
+    event.preventDefault()
+    if(!busy && validImage(file))setPasted(file)
+  }
+  async function sendImage(file) {
+    if(!file || busy || !online || !validImage(file))return
     setBusy(true)
     try {
       const image=await new Promise((resolve,reject)=>{
@@ -187,6 +201,8 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
       const message=await api('image/send',{channel:channel.id,image})
       scroll.current='end'
       show(previous=>upsert(previous,message))
+      if(file===pasted)setPasted(null)
+      area.current?.focus()
     } catch(e) {report(e.message)} finally {setBusy(false)}
   }
   async function createPoll(event) {
@@ -212,7 +228,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
     }
   },[draft,q])
   const byId = useMemo(()=>Object.fromEntries(messages.map(m=>[m.id,m])),[messages])
-  return <div className={'chat ' + (opts.call.expanded?'hide':'')}>
+  return <div className="chat">
     {q && <div className="filter">Busca em #{channel.name}<button onClick={reset}>Limpar busca <X/></button></div>}
     <div className="scroller" ref={scroller} onScroll={e=>{const n=e.target;if(n.scrollHeight-n.scrollTop-n.clientHeight<60)newBelow(false)}}>
       {loading ? <p className="quiet">Carregando…</p> : !messages.length ?
@@ -233,15 +249,27 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
     </div>
     {below && <button className="jump" onClick={last}>Novas mensagens <ChevronDown/></button>}
     {!q && <div className="write">
+      {pasted && <div className="paste-preview">
+        {preview && <img src={preview} alt="Imagem colada"/>}
+        <div><b>Imagem colada</b><div className="row">
+          <button className="btn secondary" disabled={busy} onClick={()=>setPasted(null)}>Remover anexo</button>
+          <button className="btn primary" disabled={busy || !online} onClick={()=>sendImage(pasted)}>Enviar imagem</button>
+        </div></div>
+      </div>}
       {target && <div className="replying">Respondendo a {people[target.author]?.name}<span>{target.text}</span><Icon label="Cancelar resposta" onClick={()=>reply(null)}><X/></Icon></div>}
       <form className="composer" onSubmit={submit}>
         <Icon label="Enviar imagem ou GIF" disabled={!online || busy} onClick={()=>upload.current?.click()}><ImagePlus/></Icon>
-        <input ref={upload} className="sticker-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={sendImage}/>
+        <input ref={upload} className="sticker-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>{
+          const file=e.target.files?.[0]
+          e.target.value=''
+          sendImage(file)
+        }}/>
         <Icon label="Criar enquete" disabled={!online || busy} onClick={()=>{setPollError('');showPoll(true)}}><ChartColumn/></Icon>
         <Icon label="Figurinhas" onClick={()=>showStickers(true)}><Sticker/></Icon>
         <Icon label="Inserir emoji" onClick={()=>pick(!picker)}><Smile/></Icon>
         <textarea name="mensagem" aria-label="Enviar mensagem" ref={area} rows={1} maxLength={2000} placeholder={'Conversar em #' + channel.name}
           value={draft} readOnly={busy}
+          onPaste={pasteImage}
           onChange={e=>{write(e.target.value);if(Date.now()-lastType.current>1500){send({type:'typing',channel:channel.id});lastType.current=Date.now()}}}
           onKeyDown={e=>{if(e.key==='Enter' && !e.shiftKey && !e.nativeEvent.isComposing) submit(e)
             if(e.key==='Escape'){reply(null);pick(false)}}}/>

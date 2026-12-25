@@ -10,9 +10,38 @@ try{
  const a=await browser.newPage(),b=await browser.newPage()
  for(const [p,n] of [[a,'Amigo A'],[b,'Amigo B']]){
   p.setDefaultTimeout(20000)
+  await p.addInitScript(()=>{
+    window.denoise={nodes:0,errors:0}
+    const Original=AudioWorkletNode
+    window.AudioWorkletNode=class extends Original {
+      constructor(context,name,options){
+        super(context,name,options)
+        if(name.endsWith('/rnnoise')){
+          window.denoise.nodes++
+          this.addEventListener('processorerror',()=>window.denoise.errors++)
+        }
+      }
+    }
+  })
   await p.goto(server.origin);await p.getByLabel('Apelido',{exact:true}).fill(n);assert.equal(await p.locator('input[type=password]').count(),0);await p.getByRole('button',{name:'Entrar',exact:true}).click();await p.locator('.account').waitFor()
  }
+ await a.getByRole('button',{name:'Mostrar membros',exact:true}).click()
  await a.getByText('Online — 2',{exact:true}).waitFor()
+ await a.getByRole('button',{name:'Ocultar membros',exact:true}).click()
+ const draft=a.getByRole('textbox',{name:'Enviar mensagem'})
+ await draft.fill('rascunho preservado')
+ await draft.evaluate(node=>{
+  const canvas=document.createElement('canvas');canvas.width=32;canvas.height=32
+  const base64=canvas.toDataURL().split(',')[1]
+  const bytes=Uint8Array.from(atob(base64),value=>value.charCodeAt(0))
+  const data=new DataTransfer()
+  data.items.add(new File([bytes],'captura.png',{type:'image/png'}))
+  node.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}))
+ })
+ await a.getByRole('img',{name:'Imagem colada'}).waitFor()
+ await a.getByRole('button',{name:'Enviar imagem',exact:true}).click()
+ await b.getByRole('img',{name:'Imagem enviada'}).waitFor()
+ assert.equal(await draft.inputValue(),'rascunho preservado')
  await a.evaluate(async()=>{
  const canvas=document.createElement('canvas');canvas.width=192;canvas.height=192
  const image=canvas.toDataURL('image/png')
@@ -24,12 +53,25 @@ try{
  const rows=await b.evaluate(async()=>await(await fetch('/api/stickers')).json());assert.equal(rows.length,1)
  for(const p of [a,b]){
   await p.locator('.channel').filter({hasText:'Fogueira'}).click();await p.getByLabel('Ativar microfone',{exact:true}).click();await p.getByLabel('Silenciar microfone',{exact:true}).waitFor()
+  await p.waitForFunction(()=>window.denoise.nodes>0)
  }
+ await a.getByLabel('Ampliar chamada',{exact:true}).click()
+ await a.getByRole('button',{name:'geral',exact:true}).click()
+ await draft.waitFor()
+ assert.equal(await draft.inputValue(),'rascunho preservado')
+ assert.equal(await a.locator('.tile').count(),0)
+ assert.ok(await a.locator('.call-dock').evaluate(node=>node.offsetHeight<100))
+ await a.waitForFunction(()=>[...document.querySelectorAll('audio')].some(el=>!el.paused && el.currentTime>0))
+ await a.locator('.return-call').click()
  await a.getByLabel('Volume de Amigo B',{exact:true}).fill('35')
  await a.waitForFunction(()=>[...document.querySelectorAll('audio')].some(el=>Math.abs(el.volume-.35)<.01))
  await a.getByRole('button',{name:'Mutar usuário'}).click()
  await a.waitForFunction(()=>[...document.querySelectorAll('audio')].some(el=>el.muted))
  await a.getByLabel('Configurações de áudio').click()
+ const reduction=a.getByLabel('Supressão avançada de ruído',{exact:true})
+ await reduction.uncheck()
+ await reduction.check()
+ await a.waitForFunction(()=>window.denoise.nodes>=2)
  await a.getByLabel('Efeito de voz').selectOption('robot')
  await a.waitForFunction(()=>document.querySelector('select')?.value==='robot')
  await a.getByRole('button',{name:'Fechar',exact:true}).click()
@@ -51,7 +93,8 @@ try{
  assert.ok(Math.abs(expandedAspect-16/9)<.03,'Proporção na chamada ampliada: '+expandedAspect)
  await b.getByLabel('Tela cheia',{exact:true}).click()
  await b.waitForFunction(()=>!!document.fullscreenElement)
- await b.evaluate(()=>document.exitFullscreen())
+ await b.getByLabel('Sair da tela cheia',{exact:true}).click()
+ await b.waitForFunction(()=>!document.fullscreenElement)
  await b.getByLabel('Ocultar tela',{exact:true}).click()
  assert.equal(await b.locator('.share').count(),0)
  await b.getByRole('button',{name:'Mostrar tela de Amigo A'}).click()
@@ -60,8 +103,11 @@ try{
  await b.screenshot({path:'test-results/controles-transmissao.png'})
  await a.getByLabel('Parar de compartilhar',{exact:true}).click()
  console.log('Proporção, tela cheia e ocultar transmissão verificados.')
- await b.close();await a.getByText('Online — 1',{exact:true}).waitFor()
+ await b.close();await a.getByRole('button',{name:'geral',exact:true}).click()
+ await a.getByRole('button',{name:'Mostrar membros',exact:true}).click()
+ await a.getByText('Online — 1',{exact:true}).waitFor()
  assert.equal(await a.getByText('Offline',{exact:false}).count(),0)
+ assert.equal(await a.evaluate(()=>window.denoise.errors),0)
  console.log('Entrada sem senha, presença online, salvar figurinha, volume e mute verificados em dois clientes.')
 }catch(error){console.error('Falha no teste de controles:',error.message);throw error}finally{await browser.close();await server.close();media.stop()}
 

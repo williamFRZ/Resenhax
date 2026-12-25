@@ -97,7 +97,6 @@ export function openDatabase(file) {
     );
   `)
   if (fresh) db.exec("INSERT INTO channels(id,name,kind,topic) VALUES\n      (1,'geral','text','O ponto de encontro da galera'),\n      (2,'partidas','text','Combine os jogos e horários'),\n      (3,'clipes','text','Compartilhe os links das melhores jogadas'),\n      (4,'Fogueira','voice',''), (5,'Em jogo','voice','');")
-  if (!db.prepare("PRAGMA table_info(users)").all().some(column=>column.name==='color')) db.exec("ALTER TABLE users ADD COLUMN color TEXT NOT NULL DEFAULT 'azul'")
   db.exec('INSERT OR IGNORE INTO channel_sequence(id,last) SELECT 1,COALESCE(MAX(id),0) FROM channels')
   const get = (sql, ...p) => db.prepare(sql).get(...p)
   const all = (sql, ...p) => db.prepare(sql).all(...p)
@@ -116,7 +115,7 @@ export function openDatabase(file) {
       run("INSERT INTO app_migrations(name) VALUES('guest-entry')")
     })
   }
-  const publicFields = 'id,username,name,owner,avatar,version,bio,color'
+  const publicFields = 'id,username,name,owner,avatar,version,bio'
   const member = id => get('SELECT ' + publicFields + ' FROM users WHERE id=?', id)
   const members = () => all('SELECT ' + publicFields + ' FROM users ORDER BY id')
   const gallery = () => all('SELECT id+8 AS avatar,category,label FROM gallery ORDER BY id DESC')

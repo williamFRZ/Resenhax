@@ -11,7 +11,7 @@ O PC anfitrião executa o chat e o servidor de mídia. Todos usam o pacote do Wi
 
 ## 2. No PC anfitrião
 
-1. Entre com seu apelido no PC anfitrião. O primeiro dispositivo local passa a administrar a comunidade. Se estiver conectado a outro servidor, use **Ctrl+Shift+L** para voltar ao local.
+1. Selecione **Hospedar neste PC** e entre com seu apelido. O primeiro dispositivo local passa a administrar a comunidade. Se estiver conectado a outro servidor, use **Ctrl+Shift+L** para voltar ao local.
 2. Fora de uma chamada, abra **Convidar amigos → Hospedar via Radmin**. Aguarde o recarregamento. A opção passa a mostrar a hospedagem ativa.
 3. Clique em **Gerar convite Radmin → Copiar**. Envie o mesmo convite em particular ao grupo. Ele permite vários acessos durante 30 dias. O endereço sem código, em **Endereço para voltar**, serve para quem já entrou neste dispositivo.
 4. Para desligar, saia da chamada e use **Convidar amigos → Parar hospedagem**. Sair no PC anfitrião ou fechar o app também interrompe o serviço. Ao reabrir, ative a hospedagem novamente. Os usuários e o histórico continuam no PC anfitrião.
@@ -20,9 +20,9 @@ A hospedagem disponibiliza a comunidade local existente. Os convidados cadastrad
 
 ## 3. No PC de cada amigo
 
-1. Entre na mesma rede no Radmin. Na tela inicial do app, clique em **Entrar via Radmin ou trocar servidor**. Se já estiver em outro servidor, use a engrenagem e **Sair**.
+1. Entre na mesma rede no Radmin. Na tela inicial do app, clique em **Entrar como cliente**. Se já estiver em outro servidor, use a engrenagem e **Sair**.
 2. Cole o convite inteiro, que começa com `wecall://`, e clique em **Conectar**. Compare o IP mostrado com o do anfitrião no Radmin. Confirme com ele a identidade exibida se tiver dúvidas. Este convite é para colar no app, não em um navegador.
-3. No primeiro acesso, informe seu apelido. O convite vem preenchido. Em aberturas seguintes o app tenta reconectar. A sessão dura até 365 dias. Se voltar ao modo local, peça o **Endereço para voltar** e entre novamente com seu apelido. O mesmo dispositivo recupera o perfil e as figurinhas.
+3. No primeiro acesso, informe seu apelido. O convite vem preenchido. Em aberturas seguintes, escolha **Entrar como cliente → Reconectar ao último servidor**. A sessão dura até 365 dias. Se voltar ao modo local, peça o **Endereço para voltar** e entre novamente com seu apelido. O mesmo dispositivo recupera o perfil e as figurinhas.
 
 ## 4. Teste de cinco minutos com duas pessoas
 
