@@ -4,7 +4,7 @@ import { join, extname } from 'node:path'
 import { PNG } from 'pngjs'
 import sharp from 'sharp'
 import { AccessToken } from 'livekit-server-sdk'
-import { openDatabase, ensure, field, picture } from './db.mjs'
+import { openDatabase, ensure, field, picture, random } from './db.mjs'
 import { accounts } from './accounts.mjs'
 import { hostVpn } from './radmin.mjs'
 import { realtime } from './realtime.mjs'
@@ -42,6 +42,22 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
   const auth = accounts(db, { local, bootstrap, title })
   let vpn, changing=false, closing=false
   const guestAuth = local && radmin ? accounts(db,{local:false,title,bootstrap:''}) : null
+  const admissions=new Map()
+  function cleanAdmissions() {
+    const now=Date.now()
+    for(const [key,request] of admissions)if(request.expires<=now)admissions.delete(key)
+  }
+  function admit(key,name) {
+    cleanAdmissions()
+    const current=admissions.get(key)
+    if(current?.status==='allowed'){admissions.delete(key);return true}
+    ensure(current?.status!=='denied','O anfitrião recusou a entrada deste dispositivo.',403)
+    if(!current) {
+      ensure(admissions.size<30,'Há muitos pedidos de entrada. Tente novamente em instantes.',429)
+      admissions.set(key,{id:random(12),name,status:'pending',expires:Date.now()+5*60000})
+    }
+    return false
+  }
   const requestOrigin = req => req.socket.encrypted ? vpn?.origin : origin
   const validOrigin = req => !!requestOrigin(req) && req.headers.origin === requestOrigin(req) &&
     req.headers.host === new URL(requestOrigin(req)).host
@@ -88,13 +104,20 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       }
       if (post) ensure(validOrigin(req), 'Origem inválida.', 403)
       const s = session(req)
+      if(!post && path==='/api/vpn-lobby' && guest) {
+        rate('lobby:'+req.socket.remoteAddress,45)
+        const device=req.headers.authorization?.match(/^Resenhax ([a-zA-Z0-9_-]{32,100})$/)?.[1]
+        const known=!!(s || device && account.knownDevice(device))
+        return json({known,title,names:known?hub.onlineMembers().slice(0,50).map(peer=>db.member(peer.id)?.name).filter(Boolean):[]})
+      }
       if (!post && path === '/api/state') return json({ ...account.info(), media:!!call,
-        vpn:!!vpn, canHost:!!(local && radmin && !guest && s && db.member(s.user).owner),
+        vpn:!!vpn, vpnAdmission:guest && !!vpn, canHost:!!(local && radmin && !guest && s && db.member(s.user).owner),
         ...(local && !guest && vpn && s && db.member(s.user).owner ? {address:vpn.address} : {}),
         ...(s ? { me:s.user, members:db.members(), channels:db.channels(), gallery:db.gallery() } : {}) })
       if(post && path==='/api/enter') {
         rate('entry:'+req.socket.remoteAddress,40)
-        const user=await account.enter(await payload(req),res,s,local && !guest)
+        const user=await account.enter(await payload(req),res,s,local && !guest,guest && vpn ? admit : undefined)
+        if(!user)return json({pending:true},202)
         if(s)hub.revoke(s.hash)
         hub.broadcast({type:'member',user})
         return json({id:user.id})
@@ -102,6 +125,19 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       if (path === '/api/login' || path === '/api/register') return json({error:'Use a entrada por apelido.'},410)
       ensure(s, 'Entre de novo para continuar.', 401)
       const user = db.member(s.user)
+      if(path==='/api/vpn-requests') {
+        ensure(local && !guest && vpn && user.owner,'Somente o anfitrião pode revisar pedidos.',403)
+        cleanAdmissions()
+        if(post) {
+          const {id,allow}=await payload(req)
+          const request=[...admissions.values()].find(item=>item.id===id && item.status==='pending')
+          ensure(request,'Pedido indisponível.',404)
+          ensure(typeof allow==='boolean','Escolha aprovar ou recusar.')
+          request.status=allow?'allowed':'denied'
+          request.expires=Date.now()+5*60000
+        }
+        return json([...admissions.values()].filter(item=>item.status==='pending').map(({id,name})=>({id,name})))
+      }
       if (!post && path === '/api/stickers') {
         return json(db.all('SELECT id,slot FROM stickers WHERE owner=? AND slot IS NOT NULL ORDER BY slot',user.id))
       }
@@ -179,7 +215,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       }
       if (path === '/api/logout') {
         account.logout(res,s)
-        if (!guest && user.owner && vpn) { vpn.stop(); vpn=null }
+        if (!guest && user.owner && vpn) { vpn.stop(); vpn=null; admissions.clear() }
         hub.revoke(s.hash)
         return json({})
       }
@@ -198,7 +234,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
               ensure(false, e.message.startsWith('Ligue o Radmin') ? e.message :
                 'Não foi possível hospedar. Confira o Radmin e as portas 4391, 4392 e 7882.',503)
             }
-          } else if (!body.enabled && vpn) { vpn.stop(); vpn=null }
+          } else if (!body.enabled && vpn) { vpn.stop(); vpn=null; admissions.clear() }
           return json({enabled:!!vpn})
         } finally { changing=false }
       }

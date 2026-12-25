@@ -9,12 +9,16 @@ export function realtime(http, db, validOrigin, session) {
   const broadcast = data => {
     for (const client of hub.clients) send(client, data)
   }
-  function presence() {
+  function onlineMembers() {
     const online = new Map()
     for (const c of hub.clients) {
-      if (!online.has(c.user) || c.voice) online.set(c.user, { id:c.user, voice:c.voice, muted:c.muted })
+      if (c.readyState===WebSocket.OPEN && c.until>Date.now() && (!online.has(c.user) || c.voice))
+        online.set(c.user, { id:c.user, voice:c.voice, muted:c.muted })
     }
-    broadcast({ type:'presence', online:[...online.values()] })
+    return [...online.values()]
+  }
+  function presence() {
+    broadcast({ type:'presence', online:onlineMembers() })
   }
   http.on('upgrade', (req, socket, head) => {
     const s = session(req)
@@ -55,6 +59,7 @@ export function realtime(http, db, validOrigin, session) {
   }, 25000)
   return {
     broadcast,
+    onlineMembers,
     removeVoice(id) {
       for(const client of hub.clients) if(client.voice===id) client.voice=null
       presence()

@@ -474,9 +474,11 @@ label .field input { margin: 0; }
   border-left: 1px solid var(--border-water);
 }
 .login-theme {
-  width: 100%;
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
   margin-bottom: 8px;
 }
 .login-form > section {

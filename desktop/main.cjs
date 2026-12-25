@@ -3,6 +3,7 @@ const path = require('node:path')
 const fs = require('node:fs')
 const {randomBytes,createHash}=require('node:crypto')
 const { pathToFileURL } = require('node:url')
+const {createUpdater,newerInstalled}=require('./updater.cjs')
 const root = path.resolve(__dirname,'..')
 const preview = process.env.BRASA_TEST_DIR && process.argv.includes('--user-data-dir='+process.env.BRASA_TEST_DIR) ? process.env.BRASA_TEST_DIR : ''
 // Keep the existing database, server identity and Electron sessions on upgrade.
@@ -12,6 +13,12 @@ const data = app.getPath('userData')
 const preference = path.join(data,'servidor.txt')
 const icon = path.join(__dirname,'..','dist','resenhax.png')
 let win, proc, local, origin, radmin, closing = false, choosing=false
+const version=require('../package.json').version
+let installing=false, updateTimer
+const updater=createUpdater({
+  version, data, enabled:app.isPackaged && !preview && process.platform==='win32' && process.arch==='x64',
+  onChange:state=>{if(win && !win.isDestroyed())win.webContents.send('update-status',state)}
+})
 function validRemote(value) {
   const u = new URL(value)
   if (u.protocol !== 'https:' || u.username || u.password || u.search || u.pathname !== '/' ||
@@ -69,16 +76,46 @@ function serverInfo(address) {
   const {origin,hash}=validRemote(address)
   return {origin,hash,address:origin}
 }
+function recentServer() {
+  try{return serverInfo(fs.readFileSync(preference,'utf8').trim())}catch{return null}
+}
+function radminSession(remote) {
+  const ses=session.fromPartition('persist:radmin-'+remote.pin)
+  ses.setCertificateVerifyProc(({hostname,certificate},done)=>{
+    if(hostname!==remote.ip)return done(-2)
+    done(radmin.matchesCertificate(certificate.data,hostname,remote.pin)?0:-2)
+  })
+  return ses
+}
+function deviceKey(site) {
+  const file=path.join(data,'cliente.txt')
+  let secret
+  try{secret=fs.readFileSync(file,'utf8')}catch{
+    secret=randomBytes(32).toString('hex')
+    fs.writeFileSync(file,secret,{flag:'wx'})
+  }
+  return createHash('sha256').update(secret+'|'+(site.startsWith('http://127.0.0.1:')?'local':site)).digest('hex')
+}
+async function readLobby(remote) {
+  if(!remote?.pin)return null
+  try{
+    radmin.vpnAddress()
+    const response=await radminSession(remote).fetch(remote.origin+'/api/vpn-lobby',{
+      headers:{Authorization:'Resenhax '+deviceKey(remote.origin)}, credentials:'include',
+      redirect:'error',cache:'no-store',signal:AbortSignal.timeout(2500)
+    })
+    if(!response.ok)return null
+    const body=await response.json()
+    return {address:remote.address,ip:remote.ip,known:body.known===true,
+      names:Array.isArray(body.names)?body.names.filter(name=>typeof name==='string').slice(0,50):[]}
+  }catch{return null}
+}
 async function load(address) {
   const remote=serverInfo(address)
   const partition=remote?.pin?'persist:radmin-'+remote.pin:undefined
   if (remote?.pin) {
     radmin.vpnAddress()
-    const ses=session.fromPartition(partition)
-    ses.setCertificateVerifyProc(({hostname,certificate},done)=>{
-      if (hostname!==remote.ip) return done(-2)
-      done(radmin.matchesCertificate(certificate.data,hostname,remote.pin)?0:-2)
-    })
+    const ses=radminSession(remote)
     // Validate the host before switching windows or sending a session cookie.
     try {
       const res=await ses.fetch(remote.origin+'/api/state',{credentials:'omit',redirect:'error',
@@ -92,7 +129,7 @@ async function load(address) {
   }
   const previous=win, previousOrigin=origin
   origin=remote?.origin || await startLocal()
-  const target=origin+'/'+(remote?.hash || (!remote?'#modo':''))
+  const target=origin+'/'+(remote?.hash || (remote?.pin?'#retomar':!remote?'#modo':''))
   win=new BrowserWindow({width:1320,height:840,minWidth:890,minHeight:630,backgroundColor:'#17171d',
     icon,show:false,title:'Resenhax · '+(remote?.ip?'Radmin':remote?new URL(target).hostname:'Local'),
     webPreferences:{partition,preload:path.join(__dirname,'preload.cjs'),
@@ -120,6 +157,7 @@ async function load(address) {
   } finally {clearTimeout(timer)}
   if (!preview) {
     win.show()
+    win.on('focus',()=>updater.check())
     win.webContents.on('before-input-event',(_event,input)=>{
       if(input.type==='keyDown' && input.control && input.shift && input.code==='KeyL' && remote)change('')
     })
@@ -132,13 +170,13 @@ async function load(address) {
     proc=null
   }
 }
-async function change(address) {
+async function change(address,automatic=false) {
   if (choosing || typeof address !== 'string' || address.length>400) return false
   choosing=true
   try {
     const url=serverInfo(address)
     if (url?.pin) radmin.vpnAddress()
-    const accepted=await confirmPrompt(win.webContents,{title:'Trocar de servidor?',accept:'Conectar',detail:url ?
+    const accepted=automatic || await confirmPrompt(win.webContents,{title:'Trocar de servidor?',accept:'Conectar',detail:url ?
       'Aceite apenas convites de pessoas de confiança.\n\n'+url.origin+(url.pin?'\nRadmin VPN · Identidade '+url.pin.slice(0,12):'')+
       '\n\nAo trocar, a hospedagem neste PC será encerrada.' : 'Você voltará ao servidor local deste computador.'})
     if(!accepted)return false
@@ -243,9 +281,40 @@ function bindShortcuts(keys) {
   }
 }
 function registerSwitch(){
+  const primary=event=>owned(event.sender) && event.senderFrame===win.webContents.mainFrame
+  ipcMain.handle('update-status',event=>primary(event)?updater.state():null)
+  ipcMain.handle('install-update',async event=>{
+    if(!primary(event) || installing || updater.state().phase!=='available')return false
+    installing=true
+    try{
+      const {response}=await dialog.showMessageBox(win,{
+        type:'question',title:'Atualizar o Resenhax?',
+        message:'Instalar a versão '+updater.state().available+' do GitHub?',
+        detail:'O aplicativo vai baixar a nova versão. Ao reiniciar, chamadas e hospedagem deste PC serão encerradas.',
+        buttons:['Cancelar','Atualizar'],defaultId:1,cancelId:0
+      })
+      if(response!==1)return false
+      const exe=await updater.install()
+      if(exe){app.relaunch({execPath:exe,args:[]});app.quit();return true}
+      return false
+    }finally{installing=false}
+  })
+  const startup=(event)=>owned(event.sender) && event.senderFrame===win.webContents.mainFrame &&
+    origin===local?.origin && new URL(event.sender.getURL()).hash==='#modo'
+  ipcMain.handle('vpn-discover',async(event,target='')=>{
+    if(!startup(event) || typeof target!=='string' || target.length>15)return []
+    return radmin.discoverVpn(target)
+  })
+  ipcMain.handle('vpn-lobby',event=>startup(event)?readLobby(recentServer()):null)
+  ipcMain.handle('vpn-return',async event=>{
+    if(!startup(event) || choosing)return false
+    const remote=recentServer()
+    if(!(await readLobby(remote))?.known || !startup(event))return false
+    return change(remote.address,true)
+  })
   ipcMain.handle('recent-server',event=>{
     if(!owned(event.sender) || event.senderFrame!==win.webContents.mainFrame || origin!==local?.origin)return ''
-    try{return serverInfo(fs.readFileSync(preference,'utf8').trim())?.address || ''}catch{return ''}
+    return recentServer()?.address || ''
   })
   ipcMain.handle('sound-settings',(event,value)=>{
     if(!owned(event.sender) || event.senderFrame!==win.webContents.mainFrame)throw Error('Origem inválida.')
@@ -260,10 +329,7 @@ function registerSwitch(){
   })
   ipcMain.handle('device-key',event=>{
     if(!owned(event.sender) || event.senderFrame!==win.webContents.mainFrame)throw Error('Origem inválida.')
-    const file=path.join(data,'cliente.txt')
-    let secret
-    try{secret=fs.readFileSync(file,'utf8')}catch{secret=randomBytes(32).toString('hex');fs.writeFileSync(file,secret,{flag:'wx'})}
-    return createHash('sha256').update(secret+'|'+(origin.startsWith('http://127.0.0.1:')?'local':origin)).digest('hex')
+    return deviceKey(origin)
   })
   ipcMain.handle('shortcuts',(event,keys)=>{
     if(!owned(event.sender) || event.senderFrame!==win.webContents.mainFrame)throw Error('Origem inválida.')
@@ -287,9 +353,15 @@ else {
   app.on('second-instance',()=>{if(win){win.restore();win.focus()}})
   app.whenReady().then(async()=>{
     Menu.setApplicationMenu(null)
+    if(updater.state().phase!=='disabled'){
+      const exe=await newerInstalled(data,version)
+      if(exe){app.relaunch({execPath:exe,args:[]});app.quit();return}
+    }
     radmin=await import(pathToFileURL(path.join(root,'server/radmin.mjs')))
     registerSwitch()
     await load('')
+    updater.check()
+    updateTimer=setInterval(()=>updater.check(),5*60*1000)
     let keys
     try{keys=JSON.parse(fs.readFileSync(path.join(data,'atalhos.json'),'utf8'))}catch{}
     try{bindShortcuts(keys)}catch{}
@@ -302,6 +374,7 @@ else {
   app.on('before-quit',ev=>{
     if(closing)return
     closing=true
+    clearInterval(updateTimer)
     globalShortcut.unregisterAll()
     proc?.stop()
     if(local){ ev.preventDefault();local.close().finally(()=>app.quit()) }

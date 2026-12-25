@@ -1,6 +1,8 @@
 # Resenhax
 
-## Prévia 0.4.0-beta.3 com chat e chamada separados
+## Prévia 0.4.0-beta.4 para Windows
+
+O Resenhax encontra o anfitrião pelo Radmin e mostra quem está online para dispositivos já aprovados. O botão de atualização no canto superior direito consulta as releases do GitHub ao abrir e a cada cinco minutos. Veja [como atualizar](docs/ATUALIZACOES.md).
 
 A entrada pede apenas o apelido. O dispositivo mantém sua identidade para recuperar perfil e figurinhas. A lista lateral mostra somente pessoas online. Na migração de dados antigos, o aplicativo cria uma cópia do banco com sufixo before-guest, desativa as senhas e solicita um novo apelido. Os autores anteriores são preservados no histórico.
 
@@ -20,8 +22,8 @@ Aplicativo privado de mensagens, voz e vídeo em português. O pacote é para Wi
 ## Jogar com os amigos pelo Radmin VPN
 
 1. Entrem na mesma rede privada no Radmin VPN. Fechem a versão anterior e extraiam todo o ZIP da versão nova.
-2. O anfitrião escolhe **Hospedar neste PC**, entra com seu apelido e seleciona **Convidar amigos → Hospedar via Radmin → Gerar convite Radmin**. Envie o convite reutilizável ao grupo em particular. Mantenha o aplicativo e o PC ligados.
-3. Cada amigo escolhe **Entrar como cliente** na tela inicial e cola o convite inteiro. Após confirmar o anfitrião, informe seu apelido. A foto pode ser escolhida no perfil.
+2. O anfitrião escolhe **Hospedar neste PC**, entra com seu apelido e seleciona **Convidar amigos → Hospedar via Radmin**. Mantenha o aplicativo e o PC ligados.
+3. Cada amigo escolhe o anfitrião encontrado na tela inicial ou busca pelo IPv4 dele no Radmin. No primeiro acesso, informe seu apelido e aguarde o anfitrião aceitar em **Pedidos de entrada**. Nas próximas aberturas, o mesmo dispositivo mostra quem está online e reconecta automaticamente.
 4. Entrem em **Fogueira** e ativem os microfones. Usem **Compartilhar tela** para mostrar o monitor escolhido. Para incluir o áudio geral do PC, marque a opção em **Áudio e transmissão** antes de compartilhar.
 5. Para desligar, saia da chamada e clique em **Convidar amigos → Parar hospedagem**. Reative a hospedagem a cada abertura.
 
@@ -29,7 +31,7 @@ Leia o [guia do Radmin](docs/RADMIN.md) antes de convidar pessoas. Ele explica c
 
 ## Abrir o aplicativo
 
-1. Extraia **Resenhax-Windows-x64.zip** por inteiro. Abra **Resenhax.exe** dentro da pasta extraída. Não é necessário instalar Node.js, Docker ou LiveKit para testar o pacote.
+1. Extraia **Resenhax-0.4.0-beta.4-Windows-x64.zip** por inteiro. Abra **Resenhax.exe** dentro da pasta extraída. Não é necessário instalar Node.js, Docker ou LiveKit para testar o pacote.
 2. Para testar no próprio PC, entre com seu apelido. O primeiro dispositivo local administra esse servidor. Não existe cadastro com senha. A identidade é guardada neste dispositivo.
 3. Para trocar a foto, clique no seu nome no canto inferior esquerdo, escolha **Alterar foto** e selecione um avatar da coleção. Clique em **Usar esta foto** e finalize em **Salvar alterações**.
 4. Abra **#geral** e envie com Enter. Use Shift+Enter para pular linha. Passe o mouse sobre uma mensagem para responder, reagir ou editar. A busca filtra o canal atual.
@@ -118,7 +120,7 @@ Com o adaptador Radmin ativo, use `npm.cmd run test:radmin`. O teste inicia temp
 - Todos os membros da comunidade podem ver os canais, o histórico e os perfis. Não há mensagem direta, salas com acesso por cargo, bloqueio de membros ou contas com senha.
 - As sessões expiram após 365 dias. O código inicial de administrador serve apenas para o primeiro dispositivo na nuvem. Não existe sincronização automática entre uma instalação local e outra na nuvem.
 - As mensagens e fotos ficam legíveis no banco para o operador. A versão não oferece criptografia ponta a ponta. Os participantes devem confiar no operador.
-- O pacote de teste não possui assinatura digital nem atualizações automáticas. A compatibilidade de redes restritivas depende de validar TCP ou configurar TURN/TLS.
+- O pacote de teste é distribuído como ZIP. A compatibilidade de redes restritivas depende de validar TCP ou configurar TURN/TLS.
 
 Antes de abrir o servidor para o grupo, priorize a restauração de backup, revogação de acesso, teste de voz durante partidas e TURN/TLS se necessário. A seleção de microfone e câmera e o modo segurar para falar são boas próximas funções para jogadores.
 

@@ -12,6 +12,7 @@ import { Chat } from './Chat'
 import { useCall, CallPanel } from './Call'
 import {SoundSettings} from './SoundSettings'
 import {installUiSounds} from './sounds'
+import {UpdateButton} from './UpdateButton'
 
 function CopyLink({value,label}) {
   const [copied,copy]=useState(false)
@@ -24,7 +25,7 @@ function CopyLink({value,label}) {
     {error && <p className="error">{error}</p>}
   </>
 }
-function Invite({close,state,inCall}) {
+function Invite({close,state,inCall,requests,setRequests}) {
   const {local,vpn,canHost,address}=state
   const [text,set] = useState('')
   const [error,fail] = useState('')
@@ -47,6 +48,12 @@ function Invite({close,state,inCall}) {
       location.reload()
     } catch(e) {busy(false); fail(e.message)}
   }
+  async function review(id,allow) {
+    busy(true);fail('')
+    try{setRequests(await api('vpn-requests',{id,allow}))}
+    catch(e){fail(e.message)}
+    finally{busy(false)}
+  }
   return <Modal title="Convidar amigos" close={close}>
     {canHost && <div className={'vpn-card '+(vpn?'active':'')}>
       <b><Network/>{vpn?'Hospedando pelo Radmin':'Jogar pelo Radmin VPN'}</b>
@@ -56,7 +63,16 @@ function Invite({close,state,inCall}) {
         <Power/>{vpn?'Parar hospedagem':'Hospedar via Radmin'}</button>
     </div>}
     {error && <p className="error">{error}</p>}
-    {vpn ? <p>Envie este convite ao grupo. Cada amigo deve colá-lo em <b>Entrar como cliente</b> no aplicativo.</p> :
+    {vpn && <div className="vpn-lobby">
+      <b>Pedidos de entrada pelo Radmin</b>
+      {requests.length===0 && <small>Nenhum pedido pendente.</small>}
+      {requests.map(item=><div key={item.id} className="row">
+        <span>{item.name}</span>
+        <button className="btn secondary" disabled={pending} onClick={()=>review(item.id,false)}>Recusar</button>
+        <button className="btn primary" disabled={pending} onClick={()=>review(item.id,true)}>Aprovar</button>
+      </div>)}
+    </div>}
+    {vpn ? <p>A turma pode entrar pela VPN. Aprove cada dispositivo novo aqui. O convite continua disponível como alternativa.</p> :
       local ? <><p>Para testar só neste PC, abra este endereço numa janela anônima e use o código ao entrar com um apelido.</p><code>{location.origin}</code></> :
         <p>Envie o link em particular a quem você quer convidar.</p>}
     <p>O convite pode ser usado por vários amigos durante 30 dias.</p>
@@ -97,6 +113,7 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
   const [deletingBusy,setDeletingBusy]=useState(false)
   const [deleteError,setDeleteError]=useState('')
   const [notice,tell]=useState('')
+  const [requests,setRequests]=useState([])
   const [nav,showNav]=useState(false)
   const [roster,showRoster]=useState(false)
   const [voiceView,showVoice]=useState(false)
@@ -119,6 +136,16 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
     showNav(false)
     call.join(room)
   }
+  useEffect(()=>{
+    if(!state.canHost || !state.vpn)return
+    let active=true
+    const poll=async()=>{
+      try{const next=await api('vpn-requests');if(active)setRequests(next)}catch{}
+    }
+    poll()
+    const timer=setInterval(poll,2500)
+    return ()=>{active=false;clearInterval(timer)}
+  },[state.canHost,state.vpn])
   useEffect(()=>{
     if (location.hash) history.replaceState(null,'','/')
     let active=true, retry, backoff=750
@@ -199,7 +226,8 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
           })}
         </div>)}
       </div>
-      {!!me.owner && <button className="invite btn secondary" onClick={invite}><UserRoundPlus/>Convidar amigos</button>}
+      {!!me.owner && <button className="invite btn secondary" onClick={invite}><UserRoundPlus/>
+        {requests.length?('Pedidos de entrada ('+requests.length+')'):'Convidar amigos'}</button>}
       <div className="account">
         <button className="person" onClick={()=>open('profile')}><Avatar user={me} online={connected} size={38}/>
           <span className="names"><b>{me.name}</b><small>{me.bio || 'Na resenha'}</small></span></button>
@@ -212,7 +240,7 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
         <b>{viewingCall?<Volume2/>:<Hash/>}{viewingCall?call.channel.name:channel.name}</b>
         <div className="right">
           {!viewingCall && <label className="finder"><Search/><input value={search} maxLength={100} type="search" placeholder="Buscar" aria-label="Buscar no canal" onChange={e=>query(e.target.value)}/></label>}
-          <SoundSettings/><ThemeToggle theme={theme} onToggle={toggleTheme}/>
+          <SoundSettings/><ThemeToggle theme={theme} onToggle={toggleTheme}/><UpdateButton/>
           {!viewingCall && <Icon label={roster?'Ocultar membros':'Mostrar membros'} aria-pressed={roster} className={roster?'selected':''} onClick={()=>showRoster(!roster)}><Users/></Icon>}
         </div>
       </header>
@@ -241,7 +269,7 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
         <button className="btn remove" disabled={deletingBusy} onClick={removeChannel}>Excluir</button></div>
     </Modal>}
     {modal==='profile' && <Profile user={me} updated={u=>setMembers(old=>upsert(old,u))} report={report} logout={logout} close={close}/>}
-    {modal==='invite' && <Invite state={state} inCall={!!call.channel} close={close}/>}
+    {modal==='invite' && <Invite state={state} inCall={!!call.channel} close={close} requests={requests} setRequests={setRequests}/>}
     {modal==='member' && details && <Modal title="Perfil" close={close} cls="detail">
       <Avatar user={details} size={128} online={!!status[detail]}/>
       <h2>{details.name}</h2><p>{details.bio || (status[detail]?'Online':'Offline')}</p>

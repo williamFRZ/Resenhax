@@ -3,11 +3,67 @@ import { isIPv4, connect } from 'node:net'
 import { createServer as https } from 'node:https'
 import { createServer as tls } from 'node:tls'
 import { readFile, writeFile } from 'node:fs/promises'
-import { X509Certificate } from 'node:crypto'
+import { randomBytes, X509Certificate } from 'node:crypto'
 import { join } from 'node:path'
 import { localMedia } from './media.mjs'
+import { createSocket } from 'node:dgram'
 
 const isVpn = ip => isIPv4(ip) && ip.startsWith('26.')
+const discoveryPort=4393
+const discoveryGroup='239.255.43.93'
+const probe=/^resenhax-find ([a-f0-9]{24})$/
+
+function listenUdp(socket,port,address) {
+  return new Promise((resolve,reject)=>{
+    socket.once('error',reject)
+    socket.bind(port,address,()=>{
+      socket.removeListener('error',reject)
+      resolve()
+    })
+  })
+}
+
+export async function advertiseVpn(ip,pin) {
+  const receiver=createSocket({type:'udp4',reuseAddr:true})
+  const sender=createSocket('udp4')
+  const close=()=>{for(const socket of [receiver,sender])try{socket.close()}catch{}}
+  try{
+    await listenUdp(sender,0,ip)
+    await listenUdp(receiver,discoveryPort,'0.0.0.0')
+    sender.on('error',()=>{})
+    receiver.on('error',()=>{})
+    try{receiver.addMembership(discoveryGroup,ip)}catch{}
+    receiver.on('message',(bytes,{address,port})=>{
+      if(bytes.length!==38 || !isVpn(address) || !port)return
+      const query=probe.exec(bytes.toString())
+      if(query)sender.send('resenhax-host '+query[1]+' '+pin,port,address,()=>{})
+    })
+    return close
+  }catch{close();return ()=>{}}
+}
+
+export async function discoverVpn(target='') {
+  const ip=vpnAddress()
+  if(target && !isVpn(target))throw new Error('Use o IPv4 26.x.x.x mostrado no Radmin.')
+  const socket=createSocket('udp4')
+  try{
+    await listenUdp(socket,0,ip)
+    socket.on('error',()=>{})
+    const nonce=randomBytes(12).toString('hex')
+    const hosts=new Map()
+    socket.on('message',(bytes,{address})=>{
+      if(bytes.length!==103 || !isVpn(address))return
+      const [marker,token,pin]=bytes.toString().split(' ')
+      if(marker==='resenhax-host' && token===nonce && /^[a-f0-9]{64}$/.test(pin) && hosts.size<12)
+        hosts.set(address,{ip:address,address:'wecall://'+address+':4391/'+pin})
+    })
+    const destinations=target?[target]:[discoveryGroup,'26.255.255.255']
+    try{socket.setMulticastInterface(ip);socket.setMulticastTTL(1);socket.setBroadcast(true)}catch{}
+    for(const address of destinations)socket.send('resenhax-find '+nonce,discoveryPort,address,()=>{})
+    await new Promise(resolve=>setTimeout(resolve,850))
+    return [...hosts.values()]
+  }finally{try{socket.close()}catch{}}
+}
 export function vpnAddress(interfaces=networkInterfaces()) {
   const adapters = Object.entries(interfaces).filter(([name])=>/^Radmin VPN(?: \d+)?$/i.test(name))
   const ips = adapters.flatMap(([,items])=>items).filter(i=>!i.internal && isVpn(i.address))
@@ -60,7 +116,7 @@ export async function hostVpn({data,binary},http) {
   const options = {cert,key,minVersion:'TLSv1.2',handshakeTimeout:10000}
   const app = https(options,(req,res)=>http.emit('request',req,res))
   app.on('upgrade',(req,socket,head)=>http.emit('upgrade',req,socket,head))
-  let proc
+  let proc, stopDiscovery
   const media = tls(options, socket => {
     if (!proc) return socket.destroy()
     const upstream = connect({host:'127.0.0.1',port:Number(new URL(proc.media.url).port)})
@@ -79,6 +135,7 @@ export async function hostVpn({data,binary},http) {
     return new Promise((resolve,reject)=>server.once('error',reject).listen(port,ip,resolve))
   }
   function stop() {
+    stopDiscovery?.()
     for (const s of [app,media]) if (s.listening) s.close()
     for (const socket of sockets) socket.destroy()
     proc?.stop()
@@ -87,6 +144,7 @@ export async function hostVpn({data,binary},http) {
     proc = await localMedia(binary,ip)
     await listen(media,4392)
     await listen(app,4391)
+    stopDiscovery=await advertiseVpn(ip,pin)
     return { origin, signal, stop, media:proc.media, ip, address:'wecall://'+ip+':4391/'+pin }
   } catch(err) { stop(); throw err }
 }

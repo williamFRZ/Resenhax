@@ -1,0 +1,9 @@
+# Atualizar o Resenhax no Windows
+
+O botão de atualização fica no canto superior direito. O aplicativo consulta as releases públicas do repositório ao abrir e a cada cinco minutos. Uma versão mais nova habilita o botão. A lista inclui prévias publicadas.
+
+Com sua confirmação, o Resenhax baixa o pacote, confere o hash SHA-256 publicado pelo GitHub, extrai a versão numa pasta separada em `%APPDATA%\Brasa\versoes` e reinicia com ela. O histórico, o perfil e as configurações continuam na mesma pasta de dados. Reiniciar encerra as chamadas e a hospedagem deste PC. Caso use as regras opcionais de firewall vinculadas ao caminho do executável, atualize-as na pasta da versão nova antes de hospedar.
+
+Para disponibilizar uma atualização, publique uma release com tag `v<versão>`, mantenha o mesmo número em `package.json` e anexe `Resenhax-<versão>-Windows-x64.zip`. Por exemplo, a versão `0.4.0-beta.4` usa a tag `v0.4.0-beta.4` e o arquivo `Resenhax-0.4.0-beta.4-Windows-x64.zip`. O GitHub precisa retornar o digest do ZIP na API de releases. Rascunhos e pacotes sem digest ficam fora da seleção.
+
+Quem ainda usa uma versão sem o botão instala esta versão manualmente uma vez. As versões posteriores podem ser instaladas pelo aplicativo.

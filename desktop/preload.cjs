@@ -5,6 +5,16 @@ contextBridge.exposeInMainWorld('brasa',{
   shortcuts: (keys) => ipcRenderer.invoke('shortcuts',keys),
   captureShortcuts: (active) => ipcRenderer.invoke('capture-shortcuts',active),
   recentServer: () => ipcRenderer.invoke('recent-server'),
+  discoverVpn: (target) => ipcRenderer.invoke('vpn-discover',target),
+  vpnLobby: () => ipcRenderer.invoke('vpn-lobby'),
+  returnToVpn: () => ipcRenderer.invoke('vpn-return'),
+  updateStatus: () => ipcRenderer.invoke('update-status'),
+  installUpdate: () => ipcRenderer.invoke('install-update'),
+  onUpdateStatus: (fn) => {
+    const listener=(_event,state)=>fn(state)
+    ipcRenderer.on('update-status',listener)
+    return ()=>ipcRenderer.removeListener('update-status',listener)
+  },
   change: (address) => ipcRenderer.invoke('select-server', address),
   onConfirmation: (fn) => {
     const listener=(_event,options)=>fn(options)

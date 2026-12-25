@@ -16,16 +16,25 @@ export function accounts(db, { local, bootstrap, title }) {
     response.setHeader('Set-Cookie', cookieName + '=' + token +
       '; HttpOnly; SameSite=Strict; Path=/; Max-Age=' + seconds + (local ? '' : '; Secure'))
   }
-  async function enter(body,res,old,host) {
-    const display=name(body.name)
-    ensure(typeof body.device==='string' && /^[a-zA-Z0-9_-]{32,100}$/.test(body.device),'Identidade do dispositivo inválida.')
-    const key=digest(body.device)
+  function deviceHash(device) {
+    ensure(typeof device==='string' && /^[a-zA-Z0-9_-]{32,100}$/.test(device),'Identidade do dispositivo inválida.')
+    return digest(device)
+  }
+  function knownDevice(device) {
+    return db.get('SELECT user FROM guest_devices WHERE key=?',deviceHash(device))?.user
+  }
+  async function enter(body,res,old,host,admission) {
+    const key=deviceHash(body.device)
     let id=db.get('SELECT user FROM guest_devices WHERE key=?',key)?.user
+    if(body.resume===true)ensure(admission && id,'Entre com seu apelido neste servidor.',403)
+    const display=body.resume===true?db.member(id).name:name(body.name)
     if(!id) {
       const code=typeof body.invite==='string'?body.invite:''
       const setup=!db.get('SELECT key FROM guest_devices LIMIT 1') && !!bootstrap && same(Buffer.from(digest(code)),Buffer.from(digest(bootstrap)))
-      ensure(host || setup ||
-        db.get('SELECT hash FROM invites WHERE hash=? AND expires>?',digest(code),Date.now()),'Use o convite do grupo.',403)
+      const invited=code && db.get('SELECT hash FROM invites WHERE hash=? AND expires>?',digest(code),Date.now())
+      if(!host && !setup && !invited && admission && !code) {
+        if(!admission(key,display))return null
+      }else ensure(host || setup || invited,'Use o convite do grupo.',403)
       id=db.tx(()=>{
         const owner=host ? !db.get('SELECT user FROM guest_devices g JOIN users u ON u.id=g.user WHERE u.owner=1') : setup
         if(owner) db.run('UPDATE users SET owner=0')
@@ -66,5 +75,5 @@ export function accounts(db, { local, bootstrap, title }) {
     db.run('DELETE FROM sessions WHERE hash=?', s.hash)
     cookie(res, '', 0)
   }
-  return { info, session, enter, update, invite, logout }
+  return { info, session, enter, update, invite, logout, knownDevice }
 }

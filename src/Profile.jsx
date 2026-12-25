@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { Camera, LogOut, Check, Server, Users } from 'lucide-react'
 import { api, Avatar, Brand, Modal, ThemeToggle } from './common'
+import {UpdateButton} from './UpdateButton'
 import { defaultAvatar, getPreset, presets, sadAvatar } from '../server/avatar-presets.mjs'
 
 function PhotoEditor({user,photo,save,close}) {
@@ -125,14 +126,89 @@ function SwitchServer({local, close}) {
 }
 export function ChooseMode({host,theme,toggleTheme}) {
   const [connecting,setConnecting]=useState(false)
+  const [lobby,setLobby]=useState(null)
+  const [servers,setServers]=useState([])
+  const [ip,setIp]=useState('')
+  const [paused,setPaused]=useState(false)
+  const [error,setError]=useState('')
+  const [busy,setBusy]=useState(false)
+  useEffect(()=>{
+    let active=true
+    let timer
+    async function check() {
+      const [known,found]=await Promise.all([
+        window.brasa.vpnLobby().catch(()=>null),
+        window.brasa.discoverVpn('').catch(()=>[])
+      ])
+      if(!active)return
+      setLobby(known)
+      setServers(found.filter(server=>server.address!==known?.address))
+      timer=setTimeout(check,5000)
+    }
+    check()
+    return ()=>{active=false;clearTimeout(timer)}
+  },[])
+  const known=lobby?.known===true
+  useEffect(()=>{
+    if(!known || paused || connecting)return
+    const timer=setTimeout(()=>window.brasa.returnToVpn().then(connected=>{
+      if(!connected)setPaused(true)
+    }).catch(()=>setPaused(true)),5500)
+    return ()=>clearTimeout(timer)
+  },[known,paused,connecting])
+  async function connect(address) {
+    setPaused(true)
+    setBusy(true);setError('')
+    try{await window.brasa.change(address)}
+    catch{setError('Confira se o anfitrião e o Radmin estão online.')}
+    finally{setBusy(false)}
+  }
+  async function findHost(event) {
+    event.preventDefault()
+    setPaused(true)
+    setBusy(true);setError('')
+    try{
+      const [server]=await window.brasa.discoverVpn(ip.trim())
+      if(!server){setError('O Resenhax não respondeu nesse IP do Radmin.');return}
+      await connect(server.address)
+    }catch{setError('Confira o IP do anfitrião e a conexão no Radmin.')}
+    finally{setBusy(false)}
+  }
+  async function returnToHost() {
+    setPaused(true)
+    setBusy(true);setError('')
+    try{
+      if(!await window.brasa.returnToVpn())setError('Confira se o anfitrião e o Radmin estão online.')
+    }catch{setError('Confira se o anfitrião e o Radmin estão online.')}
+    finally{setBusy(false)}
+  }
   return <main className="login"><div className="landscape"><Brand/></div><div className="login-form">
-    <div className="login-theme"><ThemeToggle theme={theme} onToggle={toggleTheme} labeled/></div>
+    <div className="login-theme"><ThemeToggle theme={theme} onToggle={toggleTheme} labeled/><UpdateButton/></div>
     <section><Brand/><h1>Como você vai entrar?</h1>
       <div className="stack startup-mode">
         <button className="btn primary" onClick={host}><Server/>Hospedar neste PC</button>
-        <small>Abra sua comunidade e convide a turma pelo Radmin.</small>
+        <small>Abra sua comunidade e receba a turma pelo Radmin.</small>
         <button className="btn secondary" onClick={()=>setConnecting(true)}><Users/>Entrar como cliente</button>
-        <small>Use um convite Radmin ou o endereço do servidor.</small>
+        <small>Selecione um anfitrião da VPN ou use o endereço do servidor.</small>
+      </div>
+      <div className="vpn-lobby" aria-label="Pessoas online no Radmin">
+        <b>Online no Radmin</b>
+        {known ? <>
+          {lobby.names.length>0 ? <ul>{lobby.names.map((name,index)=><li key={index}>{name}</li>)}</ul> : <small>Ninguém online ainda.</small>}
+          {!paused && !connecting && <div className="row"><small>Reconectando ao último anfitrião…</small>
+            <button type="button" className="btn ghost" onClick={()=>setPaused(true)}>Ficar nesta tela</button></div>}
+          <button type="button" className="btn secondary" disabled={busy} onClick={returnToHost}>Entrar no último servidor</button>
+        </> : <small>Os apelidos aparecem depois que seu dispositivo for aprovado.</small>}
+        {servers.map(server=><button type="button" className="btn secondary" disabled={busy} key={server.address}
+          onClick={()=>connect(server.address)}>Entrar pelo Radmin · {server.ip}</button>)}
+        <details>
+          <summary>Buscar pelo IP do anfitrião</summary>
+          <form className="row" onSubmit={findHost}>
+            <input aria-label="IP do anfitrião no Radmin" placeholder="26.x.x.x" maxLength={15} required value={ip} onChange={e=>setIp(e.target.value)}/>
+            <button className="btn secondary" disabled={busy}>Buscar</button>
+          </form>
+        </details>
+        {error && <p className="error" role="alert">{error}</p>}
       </div>
       {connecting && <SwitchServer local close={()=>setConnecting(false)}/>}
     </section></div></main>
@@ -141,27 +217,59 @@ export function Login({state,refresh,theme,toggleTheme}) {
   const [switching,setSwitch]=useState(false)
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
+  const [request,setRequest]=useState(null)
+  useEffect(()=>{
+    if(!state.vpnAdmission || location.hash!=='#retomar' || !window.brasa?.deviceKey)return
+    let active=true
+    window.brasa.deviceKey().then(device=>api('enter',{device,resume:true})).then(()=>{
+      if(active){history.replaceState(null,'','/');refresh()}
+    }).catch(()=>{})
+    return ()=>{active=false}
+  },[state.vpnAdmission])
+  useEffect(()=>{
+    if(!request)return
+    let active=true,timer
+    async function check(){
+      try{
+        const result=await api('enter',request)
+        if(!active)return
+        if(result.pending)timer=setTimeout(check,4000)
+        else {
+          localStorage.setItem('resenhax-nickname',request.name)
+          history.replaceState(null,'','/')
+          refresh()
+        }
+      }catch(error){
+        if(active){setRequest(null);setError(error.message)}
+      }
+    }
+    timer=setTimeout(check,3000)
+    return ()=>{active=false;clearTimeout(timer)}
+  },[request])
   async function enter(e) {
     e.preventDefault()
-    if(busy)return
+    if(busy || request)return
     setBusy(true);setError('')
     const form=new FormData(e.currentTarget)
     try {
       let device=window.brasa?.deviceKey ? await window.brasa.deviceKey() : localStorage.getItem('resenhax-device')
       if(!device){device=crypto.randomUUID().replaceAll('-','')+crypto.randomUUID().replaceAll('-','');localStorage.setItem('resenhax-device',device)}
-      await api('enter',{name:form.get('name'),device,invite:form.get('invite') || new URLSearchParams(location.hash.slice(1)).get('convite') || ''})
+      const entry={name:form.get('name'),device,invite:form.get('invite') || new URLSearchParams(location.hash.slice(1)).get('convite') || ''}
+      if((await api('enter',entry)).pending){setRequest(entry);return}
       localStorage.setItem('resenhax-nickname',form.get('name'))
       history.replaceState(null,'','/');await refresh()
     }catch(e){setError(e.message)}finally{setBusy(false)}
   }
   return <main className="login"><div className="landscape"><Brand/></div><div className="login-form">
-    <div className="login-theme"><ThemeToggle theme={theme} onToggle={toggleTheme} labeled/></div>
+    <div className="login-theme"><ThemeToggle theme={theme} onToggle={toggleTheme} labeled/><UpdateButton/></div>
     <section><Brand/><div className="eyebrow">{state.title}</div><h1>Entre na resenha</h1>
       <form className="stack" onSubmit={enter}>
         <label>Apelido<input name="name" autoComplete="nickname" required minLength={2} maxLength={28} defaultValue={localStorage.getItem('resenhax-nickname') || ''}/></label>
-        {!state.local && <label>Convite do grupo<input name="invite" defaultValue={new URLSearchParams(location.hash.slice(1)).get('convite') || ''}/></label>}
+        {!state.local && (!state.vpnAdmission || location.hash.startsWith('#convite=')) &&
+          <label>Convite do grupo<input name="invite" defaultValue={new URLSearchParams(location.hash.slice(1)).get('convite') || ''}/></label>}
+        {state.vpnAdmission && !request && <small>O anfitrião aprova este dispositivo no primeiro acesso.</small>}
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="btn primary" disabled={busy}>{busy?'Entrando…':'Entrar'}</button>
+        <button className="btn primary" disabled={busy || !!request}>{request?'Aguardando aprovação…':busy?'Entrando…':'Entrar'}</button>
       </form>
       {window.brasa?.change && <button className="server-change" onClick={()=>setSwitch(true)}>Entrar via Radmin ou trocar servidor</button>}
       {switching && <SwitchServer local={state.local} close={()=>setSwitch(false)}/>}

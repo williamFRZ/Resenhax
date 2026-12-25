@@ -353,3 +353,8 @@ dialog.sticker-dialog { width: min(500px,94vw); }
 .paste-preview img { width: 72px; height: 56px; object-fit: contain; border-radius: 6px; }
 .paste-preview .row { margin-top: 5px; gap: 6px; }
 .startup-mode { padding-top: 12px; }
+.vpn-lobby { display: grid; gap: 9px; margin-top: 14px; padding: 12px; background: var(--glass-tile); border: 1px solid var(--border); border-radius: 14px; }
+.vpn-lobby ul { margin: 0; padding: 0 0 0 18px; max-height: 92px; overflow: auto; }
+.vpn-lobby .row { gap: 7px; }
+.vpn-lobby input { min-width: 0; }
+.vpn-lobby details[open] summary { margin-bottom: 8px; }

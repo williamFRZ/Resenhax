@@ -1,4 +1,4 @@
-# Resenhax 0.3 · Voz e tela pelo Radmin VPN
+# Resenhax · Voz e tela pelo Radmin VPN
 
 O PC anfitrião executa o chat e o servidor de mídia. Todos usam o pacote do Windows x64. Não é preciso alugar uma máquina, configurar DNS ou redirecionar portas no roteador. O grupo só fica online enquanto o anfitrião estiver com o aplicativo aberto, a hospedagem ativa e o Radmin conectado.
 
@@ -7,22 +7,22 @@ O PC anfitrião executa o chat e o servidor de mídia. Todos usam o pacote do Wi
 1. Baixem o [Radmin VPN oficial](https://www.radmin-vpn.com/pt/) em todos os PCs. Só é necessário o VPN. O aplicativo não usa controle remoto do Windows.
 2. O anfitrião cria uma rede privada no Radmin, escolhe uma senha exclusiva e compartilha o nome e a senha em particular com o grupo. Evitem redes públicas de jogos.
 3. Cada amigo escolhe **Entrar em rede**, informa esses dados e confere se o anfitrião aparece online. O Radmin deve mostrar um IPv4 começando com 26 em cada PC. [Ajuda oficial do Radmin](https://www.radmin-vpn.com/help/index.html).
-4. Fechem a versão anterior, extraiam o ZIP novo inteiro em uma pasta separada e abram **Resenhax.exe**. A pasta de dados continua a mesma da versão 0.2. Se você usou o script de firewall antes, atualize as regras para o novo caminho do executável. Ele não tem atualização automática nem assinatura digital. Não é preciso instalar Docker ou Node.js para usar o ZIP.
+4. Fechem a versão anterior, extraiam o ZIP novo inteiro em uma pasta separada e abram **Resenhax.exe**. O histórico continua na mesma pasta de dados. Se você usou o script de firewall antes, atualize as regras para o novo caminho do executável. Consulte [como atualizar pelo aplicativo](ATUALIZACOES.md).
 
 ## 2. No PC anfitrião
 
 1. Selecione **Hospedar neste PC** e entre com seu apelido. O primeiro dispositivo local passa a administrar a comunidade. Se estiver conectado a outro servidor, use **Ctrl+Shift+L** para voltar ao local.
 2. Fora de uma chamada, abra **Convidar amigos → Hospedar via Radmin**. Aguarde o recarregamento. A opção passa a mostrar a hospedagem ativa.
-3. Clique em **Gerar convite Radmin → Copiar**. Envie o mesmo convite em particular ao grupo. Ele permite vários acessos durante 30 dias. O endereço sem código, em **Endereço para voltar**, serve para quem já entrou neste dispositivo.
+3. Abra **Pedidos de entrada** para aprovar cada dispositivo novo. Para instalações anteriores, **Gerar convite Radmin** ainda oferece um convite reutilizável por 30 dias.
 4. Para desligar, saia da chamada e use **Convidar amigos → Parar hospedagem**. Sair no PC anfitrião ou fechar o app também interrompe o serviço. Ao reabrir, ative a hospedagem novamente. Os usuários e o histórico continuam no PC anfitrião.
 
 A hospedagem disponibiliza a comunidade local existente. Os convidados cadastrados verão os canais, as mensagens antigas e os perfis. A senha da rede Radmin continua necessária. O aplicativo pede apenas o apelido e identifica cada instalação. Só aceite membros de confiança.
 
 ## 3. No PC de cada amigo
 
-1. Entre na mesma rede no Radmin. Na tela inicial do app, clique em **Entrar como cliente**. Se já estiver em outro servidor, use a engrenagem e **Sair**.
-2. Cole o convite inteiro, que começa com `wecall://`, e clique em **Conectar**. Compare o IP mostrado com o do anfitrião no Radmin. Confirme com ele a identidade exibida se tiver dúvidas. Este convite é para colar no app, não em um navegador.
-3. No primeiro acesso, informe seu apelido. O convite vem preenchido. Em aberturas seguintes, escolha **Entrar como cliente → Reconectar ao último servidor**. A sessão dura até 365 dias. Se voltar ao modo local, peça o **Endereço para voltar** e entre novamente com seu apelido. O mesmo dispositivo recupera o perfil e as figurinhas.
+1. Entre na mesma rede no Radmin. Na tela inicial do app, selecione o anfitrião encontrado ou use **Buscar pelo IP do anfitrião**. Se já estiver em outro servidor, use o perfil para sair.
+2. Compare o IP e a identidade exibidos com os do anfitrião antes de confirmar. Informe seu apelido e aguarde a aprovação.
+3. Nas próximas aberturas, o mesmo dispositivo vê quem está online e reconecta após alguns segundos. Clique em **Ficar nesta tela** se quiser escolher outro modo.
 
 ## 4. Teste de cinco minutos com duas pessoas
 
@@ -41,7 +41,7 @@ A transmissão mostra o monitor inteiro, incluindo notificações. Feche dados s
 
 | Sintoma | O que verificar |
 |---|---|
-| O botão de hospedagem não aparece | Abra o pacote 0.3 no PC que criou a comunidade e use o administrador local. Saia da chamada antes de mudar de modo. |
+| O botão de hospedagem não aparece | Abra o Resenhax no PC que criou a comunidade e use o administrador local. Saia da chamada antes de mudar de modo. |
 | O app não encontrou o Radmin | Ligue o VPN, confira o adaptador **Radmin VPN** e seu IP 26.x.x.x. O app não escolhe Wi-Fi ou Ethernet como substituto. |
 | O convite não conecta | Verifique a rede, o IP e a identidade do servidor. Confirme que o anfitrião clicou em **Hospedar via Radmin**. Peça outro convite se expirou, se o IP mudou ou se o certificado foi renovado. Confira o relógio dos dois PCs. |
 | Há chat, mas a chamada não conecta | Verifique a sinalização TCP 4392 e a mídia UDP 7882 no anfitrião. Não há TURN neste modo. Um bloqueio de UDP pode impedir a chamada. |
@@ -58,15 +58,16 @@ O app não muda as regras do Windows. Se o firewall bloquear, use regras de entr
 | Resenhax.exe | TCP 4391 | HTTPS, conta, conversa, fotos e presença |
 | Resenhax.exe | TCP 4392 | Sinalização WSS do LiveKit |
 | resources/app/bin/livekit-server.exe | UDP 7882 | Mídia WebRTC multiplexada |
+| Resenhax.exe | UDP 4393 | Descoberta do anfitrião pela interface Radmin |
 
-O ZIP traz **Firewall-Radmin.ps1**. Se necessário, abra PowerShell como administrador na pasta de Resenhax.exe. Substitua os IPs de exemplo pelos IPv4 dos amigos exibidos no Radmin. Inclua todos em uma execução. Cada execução substitui apenas as duas regras específicas do Resenhax. A primeira linha simula a operação. A segunda aplica as regras.
+O ZIP traz **Firewall-Radmin.ps1**. Se necessário, abra PowerShell como administrador na pasta de Resenhax.exe. Substitua os IPs de exemplo pelos IPv4 dos amigos exibidos no Radmin. Inclua todos em uma execução. Cada execução substitui as regras específicas do Resenhax. A primeira linha simula a operação. A segunda aplica as regras.
 
 ```powershell
 .\Firewall-Radmin.ps1 -Amigos '26.1.2.3','26.4.5.6' -WhatIf
 .\Firewall-Radmin.ps1 -Amigos '26.1.2.3','26.4.5.6'
 ```
 
-Se o Windows restringir scripts, use as configurações avançadas do Firewall para criar as regras da tabela. Mantenha as políticas de execução existentes. Se mudar de pasta ou IP, atualize as regras. Para retirar as duas regras criadas pelo script, execute na mesma pasta como administrador.
+Se o Windows restringir scripts, use as configurações avançadas do Firewall para criar as regras da tabela. Mantenha as políticas de execução existentes. Se mudar de pasta ou IP, atualize as regras. Para retirar as regras criadas pelo script, execute na mesma pasta como administrador.
 
 ```powershell
 .\Firewall-Radmin.ps1 -Remover

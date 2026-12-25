@@ -10,7 +10,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$names = @('WECallERA.Radmin.App','WECallERA.Radmin.Media')
+$names = @('WECallERA.Radmin.App','WECallERA.Radmin.Media','WECallERA.Radmin.Discovery')
 function Remove-WeCallRules {
     foreach ($ruleName in $names) {
         if (Get-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue) {
@@ -19,7 +19,7 @@ function Remove-WeCallRules {
     }
 }
 if ($Remover) {
-    if ($PSCmdlet.ShouldProcess('Resenhax', 'Remover as duas regras do Radmin')) {
+    if ($PSCmdlet.ShouldProcess('Resenhax', 'Remover as regras do Radmin')) {
         Remove-WeCallRules
     }
     return
@@ -46,11 +46,14 @@ $scope = @{
     RemoteAddress = $Amigos
     EdgeTraversalPolicy = 'Block'
 }
-if ($PSCmdlet.ShouldProcess(($Amigos -join ', '), 'Substituir as duas regras do Resenhax para Radmin')) {
+if ($PSCmdlet.ShouldProcess(($Amigos -join ', '), 'Substituir as regras do Resenhax para Radmin')) {
     Remove-WeCallRules
     try {
         New-NetFirewallRule @scope -Name $names[0] -DisplayName 'Resenhax - Radmin (chat e sinalizacao)' -Program $app -Protocol TCP -LocalPort 4391,4392 | Out-Null
         New-NetFirewallRule @scope -Name $names[1] -DisplayName 'Resenhax - Radmin (voz e tela)' -Program $media -Protocol UDP -LocalPort 7882 | Out-Null
+        $discoveryScope = $scope.Clone()
+        $discoveryScope.LocalAddress = @($nic[0].IPAddress,'26.255.255.255','239.255.43.93')
+        New-NetFirewallRule @discoveryScope -Name $names[2] -DisplayName 'Resenhax - Radmin (descoberta)' -Program $app -Protocol UDP -LocalPort 4393 | Out-Null
     } catch {
         Remove-WeCallRules
         throw

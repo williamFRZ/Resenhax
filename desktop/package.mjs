@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module'
-import { dirname, join, resolve, basename } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { cpSync, copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { NtExecutable, NtExecutableResource } from 'pe-library'
@@ -8,7 +8,8 @@ import { renderIcon } from './icon.mjs'
 
 const require = createRequire(import.meta.url)
 const electron = dirname(require('electron'))
-const out = resolve('release','Resenhax-'+Date.now())
+const build = resolve('release','build-'+Date.now())
+const out = join(build,'Resenhax')
 const src = join(out,'resources','app')
 mkdirSync(src,{recursive:true})
 for (const file of readdirSync(electron)){
@@ -24,7 +25,7 @@ Resource.IconGroupEntry.replaceIconsForResource(resources.entries,group.id,group
 resources.outputResource(exe)
 writeFileSync(join(out,'Resenhax.exe'),Buffer.from(exe.generate()))
 
-for(const file of ['package.json','package-lock.json','dist','server','bin','desktop/main.cjs','desktop/preload.cjs']){
+for(const file of ['package.json','package-lock.json','dist','server','bin','desktop/main.cjs','desktop/preload.cjs','desktop/updater.cjs']){
   cpSync(file,join(src,file),{recursive:true})
 }
 const lock = JSON.parse(readFileSync('package-lock.json'))
@@ -44,6 +45,7 @@ copyFileSync('desktop/rnnoise-wasm-LICENSE.txt',join(notices,'rnnoise-wasm.txt')
 copyFileSync('desktop/rnnoise-LICENSE.txt',join(notices,'rnnoise.txt'))
 copyFileSync('desktop/Firewall-Radmin.ps1',join(out,'Firewall-Radmin.ps1'))
 copyFileSync('docs/RADMIN.md',join(out,'RADMIN.md'))
+copyFileSync('docs/ATUALIZACOES.md',join(out,'ATUALIZACOES.md'))
 copyFileSync('docs/PREVIA-0.4.md',join(out,'NOTAS-0.4.md'))
 copyFileSync('docs/SONS.md',join(out,'SONS.md'))
 writeFileSync(join(out,'LEIA-ME.txt'),[
@@ -51,14 +53,15 @@ writeFileSync(join(out,'LEIA-ME.txt'),[
   '',
   'Feche a versão anterior, extraia a pasta inteira e abra Resenhax.exe.',
   'Radmin VPN: todos entram na mesma rede privada. O anfitrião mantém o PC e o app ligados.',
-  'Anfitrião: selecione Hospedar neste PC e entre com seu apelido. Abra Convidar amigos > Hospedar via Radmin > Gerar convite Radmin.',
-  'Convidado: clique em Entrar como cliente. Cole o convite recebido em particular. Informe seu apelido.',
+  'Anfitrião: selecione Hospedar neste PC e entre com seu apelido. Abra Convidar amigos > Hospedar via Radmin. Aprove os novos dispositivos.',
+  'Convidado: escolha o anfitrião da VPN ou use Buscar pelo IP do anfitrião. Depois de aprovado, o mesmo dispositivo volta sozinho.',
   'Entrem em Fogueira e ativem o microfone. Em Áudio e transmissão, ative o áudio do PC antes de compartilhar, se desejar.',
   'Galeria: clique na engrenagem > Alterar foto. Escolha um dos avatares da coleção.',
   'No perfil, o botão “to triste” aplica o avatar especial na hora. Ctrl+Shift+L volta ao servidor local.',
   'Veja RADMIN.md para mais detalhes, inclusive as regras de firewall opcionais e como removê-las.',
-  'Esta versão de teste não tem assinatura digital nem atualização automática.'
+  'O botão no canto superior direito consulta as prévias publicadas no GitHub e baixa uma versão nova após sua confirmação.',
+  'Esta versão de teste não tem assinatura digital.'
 ].join('\r\n')+'\r\n')
-const zip=join(dirname(out),basename(out)+'-Windows-x64.zip')
+const zip=join(build,'Resenhax-'+lock.version+'-Windows-x64.zip')
 execFileSync('tar.exe',['-a','-cf',zip,'-C',out,'.'],{windowsHide:true})
 console.log(zip)

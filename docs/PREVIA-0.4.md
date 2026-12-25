@@ -1,4 +1,6 @@
-# Prévia 0.4.0-beta.3
+# Prévia 0.4.0-beta.4
+
+O [atualizador](ATUALIZACOES.md) consulta o GitHub ao abrir e a cada cinco minutos. Pelo [Radmin](RADMIN.md), o aplicativo encontra o anfitrião. Depois da aprovação inicial, mostra quem está online na tela inicial e reconecta automaticamente.
 
 A primeira atualização acrescentou [sons de botões e avisos de entrada/saída da call](SONS.md), com volume e preferências locais, e corrige os nomes de Pete Magrela e Damiani no seletor. As funcionalidades e pendências da primeira prévia continuam descritas abaixo.
 
