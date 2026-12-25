@@ -707,3 +707,18 @@ dialog.picker { width: min(554px, 94vw); }
 .channel-row .delete-channel svg { width: 15px; height: 15px; }
 
 .confirmation-detail { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.profile-color-azul { border-top: 5px solid #149be2; }
+.profile-color-verde { border-top: 5px solid #32bb77; }
+.profile-color-roxo { border-top: 5px solid #945ce0; }
+.profile-color-rosa { border-top: 5px solid #ec65ae; }
+.profile-color-laranja { border-top: 5px solid #ee9440; }
+
+.palette-options { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; }
+.palette-options [aria-pressed=true] { outline: 2px solid var(--accent); }
+:root[data-palette=floresta] { --accent: #15804c; --glass-primary: linear-gradient(#81efb6,#22b873 50%,#0d824e 51%,#22b873); --shadow-glow: rgba(28,190,113,.25); }
+:root[data-palette=uva] { --accent: #8d4dce; --glass-primary: linear-gradient(#dbb5ff,#aa6ee6 50%,#7939bf 51%,#ad75e5); --shadow-glow: rgba(145,77,206,.25); }
+:root[data-palette=por-do-sol] { --accent: #c95d26; --glass-primary: linear-gradient(#ffd09b,#f7944a 50%,#cb5d2c 51%,#ee8d4e); --shadow-glow: rgba(224,120,53,.25); }
+
+label select { display: block; width: 100%; margin-top: 7px; height: 46px; padding: 0 14px; border: 1px solid var(--border); border-radius: 11px; background: var(--glass-input); color: var(--ink); font: inherit; }
+label select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

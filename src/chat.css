@@ -315,3 +315,13 @@ dialog.sticker-dialog { width: min(500px,94vw); }
 .sticker-actions { display: flex; gap: 8px; margin-bottom: 12px; }
 .sticker-actions .btn { flex: 1; }
 @media(max-width: 480px) { .sticker-grid { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+
+.peer-volume { position: absolute; top: 6px; right: 6px; z-index: 1; display: flex; align-items: center; gap: 5px; padding: 4px 7px; border-radius: 9px; background: rgba(6,20,38,.82); color: white; font-size: 10px; }
+.peer-volume span { position: static !important; background: none !important; border: 0 !important; padding: 0 !important; }
+.peer-volume input { width: 65px; accent-color: #29b5ec; }
+
+.chat-image { display: block; max-width: min(420px,100%); max-height: 400px; object-fit: contain; border-radius: 12px; }
+.poll { width: min(420px,100%); display: grid; gap: 7px; padding: 12px; background: var(--glass-input); border: 1px solid var(--border); border-radius: 14px; }
+.poll button { display: flex; justify-content: space-between; gap: 12px; text-align: left; padding: 9px; border: 1px solid var(--border); border-radius: 9px; background: var(--glass-btn); }
+.poll button.voted { border-color: var(--accent); background: var(--glass-active); }
+.poll small { white-space: nowrap; }

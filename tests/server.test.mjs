@@ -154,3 +154,31 @@ test('Exclusão de canais respeita permissões, histórico e mantém um canal de
   for (const id of [1,2]) assert.equal((await admin('channel/remove',{id})).status,200)
   assert.equal((await admin('channel/remove',{id:3})).status,409)
 })
+
+test('Enquetes, perfil e imagens são sincronizados e validados',async t=>{
+  const {s,admin,call}=await start(t)
+  const invite=(await admin('invite',{})).body.code
+  const {cookie}=await call('register',{username:'visitante',password,invite})
+  const guest=(path,data)=>call(path,data,cookie)
+  assert.equal((await admin('profile',{name:'Teste',bio:'Jogando',color:'verde'})).body.color,'verde')
+  assert.equal((await admin('profile',{name:'Teste',bio:'Jogando',color:'invalida'})).status,400)
+  const created=await admin('poll/create',{channel:1,title:'Qual jogo?',options:['A','B']})
+  assert.equal(created.status,200)
+  assert.equal(created.body.poll.length,2)
+  const id=created.body.id, [first,second]=created.body.poll
+  assert.equal((await guest('poll/vote',{id,option:first.id})).status,200)
+  const vote=await guest('poll/vote',{id,option:second.id})
+  assert.deepEqual(vote.body.poll.map(option=>option.voters.length),[0,1])
+  assert.equal((await guest('poll/vote',{id,option:999999})).status,404)
+  const gif='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAAAAAAALAAAAAABAAEAAAIBRAA7'
+  const sent=await admin('image/send',{channel:1,image:gif})
+  assert.equal(sent.status,200)
+  assert.equal(sent.body.image,true)
+  const media=await fetch(s.origin+'/api/images/'+sent.body.id,{headers:{cookie}})
+  assert.equal(media.status,200)
+  assert.equal(media.headers.get('content-type'),'image/gif')
+  assert.equal((await fetch(s.origin+'/api/images/'+sent.body.id)).status,401)
+  assert.equal((await admin('image/send',{channel:1,image:'data:image/gif;base64,YmFk'})).status,400)
+  assert.equal((await admin('delete',{id:sent.body.id})).status,200)
+  assert.equal((await fetch(s.origin+'/api/images/'+sent.body.id,{headers:{cookie}})).status,404)
+})

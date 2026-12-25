@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { join, extname } from 'node:path'
 import { PNG } from 'pngjs'
+import sharp from 'sharp'
 import { AccessToken } from 'livekit-server-sdk'
 import { openDatabase, ensure, field, picture } from './db.mjs'
 import { accounts } from './accounts.mjs'
@@ -12,13 +13,13 @@ const types = { '.js':'text/javascript', '.css':'text/css', '.html':'text/html',
   '.woff2':'font/woff2', '.svg':'image/svg+xml', '.png':'image/png', '.jpg':'image/jpeg' }
 const number = value => Number.isSafeInteger(Number(value)) && Number(value)>0 ? Number(value) : 0
 
-async function payload(req) {
+async function payload(req, maxBytes=220000) {
   ensure(req.headers['content-type']?.split(';')[0] === 'application/json', 'Envie JSON.', 415)
   const chunks = []
   let size = 0
   for await (const chunk of req) {
     size += chunk.length
-    ensure(size <= 220000, 'O arquivo é grande demais.', 413)
+    ensure(size <= maxBytes, 'O arquivo é grande demais.', 413)
     chunks.push(chunk)
   }
   let parsed
@@ -106,6 +107,12 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       if (!post && path === '/api/stickers') {
         return json(db.all('SELECT id,slot FROM stickers WHERE owner=? AND slot IS NOT NULL ORDER BY slot',user.id))
       }
+      if (!post && path.startsWith('/api/images/')) {
+        const image=db.get('SELECT mime,image FROM message_images WHERE message=?',number(path.slice('/api/images/'.length)))
+        ensure(image,'Imagem não encontrada.',404)
+        res.setHeader('Content-Type',image.mime)
+        return res.end(image.image)
+      }
       if (!post && path.startsWith('/api/stickers/')) {
         const sticker=db.get('SELECT image FROM stickers WHERE id=?',number(path.slice('/api/stickers/'.length)))
         ensure(sticker,'Figurinha não encontrada.',404)
@@ -132,7 +139,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       }
       ensure(post, 'Não encontrado.', 404)
       rate('post:' + user.id, 150)
-      const body = await payload(req)
+      const body = await payload(req,path==='/api/image/send' ? 5600000 : 220000)
       if (path === '/api/stickers/save') {
         const slot=body.slot
         ensure(Number.isInteger(slot) && slot>=0 && slot<24,'Espaço inválido.')
@@ -247,6 +254,55 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         hub.broadcast({type:'gallery', gallery:db.gallery()})
         return json({})
       }
+      if (path === '/api/image/send') {
+        const channel=db.get("SELECT id FROM channels WHERE id=? AND kind='text'",number(body.channel))
+        ensure(channel,'Canal inválido.')
+        ensure(typeof body.image==='string' && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(body.image),'Imagem inválida.')
+        const bytes=Buffer.from(body.image.slice(body.image.indexOf(',')+1),'base64')
+        ensure(bytes.length<=4*1024*1024,'A imagem deve ter no máximo 4 MB.')
+        let decoded,mime
+        try {
+          const source=sharp(bytes,{animated:true,limitInputPixels:32000000,failOn:'error'})
+          const metadata=await source.metadata()
+          ensure(['png','jpeg','webp','gif'].includes(metadata.format) && (metadata.pages || 1)<=100,'Formato não suportado.')
+          if(metadata.format==='gif') {decoded=await source.resize({width:1200,withoutEnlargement:true}).gif().toBuffer();mime='image/gif'}
+          else {decoded=await source.rotate().resize({width:1600,height:1600,fit:'inside',withoutEnlargement:true}).webp({quality:85}).toBuffer();mime='image/webp'}
+          ensure(decoded.length<=4*1024*1024,'A imagem processada é muito grande.')
+        } catch(e) {if(e.status)throw e;ensure(false,'Não foi possível ler a imagem.')}
+        const id=db.tx(()=>{
+          const id=db.run('INSERT INTO messages(author,channel,text,sent) VALUES(?,?,?,?)',user.id,channel.id,'Imagem',Date.now()).lastInsertRowid
+          db.run('INSERT INTO message_images(message,mime,image) VALUES(?,?,?)',id,mime,decoded)
+          return id
+        })
+        const message=db.message(id)
+        hub.broadcast({type:'message',message,fresh:true})
+        return json(message)
+      }
+      if (path === '/api/poll/create') {
+        const channel=db.get("SELECT id FROM channels WHERE id=? AND kind='text'",number(body.channel))
+        ensure(channel,'Canal inválido.')
+        const title=field(body.title,1,200,'A pergunta')
+        ensure(Array.isArray(body.options) && body.options.length>=2 && body.options.length<=6,'Informe de 2 a 6 opções.')
+        const labels=body.options.map(label=>field(label,1,80,'A opção'))
+        ensure(new Set(labels.map(label=>label.toLowerCase())).size===labels.length,'As opções devem ser diferentes.')
+        const id=db.tx(()=>{
+          const id=db.run('INSERT INTO messages(author,channel,text,sent) VALUES(?,?,?,?)',user.id,channel.id,title,Date.now()).lastInsertRowid
+          db.run('INSERT INTO polls(message) VALUES(?)',id)
+          for(const label of labels)db.run('INSERT INTO poll_options(poll,label) VALUES(?,?)',id,label)
+          return id
+        })
+        const message=db.message(id)
+        hub.broadcast({type:'message',message,fresh:true})
+        return json(message)
+      }
+      if (path === '/api/poll/vote') {
+        const id=number(body.id), option=number(body.option)
+        ensure(db.get('SELECT id FROM poll_options WHERE id=? AND poll=?',option,id),'Opção não encontrada.',404)
+        db.run('INSERT INTO poll_votes(poll,user,option) VALUES(?,?,?) ON CONFLICT(poll,user) DO UPDATE SET option=excluded.option',id,user.id,option)
+        const message=db.message(id)
+        hub.broadcast({type:'message',message})
+        return json(message)
+      }
       if (path === '/api/profile') {
         rate('profile:' + user.id, 15)
         const updated = auth.update(user,body)
@@ -297,7 +353,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
             hub.broadcast({ type:'remove', id, channel:msg.channel })
             return json({})
           }
-          ensure(!db.get('SELECT message FROM message_stickers WHERE message=?',id),'Figurinhas não podem ser editadas.')
+          ensure(!db.get('SELECT message FROM message_stickers WHERE message=?',id) && !db.get('SELECT message FROM polls WHERE message=?',id) && !db.get('SELECT message FROM message_images WHERE message=?',id),'Esta mensagem não pode ser editada.')
           db.run('UPDATE messages SET text=?,edited=1 WHERE id=?',field(body.text,1,2000,'A mensagem'),id)
         }
         const message = db.message(id)

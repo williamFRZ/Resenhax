@@ -81,12 +81,28 @@ export function openDatabase(file) {
       message INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
       sticker INTEGER NOT NULL REFERENCES stickers(id)
     );
+    CREATE TABLE IF NOT EXISTS message_images (
+      message INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+      mime TEXT NOT NULL, image BLOB NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS polls (
+      message INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE
+    );
+    CREATE TABLE IF NOT EXISTS poll_options (
+      id INTEGER PRIMARY KEY, poll INTEGER NOT NULL REFERENCES polls(message) ON DELETE CASCADE, label TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS poll_votes (
+      poll INTEGER NOT NULL REFERENCES polls(message) ON DELETE CASCADE,
+      user INTEGER NOT NULL REFERENCES users(id), option INTEGER NOT NULL REFERENCES poll_options(id) ON DELETE CASCADE,
+      PRIMARY KEY(poll,user)
+    );
     CREATE TABLE IF NOT EXISTS reactions (
       message INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
       user INTEGER NOT NULL REFERENCES users(id), emoji TEXT NOT NULL, PRIMARY KEY (message,user,emoji)
     );
   `)
   if (fresh) db.exec("INSERT INTO channels(id,name,kind,topic) VALUES\n      (1,'geral','text','O ponto de encontro da galera'),\n      (2,'partidas','text','Combine os jogos e horários'),\n      (3,'clipes','text','Compartilhe os links das melhores jogadas'),\n      (4,'Fogueira','voice',''), (5,'Em jogo','voice','');")
+  if (!db.prepare("PRAGMA table_info(users)").all().some(column=>column.name==='color')) db.exec("ALTER TABLE users ADD COLUMN color TEXT NOT NULL DEFAULT 'azul'")
   db.exec('INSERT OR IGNORE INTO channel_sequence(id,last) SELECT 1,COALESCE(MAX(id),0) FROM channels')
   const get = (sql, ...p) => db.prepare(sql).get(...p)
   const all = (sql, ...p) => db.prepare(sql).all(...p)
@@ -96,7 +112,7 @@ export function openDatabase(file) {
     try { const result = fn(); db.exec('COMMIT'); return result }
     catch (err) { db.exec('ROLLBACK'); throw err }
   }
-  const publicFields = 'id,username,name,owner,avatar,version,bio'
+  const publicFields = 'id,username,name,owner,avatar,version,bio,color'
   const member = id => get('SELECT ' + publicFields + ' FROM users WHERE id=?', id)
   const members = () => all('SELECT ' + publicFields + ' FROM users ORDER BY id')
   const gallery = () => all('SELECT id+8 AS avatar,category,label FROM gallery ORDER BY id DESC')
@@ -104,7 +120,13 @@ export function openDatabase(file) {
   const messageSQL = `SELECT m.*, (SELECT sticker FROM message_stickers WHERE message=m.id) AS sticker, COALESCE((
     SELECT json_group_array(json_object('user',r.user,'emoji',r.emoji))
     FROM reactions r WHERE r.message=m.id),'[]') AS reacts FROM messages m`
-  const unpack = row => ({ ...row, reacts: JSON.parse(row.reacts) })
+  const unpack = row => {
+    const poll = get('SELECT message FROM polls WHERE message=?',row.id)
+    const image = !!get('SELECT message FROM message_images WHERE message=?',row.id)
+    return { ...row, image, reacts:JSON.parse(row.reacts), ...(poll ? {poll:all(
+      "SELECT o.id,o.label,COALESCE((SELECT json_group_array(user) FROM poll_votes WHERE option=o.id),'[]') AS voters FROM poll_options o WHERE o.poll=? ORDER BY o.id",row.id
+    ).map(option=>({...option,voters:JSON.parse(option.voters)}))} : {}) }
+  }
   const message = id => unpack(get(messageSQL + ' WHERE m.id=?', id))
   const history = (id, before, q) => all(messageSQL +
     ' WHERE m.channel=? AND m.id < ? AND instr(lower(m.text),lower(?))>0 ORDER BY m.id DESC LIMIT 60',

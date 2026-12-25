@@ -53,6 +53,7 @@ export function accounts(db, { local, bootstrap, title }) {
     return db.member(id)
   }
   function update(user, body) {
+    if (body.color !== undefined) ensure(['azul','verde','roxo','rosa','laranja'].includes(body.color),'Escolha uma cor válida.')
     const avatarOnly = body.avatar !== undefined && body.name === undefined && body.bio === undefined
     const display = avatarOnly ? null : name(body.name)
     const bio = avatarOnly ? null : field(body.bio, 0, 80, 'O status')
@@ -65,6 +66,9 @@ export function accounts(db, { local, bootstrap, title }) {
         display, bio, avatar, image, user.id)
     } else {
       db.run('UPDATE users SET name=?,bio=? WHERE id=?', display, bio, user.id)
+    }
+    if (body.color !== undefined) {
+      db.run('UPDATE users SET color=? WHERE id=?',body.color,user.id)
     }
     return db.member(user.id)
   }

@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module'
 import { dirname, join, resolve, basename } from 'node:path'
-import { cpSync, copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { NtExecutable, NtExecutableResource } from 'pe-library'
 import { Data, Resource } from 'resedit'
@@ -31,7 +31,7 @@ const lock = JSON.parse(readFileSync('package-lock.json'))
 const notices=join(out,'Licencas')
 mkdirSync(notices)
 for (const [pkg,item] of Object.entries(lock.packages)){
-  if (!pkg)continue
+  if (!pkg || !existsSync(pkg))continue
   if (!item.dev)cpSync(pkg,join(src,pkg),{recursive:true})
   if (item.dev && !/node_modules\/(react|react-dom|scheduler|lucide-react|livekit-client|@livekit\/(mutex|protocol)|machina|jose|events|loglevel|sdp|sdp-transform|webrtc-adapter|rxjs|tslib|typed-emitter|@fontsource-variable\/[^/]+)$/.test(pkg)) continue
   for(const file of readdirSync(pkg).filter(x=>/^(licen[sc]e|notice|copyright)([.-]|$)/i.test(x))){

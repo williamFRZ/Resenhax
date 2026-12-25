@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Users, UserRoundPlus, Plus, Volume2, Hash, X, Copy, Check, MicOff, Crown, LockKeyhole,
-  Search, Menu, Settings, WifiOff, Network, Power, Monitor, Trash2 } from 'lucide-react'
+  Search, Menu, Settings, WifiOff, Network, Power, Monitor, Trash2, Palette } from 'lucide-react'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/plus-jakarta-sans'
 import './style.css'
@@ -95,6 +95,8 @@ function Room({state,refresh,theme,toggleTheme}) {
   const [deletingBusy,setDeletingBusy]=useState(false)
   const [deleteError,setDeleteError]=useState('')
   const [notice,tell]=useState('')
+  const [themePicker,setThemePicker]=useState(false)
+  const [palette,setPalette]=useState(()=>{try{return localStorage.getItem('resenhax-palette') || 'aero'}catch{return 'aero'}})
   const [nav,showNav]=useState(false)
   const [roster,showRoster]=useState(window.innerWidth>=1060)
   const [unread,mark]=useState([])
@@ -167,6 +169,7 @@ function Room({state,refresh,theme,toggleTheme}) {
         <small>{voice?'Em '+voice.name:user.bio || (active?'Online':'Offline')}</small></span>
     </button>
   }
+  useEffect(()=>{document.documentElement.dataset.palette=palette;try{localStorage.setItem('resenhax-palette',palette)}catch{}},[palette])
   const details=people[detail]
   return <main className={'app ' + (roster?'has-roster ':'') + (nav?'has-nav':'')}>
     <button className="scrim" onClick={()=>{showNav(false);showRoster(false)}} aria-label="Fechar painel"/>
@@ -203,7 +206,7 @@ function Room({state,refresh,theme,toggleTheme}) {
         <b><Hash/>{channel.name}</b>
         <div className="right">
           <label className="finder"><Search/><input value={search} maxLength={100} type="search" placeholder="Buscar" aria-label="Buscar no canal" onChange={e=>query(e.target.value)}/></label>
-          <ThemeToggle theme={theme} onToggle={toggleTheme}/>
+          <Icon label="Temas da comunidade" onClick={()=>setThemePicker(true)}><Palette/></Icon><ThemeToggle theme={theme} onToggle={toggleTheme}/>
           <Icon label="Membros" className={roster?'selected':''} onClick={()=>showRoster(!roster)}><Users/></Icon>
         </div>
       </header>
@@ -223,6 +226,11 @@ function Room({state,refresh,theme,toggleTheme}) {
         })}
       </div>
     </aside>}
+    {themePicker && <Modal title="Temas da comunidade" close={()=>setThemePicker(false)}>
+      <p>Escolha as cores do seu aplicativo.</p>
+      <div className="palette-options">{[['aero','Aero azul'],['floresta','Floresta'],['uva','Uva'],['por-do-sol','Pôr do sol']].map(([value,label])=>
+        <button key={value} className="btn secondary" aria-pressed={palette===value} onClick={()=>setPalette(value)}>{label}</button>)}</div>
+    </Modal>}
     {deleting && <Modal title={deleting.kind==='text'?'Excluir canal de texto?':'Excluir sala de voz?'} close={()=>{if(!deletingBusy)setDeleting(null)}}>
       <p>{deleting.kind==='text'?'O canal #'+deleting.name+' e todas as mensagens dele serão excluídos permanentemente.':'A sala '+deleting.name+' será excluída e os participantes serão desconectados.'}</p>
       {deleteError && <p className="error" role="alert">{deleteError}</p>}
@@ -231,7 +239,7 @@ function Room({state,refresh,theme,toggleTheme}) {
     </Modal>}
     {modal==='profile' && <Profile user={me} updated={u=>setMembers(old=>upsert(old,u))} report={report} logout={logout} close={close}/>}
     {modal==='invite' && <Invite state={state} inCall={!!call.channel} close={close}/>}
-    {modal==='member' && details && <Modal title="Perfil" close={close} cls="detail">
+    {modal==='member' && details && <Modal title="Perfil" close={close} cls={'detail profile-color-'+(details.color || 'azul')}>
       <Avatar user={details} size={128} online={!!status[detail]}/>
       <h2>{details.name}</h2><small>@{details.username}</small><p>{details.bio || (status[detail]?'Online':'Offline')}</p>
     </Modal>}

@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef, useLayoutEffect, useMemo } from 'react'
-import { X, SendHorizontal, SmilePlus, Reply, Pencil, Trash2, UserRoundPlus, Volume2, Check, Smile, Sticker, ChevronDown } from 'lucide-react'
+import { X, SendHorizontal, SmilePlus, Reply, Pencil, Trash2, UserRoundPlus, Volume2, Check, Smile, Sticker, ChevronDown, ImagePlus, ChartColumn } from 'lucide-react'
 import { Avatar, api, Icon, Modal, reactions, upsert } from './common'
 import { Stickers } from './Stickers'
 
@@ -32,7 +32,12 @@ function Message({msg,me,person,people,answer,short,reply,report,onUser}) {
       {short ? <Clock ts={msg.sent}/> : <button className="face" onClick={()=>onUser(person)}><Avatar user={person}/></button>}
       <div className="bubble">
         {!short && <div className="meta"><button onClick={()=>onUser(person)}>{person?.name}</button><Clock ts={msg.sent}/></div>}
-        {msg.sticker ? <img className="chat-sticker" src={'/api/stickers/'+msg.sticker} alt="Figurinha"/> : mode==='edit' ? <form className="editing" onSubmit={e=>{e.preventDefault();change('edit',{text:draft})}}>
+        {msg.image ? <img className="chat-image" src={'/api/images/'+msg.id} alt="Imagem enviada" loading="lazy"/> : msg.poll ? <div className="poll">
+          <b>{msg.text}</b>
+          {msg.poll.map(option=><button key={option.id} className={option.voters.includes(me.id)?'voted':''} onClick={()=>change('poll/vote',{option:option.id})}>
+            <span>{option.label}</span><small>{option.voters.length} {option.voters.length===1?'voto':'votos'}</small>
+          </button>)}
+        </div> : msg.sticker ? <img className="chat-sticker" src={'/api/stickers/'+msg.sticker} alt="Figurinha"/> : mode==='edit' ? <form className="editing" onSubmit={e=>{e.preventDefault();change('edit',{text:draft})}}>
           <input autoFocus aria-label="Editar mensagem" required maxLength="2000" value={draft} onChange={e=>write(e.target.value)} onKeyDown={e=>{if(e.key==='Escape')close()}}/>
           <Icon label="Cancelar edição" onClick={close}><X/></Icon><Icon label="Salvar edição" type="submit"><Check/></Icon>
         </form> : <div className="msg-text">{textParts(msg.text)}{!!msg.edited && <small> (editada)</small>}</div>}
@@ -44,7 +49,7 @@ function Message({msg,me,person,people,answer,short,reply,report,onUser}) {
     {mode!=='edit' && <div className="tools">
       <Icon label="Reagir" onClick={()=>setMode('react')}><SmilePlus/></Icon>
       <Icon label="Responder" onClick={()=>reply(msg)}><Reply/></Icon>
-      {mine && !msg.sticker && <Icon label="Editar" onClick={()=>{write(msg.text);setMode('edit')}}><Pencil/></Icon>}
+      {mine && !msg.sticker && !msg.image && !msg.poll && <Icon label="Editar" onClick={()=>{write(msg.text);setMode('edit')}}><Pencil/></Icon>}
       {(mine || !!me.owner) && <Icon label="Excluir" className="danger" onClick={()=>setMode('delete')}><Trash2/></Icon>}
     </div>}
     {mode==='react' && <Modal title="Reagir à mensagem" close={close}>
@@ -84,9 +89,12 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
   const [target,reply] = useState(null)
   const [picker,pick] = useState(false)
   const [stickers,showStickers] = useState(false)
+  const [poll,showPoll] = useState(false)
+  const [pollError,setPollError] = useState('')
   const [typing,setTyping] = useState(null)
   const [below,newBelow] = useState(false)
   const [busy,setBusy] = useState(false)
+  const upload = useRef()
   const scroller = useRef(), area = useRef(), lastType = useRef(0), scroll = useRef('end')
   const q = search.trim()
   const path = 'messages?channel=' + channel.id + '&q=' + encodeURIComponent(q)
@@ -159,6 +167,38 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
       area.current?.focus()
     } catch(e) {report(e.message)} finally {setBusy(false)}
   }
+  async function sendImage(event) {
+    const file=event.target.files?.[0]
+    event.target.value=''
+    if(!file)return
+    if(!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type) || file.size>4*1024*1024) {
+      report('Escolha uma imagem ou GIF de até 4 MB.')
+      return
+    }
+    if(busy || !online)return
+    setBusy(true)
+    try {
+      const image=await new Promise((resolve,reject)=>{
+        const reader=new FileReader()
+        reader.onload=()=>resolve(reader.result)
+        reader.onerror=()=>reject(new Error('Não foi possível abrir a imagem.'))
+        reader.readAsDataURL(file)
+      })
+      const message=await api('image/send',{channel:channel.id,image})
+      scroll.current='end'
+      show(previous=>upsert(previous,message))
+    } catch(e) {report(e.message)} finally {setBusy(false)}
+  }
+  async function createPoll(event) {
+    event.preventDefault()
+    if(busy || !online)return
+    const form=new FormData(event.currentTarget)
+    setBusy(true);setPollError('')
+    try {
+      const message=await api('poll/create',{channel:channel.id,title:form.get('title'),options:form.getAll('option').map(value=>value.trim()).filter(Boolean)})
+      scroll.current='end';show(previous=>upsert(previous,message));showPoll(false)
+    } catch(e) {setPollError(e.message)} finally {setBusy(false)}
+  }
   async function sendSticker(sticker) {
     const message=await api('message',{channel:channel.id,sticker,reply:target?.id})
     scroll.current='end'
@@ -195,6 +235,9 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
     {!q && <div className="write">
       {target && <div className="replying">Respondendo a {people[target.author]?.name}<span>{target.text}</span><Icon label="Cancelar resposta" onClick={()=>reply(null)}><X/></Icon></div>}
       <form className="composer" onSubmit={submit}>
+        <Icon label="Enviar imagem ou GIF" disabled={!online || busy} onClick={()=>upload.current?.click()}><ImagePlus/></Icon>
+        <input ref={upload} className="sticker-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={sendImage}/>
+        <Icon label="Criar enquete" disabled={!online || busy} onClick={()=>{setPollError('');showPoll(true)}}><ChartColumn/></Icon>
         <Icon label="Figurinhas" onClick={()=>showStickers(true)}><Sticker/></Icon>
         <Icon label="Inserir emoji" onClick={()=>pick(!picker)}><Smile/></Icon>
         <textarea name="mensagem" aria-label="Enviar mensagem" ref={area} rows={1} maxLength={2000} placeholder={'Conversar em #' + channel.name}
@@ -205,6 +248,14 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
         <Icon type="submit" className="send" disabled={!draft.trim() || !online || busy} label="Enviar"><SendHorizontal/></Icon>
       </form>
       <small>{typing?people[typing]?.name+' está digitando…':draft.length>1800?draft.length+'/2000':''}</small>
+      {poll && <Modal title="Criar enquete" close={()=>{if(!busy)showPoll(false)}}>
+        <form className="stack" onSubmit={createPoll}>
+          <label>Pergunta<input name="title" required maxLength={200}/></label>
+          {[1,2,3,4,5,6].map(i=><label key={i}>Opção {i}<input name="option" required={i<=2} maxLength={80}/></label>)}
+          {pollError && <p className="error" role="alert">{pollError}</p>}
+          <button className="btn primary" disabled={busy}>Publicar enquete</button>
+        </form>
+      </Modal>}
       {stickers && <Stickers close={()=>showStickers(false)} send={sendSticker} online={online}/>}
       {picker && <Modal title="Escolha um emoji" close={()=>pick(false)}>
         <div className="emojis">{[...reactions,'😎','🥳','🤝','🫡','🙂','🤣','😅','🤔','👋','🙌','💜','🧡','🗡️','🏆','✅','🎯'].map(e=>

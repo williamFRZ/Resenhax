@@ -62,7 +62,7 @@ export function Profile({ user, close, updated, logout, report }) {
     const form = new FormData(e.currentTarget)
     setBusy(true); setError('')
     try {
-      updated(await api('profile',{ name:form.get('name'), bio:form.get('bio'), avatar:photo }))
+      updated(await api('profile',{ name:form.get('name'), bio:form.get('bio'), color:form.get('color'), avatar:photo }))
       close()
       report('Perfil atualizado.')
     } catch(e) {setError(e.message)} finally {setBusy(false)}
@@ -87,6 +87,7 @@ export function Profile({ user, close, updated, logout, report }) {
     <form onSubmit={submit} className="stack">
       <label>Nome de exibição<input name="name" required minLength={2} maxLength={28} defaultValue={user.name}/></label>
       <label>Status<input name="bio" placeholder="O que está jogando?" maxLength={80} defaultValue={user.bio}/></label>
+      <label>Cor do perfil<select name="color" defaultValue={user.color || 'azul'}>{[['azul','Azul'],['verde','Verde'],['roxo','Roxo'],['rosa','Rosa'],['laranja','Laranja']].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
       <small>Seu login continua sendo @{user.username}.</small>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary" disabled={busy}>Salvar alterações</button>

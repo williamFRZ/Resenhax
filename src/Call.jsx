@@ -87,7 +87,7 @@ export function useCall(report, send, connected) {
   return { room, channel, join, leave, toggle, mic, deaf, expanded, expand, pending }
 }
 
-function Stream({track, audio=false, silent=false, mirror=false}) {
+function Stream({track, audio=false, silent=false, mirror=false, volume=1}) {
   const ref = useRef()
   useEffect(() => {
     const node = ref.current
@@ -95,12 +95,14 @@ function Stream({track, audio=false, silent=false, mirror=false}) {
     if (audio) node.muted = silent
     return () => { track.detach(node) }
   },[track])
+  useEffect(()=>{if(audio && ref.current)ref.current.volume=volume},[audio,volume])
   return audio ? <audio autoPlay muted={silent} ref={ref}/> :
     <video className={mirror?'mirror':''} autoPlay muted playsInline ref={ref}/>
 }
 
 export function CallPanel({call, people}) {
   const { channel,room,leave,toggle,mic,deaf,expanded,expand,pending } = call
+  const [volumes,setVolumes] = useState({})
   if (!channel) return null
   const local = room?.localParticipant
   const peers = room ? [local,...room.remoteParticipants.values()] : []
@@ -113,6 +115,11 @@ export function CallPanel({call, people}) {
       onDoubleClick={()=>expand(!expanded)}>
       {track && (sharing || peer.isCameraEnabled) ? <Stream track={track} mirror={!sharing && peer === local}/> :
         <Avatar user={person} size={expanded?84:52}/>}
+      {!sharing && peer!==local && <label className="peer-volume" onDoubleClick={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}>
+        <span>Volume {person?.name || peer.name}</span>
+        <input type="range" min="0" max="100" value={Math.round((volumes[peer.identity] ?? 1)*100)}
+          aria-label={'Volume de '+(person?.name || peer.name)} onChange={e=>setVolumes(previous=>({...previous,[peer.identity]:Number(e.target.value)/100}))}/>
+      </label>}
       <span>{sharing?<MonitorUp/>:!peer.isMicrophoneEnabled?<MicOff/>:peer.isSpeaking?<AudioLines/>:null}
         {person?.name || peer.name}{peer===local?' (você)':''}</span>
     </div>
@@ -126,7 +133,7 @@ export function CallPanel({call, people}) {
     {room && <>
       <div className={'tiles ' + (peers.length>4?'crowded':'')}>{peers.map(p=>tile(p,true))}{peers.map(p=>tile(p))}</div>
       {peers.slice(1).flatMap(peer=>[...peer.audioTrackPublications.values()].filter(t=>t.track)
-        .map(t=><Stream key={t.trackSid} track={t.track} audio silent={deaf}/>))}
+        .map(t=><Stream key={t.trackSid} track={t.track} audio silent={deaf} volume={volumes[peer.identity] ?? 1}/>))}
       {!room.canPlaybackAudio && <button className="listen" onClick={()=>room.startAudio()}>Ativar som da chamada</button>}
     </>}
     <div className="controls" title={window.brasa?'Ctrl + Shift + M alterna o microfone':''}>
