@@ -231,6 +231,7 @@ export function CallPanel({call, people, visible, onShow}) {
       {window.brasa?.shortcuts && <ShortcutRecorder/>}
       <label>Efeito de voz<select disabled={pending} value={call.effect} onChange={e=>call.configureMic(e.target.value,call.noise)}>
         <option value="normal">Natural</option><option value="radio">Rádio</option><option value="robot">Robô</option>
+        <option value="chipmunk">Voz de esquilo</option>
       </select></label>
       <label><input type="checkbox" disabled={pending} checked={call.noise}
         onChange={e=>call.configureMic(call.effect,e.target.checked)}/> Supressão avançada de ruído</label>

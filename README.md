@@ -4,7 +4,7 @@
 
 A entrada pede apenas o apelido. O dispositivo mantém sua identidade para recuperar perfil e figurinhas. A lista lateral mostra somente pessoas online. Na migração de dados antigos, o aplicativo cria uma cópia do banco com sufixo before-guest, desativa as senhas e solicita um novo apelido. Os autores anteriores são preservados no histórico.
 
-O convite aceita vários amigos por 30 dias. A chamada tem volume e mute individual, ocultar transmissão, mute separado do áudio de tela e tela cheia pelo botão ou duplo clique. Em **Áudio e transmissão**, escolha redução de ruído, efeito Rádio ou Robô e atalhos de microfone e áudio.
+O convite aceita vários amigos por 30 dias. A chamada tem volume e mute individual, ocultar transmissão, mute separado do áudio de tela e tela cheia pelo botão ou duplo clique. Em **Áudio e transmissão**, escolha redução de ruído, efeito Rádio, Robô ou Voz de esquilo e atalhos de microfone e áudio.
 
 A captura pode incluir o áudio geral do computador. O áudio isolado de jogo ou navegador ainda está pendente. A sincronização do YouTube foi retirada desta prévia.
 

@@ -16,7 +16,7 @@ Nesta prévia, o Windows abre com a escolha entre hospedar neste PC e entrar com
 | Ocultar transmissão | Botão Ocultar tela, com opção de mostrar novamente. |
 | Tela com áudio | Marcar Compartilhar áudio do computador antes de iniciar a transmissão. Captura o áudio geral do PC no aplicativo Windows. |
 | Atalhos | Configurações de áudio permite gravar as teclas e mudar os atalhos globais do microfone e do áudio. Padrões Ctrl+Shift+M e Ctrl+Shift+D. As escolhas ficam salvas. |
-| Efeitos de voz | Natural, Rádio e Robô em Configurações de áudio. |
+| Efeitos de voz | Natural, Rádio, Robô e Voz de esquilo em Configurações de áudio. Voz de esquilo deixa a fala mais aguda e funciona junto com a supressão de ruído. |
 | Convite reutilizável | Um mesmo convite aceita vários dispositivos por 30 dias. |
 | Sem cadastro ou senha | Entrar com apelido. A instalação guarda uma identidade para recuperar perfil e figurinhas no mesmo servidor. |
 | Lista online | A lateral mostra somente pessoas conectadas. Autores antigos continuam no histórico. |
@@ -49,6 +49,6 @@ O arquivo `cliente.txt` na pasta de dados do aplicativo identifica esta instala�
 1. Fechar a versão anterior, extrair o pacote completo e abrir Resenhax.exe. O anfitrião escolhe Hospedar neste PC, entra com apelido e ativa a hospedagem Radmin.
 2. Compartilhar um único convite com dois amigos. Confirmar apelidos, fotos e apenas membros online na lateral.
 3. Entrar em Fogueira. Ajustar volume, mutar e voltar a ouvir cada amigo. Conferir os atalhos com o jogo em primeiro plano.
-4. Alternar redução de ruído e os três efeitos, ouvindo a voz em outro PC.
+4. Alternar a redução de ruído e os efeitos de voz, ouvindo a voz em outro PC.
 5. Marcar áudio do PC, transmitir uma tela ou janela e conferir o som no outro PC. Abrir tela cheia, sair com Esc, mutar a tela e ocultar/mostrar.
 6. Enviar uma imagem, um GIF e uma figurinha. Outro participante salva a figurinha e a envia de volta.

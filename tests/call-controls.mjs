@@ -12,6 +12,7 @@ try{
   p.setDefaultTimeout(20000)
   await p.addInitScript(()=>{
     window.denoise={nodes:0,errors:0}
+    window.pitch={nodes:0,errors:0}
     const Original=AudioWorkletNode
     window.AudioWorkletNode=class extends Original {
       constructor(context,name,options){
@@ -19,6 +20,10 @@ try{
         if(name.endsWith('/rnnoise')){
           window.denoise.nodes++
           this.addEventListener('processorerror',()=>window.denoise.errors++)
+        }
+        if(name==='resenhax-chipmunk'){
+          window.pitch.nodes++
+          this.addEventListener('processorerror',()=>window.pitch.errors++)
         }
       }
     }
@@ -74,7 +79,13 @@ try{
  await a.waitForFunction(()=>window.denoise.nodes>=2)
  await a.getByLabel('Efeito de voz').selectOption('robot')
  await a.waitForFunction(()=>document.querySelector('select')?.value==='robot')
+ await a.getByLabel('Efeito de voz').selectOption({label:'Voz de esquilo'})
+ await a.waitForFunction(()=>window.pitch.nodes===1 && window.denoise.nodes>=4)
  await a.getByRole('button',{name:'Fechar',exact:true}).click()
+ await a.getByLabel('Silenciar microfone',{exact:true}).click()
+ await a.getByLabel('Ativar microfone',{exact:true}).click()
+ await a.waitForFunction(()=>window.pitch.nodes===2)
+ assert.equal(await a.evaluate(()=>window.pitch.errors),0)
  await a.evaluate(()=>{
   const canvas=document.createElement('canvas');canvas.width=960;canvas.height=540
   const ctx=canvas.getContext('2d');let count=0
