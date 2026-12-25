@@ -96,10 +96,11 @@ export function Profile({ user, close, updated, logout, report }) {
   </Modal>
 }
 
-function SwitchServer({local, close}) {
+export function SwitchServer({local, close, discover=false, inCall=false}) {
   const [error,setError] = useState('')
   const [busy,setBusy]=useState(false)
   const [recent,setRecent]=useState('')
+  const [hosts,scanning]=useDiscoveredHosts(discover)
   useEffect(()=>{
     let active=true
     window.brasa?.recentServer?.().then(value=>{if(active)setRecent(value)}).catch(()=>{})
@@ -114,7 +115,10 @@ function SwitchServer({local, close}) {
       'Use o endereço HTTPS do servidor ou cole o convite completo do Radmin.') }
     finally {setBusy(false)}
   }
-  return <Modal title="Trocar servidor" close={close}>
+  return <Modal title={discover?'Ver hosts':'Trocar servidor'} close={close}>
+    {inCall && <p>A chamada será encerrada se você trocar de servidor.</p>}
+    {discover && <div className="vpn-lobby"><HostList hosts={hosts.filter(server=>server.ip!==location.hostname)} scanning={scanning}
+      connect={server=>connect(server.address)} busy={busy}/></div>}
     <p>No Radmin VPN, entre na rede do anfitrião. Cole abaixo o convite recebido em particular. Você também pode usar um servidor HTTPS.</p>
     <form className="stack" onSubmit={e=>{e.preventDefault();connect(e.target.elements.address.value)}}>
       <label>Servidor ou convite<input required type="url" name="address" autoFocus maxLength="400" spellCheck="false" placeholder="wecall://… ou https://…"/></label>
@@ -123,6 +127,25 @@ function SwitchServer({local, close}) {
       {recent && <button type="button" className="btn secondary" disabled={busy} onClick={()=>connect(recent)}>Reconectar ao último servidor</button>}
       {!local && <button type="button" className="btn secondary" onClick={()=>connect('')}>Voltar ao servidor local</button>}
     </form></Modal>
+}
+
+function useDiscoveredHosts(enabled) {
+  const [hosts,setHosts]=useState([])
+  const [scanning,setScanning]=useState(true)
+  useEffect(()=>{
+    if(!enabled)return
+    let active=true,timer
+    async function check() {
+      const found=await window.brasa.discoverVpn('').catch(()=>[])
+      if(!active)return
+      setHosts(found)
+      setScanning(false)
+      timer=setTimeout(check,5000)
+    }
+    check()
+    return ()=>{active=false;clearTimeout(timer)}
+  },[enabled])
+  return [hosts,scanning]
 }
 
 function HostList({hosts,scanning,connect,busy}) {
@@ -145,13 +168,11 @@ export function ChooseMode({host,title,theme,toggleTheme}) {
   const [screen,setScreen]=useState('mode')
   const [manual,setManual]=useState(false)
   const [lobby,setLobby]=useState(null)
-  const [servers,setServers]=useState([])
+  const [servers,scanning]=useDiscoveredHosts(screen!=='host')
   const [searched,setSearched]=useState(null)
-  const [scanning,setScanning]=useState(true)
   const [paused,setPaused]=useState(false)
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
-  const watching=screen!=='host'
   useEffect(()=>{
     let active=true
     let timer
@@ -164,19 +185,6 @@ export function ChooseMode({host,title,theme,toggleTheme}) {
     check()
     return ()=>{active=false;clearTimeout(timer)}
   },[])
-  useEffect(()=>{
-    if(!watching)return
-    let active=true,timer
-    async function check() {
-      const found=await window.brasa.discoverVpn('').catch(()=>[])
-      if(!active)return
-      setServers(found)
-      setScanning(false)
-      timer=setTimeout(check,5000)
-    }
-    check()
-    return ()=>{active=false;clearTimeout(timer)}
-  },[watching])
   const known=lobby?.known===true
   const hosts=Array.from(new Map([searched,...servers,lobby].filter(Boolean).map(server=>[server.address,server])).values())
   const autoReturn=known && !paused && !scanning && screen==='mode' && hosts.length===1

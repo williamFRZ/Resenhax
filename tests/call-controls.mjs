@@ -44,7 +44,7 @@ try{
   node.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}))
  })
  await a.getByRole('img',{name:'Imagem colada'}).waitFor()
- await a.getByRole('button',{name:'Enviar imagem',exact:true}).click()
+ await a.getByRole('textbox',{name:'Enviar mensagem'}).press('Enter')
  await b.getByRole('img',{name:'Imagem enviada'}).waitFor()
  assert.equal(await draft.inputValue(),'rascunho preservado')
  await a.evaluate(async()=>{

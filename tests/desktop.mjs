@@ -62,7 +62,7 @@ for (let step=0;step<2;step++) {
       await page.getByRole('dialog',{name:'Convidar amigos'}).getByRole('button',{name:'Fechar',exact:true}).click()
       await page.getByRole('button',{name:'Sons do aplicativo',exact:true}).click()
       await page.getByLabel('Volume dos sons',{exact:true}).fill('23')
-      await page.getByLabel('Sons dos botões',{exact:true}).uncheck()
+      await page.getByLabel('Avisos de entrada e saída da call',{exact:true}).uncheck()
       await page.getByRole('dialog',{name:'Sons do aplicativo'}).getByRole('button',{name:'Fechar',exact:true}).click()
       assert.equal((await page.evaluate(()=>window.brasa.soundSettings())).volume,.23)
       await page.locator('textarea').fill('Persistência no computador')
@@ -104,7 +104,7 @@ for (let step=0;step<2;step++) {
       assert.match(await page.locator('article').innerText(),/Persistência no computador/)
       await page.getByRole('button',{name:'Sons do aplicativo',exact:true}).click()
       await page.waitForFunction(()=>document.querySelector('[aria-label="Volume dos sons"]')?.value==='23')
-      assert.equal(await page.getByLabel('Sons dos botões',{exact:true}).isChecked(),false)
+      assert.equal(await page.getByLabel('Avisos de entrada e saída da call',{exact:true}).isChecked(),false)
       console.log('Sessão e mensagem recuperadas ao reabrir OK')
     }
   } finally { await instance.close() }

@@ -1,10 +1,12 @@
-# Prévia 0.4.0-beta.5
+# Prévia 0.4.0-beta.6
+
+As salas de voz mostram avatar e apelido dos participantes. **Ver hosts** abre a seleção de servidores para clientes do Radmin. As imagens coladas podem ser enviadas com Enter. Os avisos sonoros são de entrada e saída da chamada.
 
 Ao hospedar, escolha o nome da comunidade. A tela inicial mostra quem está hospedando pelo Radmin, e os clientes podem selecionar o servidor pelo nome. A barra lateral exibe o nome na nova capa com a traíra.
 
 O [atualizador](ATUALIZACOES.md) consulta o GitHub ao abrir e a cada cinco minutos. Pelo [Radmin](RADMIN.md), o aplicativo encontra o anfitrião. Depois da aprovação inicial, mostra quem está online na tela inicial e reconecta automaticamente.
 
-A primeira atualização acrescentou [sons de botões e avisos de entrada/saída da call](SONS.md), com volume e preferências locais, e corrige os nomes de Pete Magrela e Damiani no seletor. As funcionalidades e pendências da primeira prévia continuam descritas abaixo.
+Os [avisos de entrada e saída da call](SONS.md) têm volume e preferências locais. O seletor traz a correção dos nomes de Pete Magrela e Damiani.
 
 Nesta prévia, o Windows abre com a escolha entre hospedar neste PC e entrar como cliente. O chat fica separado da visualização da call, que continua conectada quando você troca de canal. A lista geral de membros abre sob demanda. YouTube sincronizado, temas da comunidade e cor do perfil foram retirados.
 

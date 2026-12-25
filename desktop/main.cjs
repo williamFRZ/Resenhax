@@ -302,13 +302,21 @@ function registerSwitch(){
   })
   const startup=(event)=>owned(event.sender) && event.senderFrame===win.webContents.mainFrame &&
     origin===local?.origin && new URL(event.sender.getURL()).hash==='#modo'
+  let nearby, lastDiscovery=0
   ipcMain.handle('host-name',(event,value)=>{
     if(!startup(event) || choosing)throw Error('Abra a escolha de modo para definir o nome do servidor.')
     return local.rename(value)
   })
   ipcMain.handle('vpn-discover',async(event,target='')=>{
-    if(!startup(event) || typeof target!=='string' || target.length>15)return []
-    return radmin.discoverVpn(target)
+    if(!primary(event) || typeof target!=='string' || target.length>15)return []
+    if(target)return startup(event)?radmin.discoverVpn(target):[]
+    const remote=recentServer()
+    if(!startup(event) && (!remote?.pin || remote.origin!==origin))return []
+    if(!nearby || Date.now()-lastDiscovery>=4000){
+      lastDiscovery=Date.now()
+      nearby=radmin.discoverVpn().catch(()=>[])
+    }
+    return nearby
   })
   ipcMain.handle('vpn-lobby',event=>startup(event)?readLobby(recentServer()):null)
   ipcMain.handle('vpn-return',async event=>{
@@ -325,10 +333,11 @@ function registerSwitch(){
     if(!owned(event.sender) || event.senderFrame!==win.webContents.mainFrame)throw Error('Origem inválida.')
     const file=path.join(data,'sons.json')
     if(value!==undefined) {
-      if(!value || !['enabled','clicks','calls'].every(key=>typeof value[key]==='boolean') || !Number.isFinite(value.volume) || value.volume<0 || value.volume>1)throw Error('Configuração de sons inválida.')
-      const {enabled,clicks,calls,volume}=value
-      fs.writeFileSync(file,JSON.stringify({enabled,clicks,calls,volume}))
-      return {enabled,clicks,calls,volume}
+      if(!value || !['enabled','calls'].every(key=>typeof value[key]==='boolean') || !Number.isFinite(value.volume) || value.volume<0 || value.volume>1)throw Error('Configuração de sons inválida.')
+      const {enabled,calls,volume}=value
+      const settings={enabled,calls,volume}
+      fs.writeFileSync(file,JSON.stringify(settings))
+      return settings
     }
     try{return JSON.parse(fs.readFileSync(file,'utf8'))}catch{return null}
   })

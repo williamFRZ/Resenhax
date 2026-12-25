@@ -159,7 +159,9 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
   }
   async function submit(e) {
     e?.preventDefault()
-    if (!draft.trim() || busy || !online) return
+    if (busy || !online) return
+    if (pasted) return sendImage(pasted)
+    if (!draft.trim()) return
     setBusy(true)
     try {
       const message=await api('message',{channel:channel.id,text:draft,reply:target?.id})
@@ -251,7 +253,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
     {!q && <div className="write">
       {pasted && <div className="paste-preview">
         {preview && <img src={preview} alt="Imagem colada"/>}
-        <div><b>Imagem colada</b><div className="row">
+        <div><b>Imagem colada</b> <small>Enter para enviar</small><div className="row">
           <button className="btn secondary" disabled={busy} onClick={()=>setPasted(null)}>Remover anexo</button>
           <button className="btn primary" disabled={busy || !online} onClick={()=>sendImage(pasted)}>Enviar imagem</button>
         </div></div>
@@ -273,7 +275,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
           onChange={e=>{write(e.target.value);if(Date.now()-lastType.current>1500){send({type:'typing',channel:channel.id});lastType.current=Date.now()}}}
           onKeyDown={e=>{if(e.key==='Enter' && !e.shiftKey && !e.nativeEvent.isComposing) submit(e)
             if(e.key==='Escape'){reply(null);pick(false)}}}/>
-        <Icon type="submit" className="send" disabled={!draft.trim() || !online || busy} label="Enviar"><SendHorizontal/></Icon>
+        <Icon type="submit" className="send" disabled={(!draft.trim() && !pasted) || !online || busy} label="Enviar"><SendHorizontal/></Icon>
       </form>
       <small>{typing?people[typing]?.name+' está digitando…':draft.length>1800?draft.length+'/2000':''}</small>
       {poll && <Modal title="Criar enquete" close={()=>{if(!busy)showPoll(false)}}>

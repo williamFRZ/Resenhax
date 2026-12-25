@@ -128,9 +128,23 @@ try {
   await b.fill('textarea','Teste VPN')
   await b.locator('textarea').press('Enter')
   await a.getByText('Teste VPN',{exact:true}).waitFor()
+  await guest.instance.evaluate(({ipcMain})=>{
+    ipcMain.removeHandler('vpn-discover')
+    ipcMain.handle('vpn-discover',()=>[{title:'Outro servidor',hostName:'Outro anfitrião',ip:'26.1.2.4',
+      address:'wecall://26.1.2.4:4391/'+'c'.repeat(64)}])
+  })
+  await click(b,'Ver hosts')
+  await b.getByRole('dialog',{name:'Ver hosts'}).getByRole('button',{name:/Outro servidor/}).click()
+  const switching=b.getByRole('dialog',{name:'Trocar de servidor?'})
+  await switching.getByText(/26\.1\.2\.4/).waitFor()
+  await switching.getByRole('button',{name:'Cancelar',exact:true}).click()
+  await b.getByRole('dialog',{name:'Ver hosts'}).getByRole('button',{name:'Fechar',exact:true}).click()
   console.log('HTTPS, cadastro, bloqueio do controle remoto, presença e chat OK')
   await call(a)
+  const list=b.getByRole('list',{name:'Participantes de Fogueira'})
+  await list.getByRole('button',{name:/anfitriao$/}).locator('.avatar img').waitFor()
   await call(b)
+  await list.getByRole('button',{name:/visitante$/}).waitFor()
   await Promise.all([incoming(a,'audio'),incoming(b,'audio')])
   console.log('Pacotes de áudio recebidos nos dois sentidos OK')
   for(const [p,q] of [[a,b],[b,a]]) {

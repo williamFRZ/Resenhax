@@ -1,6 +1,8 @@
 # Resenhax
 
-## Prévia 0.4.0-beta.5 para Windows
+## Prévia 0.4.0-beta.6 para Windows
+
+As salas de voz exibem o avatar e o apelido dos participantes na lista de canais. Clientes do Radmin podem usar **Ver hosts** para trocar de servidor. Pressione Enter depois de colar uma imagem no chat para enviá-la.
 
 O Resenhax encontra o anfitrião pelo Radmin e mostra quem está online para dispositivos já aprovados. O botão de atualização no canto superior direito consulta as releases do GitHub ao abrir e a cada cinco minutos. Veja [como atualizar](docs/ATUALIZACOES.md).
 
@@ -31,7 +33,7 @@ Leia o [guia do Radmin](docs/RADMIN.md) antes de convidar pessoas. Ele explica c
 
 ## Abrir o aplicativo
 
-1. Extraia **Resenhax-0.4.0-beta.5-Windows-x64.zip** por inteiro. Abra **Resenhax.exe** dentro da pasta extraída. Não é necessário instalar Node.js, Docker ou LiveKit para testar o pacote.
+1. Extraia **Resenhax-0.4.0-beta.6-Windows-x64.zip** por inteiro. Abra **Resenhax.exe** dentro da pasta extraída. Não é necessário instalar Node.js, Docker ou LiveKit para testar o pacote.
 2. Para testar no próprio PC, entre com seu apelido. O primeiro dispositivo local administra esse servidor. Não existe cadastro com senha. A identidade é guardada neste dispositivo.
 3. Para trocar a foto, clique no seu nome no canto inferior esquerdo, escolha **Alterar foto** e selecione um avatar da coleção. Clique em **Usar esta foto** e finalize em **Salvar alterações**.
 4. Abra **#geral** e envie com Enter. Use Shift+Enter para pular linha. Passe o mouse sobre uma mensagem para responder, reagir ou editar. A busca filtra o canal atual.
@@ -60,7 +62,7 @@ Para colar uma imagem, use Ctrl+V no campo de mensagem e confirme em **Enviar im
 
 ## Sons do aplicativo
 
-O alto-falante do cabeçalho permite controlar cliques de botões, avisos de entrada/saída da call e volume dos efeitos. Os avisos mostram também o apelido. As preferências são locais e ficam salvas. Consulte [Sons do Resenhax](docs/SONS.md).
+O alto-falante do cabeçalho permite ajustar o volume e silenciar os avisos de entrada e saída da call. Os avisos mostram também o apelido. As preferências são locais e ficam salvas. Consulte [Sons do Resenhax](docs/SONS.md).
 
 ## Figurinhas
 

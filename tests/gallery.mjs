@@ -102,6 +102,7 @@ try {
   assert.ok((await saveAvatar).ok())
   const sadImage='img[src="'+sadAvatar.src+'"]'
   await editor.locator('.photo-sample '+sadImage).waitFor()
+  await click(owner,'Mostrar membros')
   await owner.locator('.members .person').filter({hasText:'Leo'}).locator(sadImage).waitFor()
   await guest.waitForFunction(src=>{
     const picture=document.querySelector('.photo-sample img')

@@ -7,7 +7,7 @@ import '@fontsource-variable/plus-jakarta-sans'
 import './style.css'
 import { api, AeroBackdrop, Avatar, Brand, Icon, Modal, ThemeToggle, upsert } from './common'
 import { useTheme } from './theme'
-import { ChooseMode, Login, Profile } from './Profile'
+import { ChooseMode, Login, Profile, SwitchServer } from './Profile'
 import { Chat } from './Chat'
 import { useCall, CallPanel } from './Call'
 import {SoundSettings} from './SoundSettings'
@@ -216,13 +216,18 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
         {['text','voice'].map(kind=><div className="block" key={kind}>
           <div className="heading">{kind==='text'?'Canais de texto':'Salas de voz'}{!!me.owner && <Icon label={kind==='text'?'Novo canal de texto':'Nova sala de voz'} onClick={()=>open(kind)}><Plus/></Icon>}</div>
           {channels.filter(c=>c.kind===kind).map(c=>{
-            const talking=peers.filter(p=>p.voice===c.id)
+            const participants=kind==='voice'?peers.filter(p=>p.voice===c.id).map(p=>people[p.id]).filter(Boolean):[]
             return <React.Fragment key={c.id}>
               <div className="channel-row"><button className={'channel ' + ((viewingCall?call.channel.id:current)===c.id?'active ':'') + (call.channel?.id===c.id?'speaking':'')}
                 onClick={()=>{ if(kind==='text')change(c.id);else openCall(c) }}>
                 {kind==='text'?<Hash/>:<Volume2/>}<span>{c.name}</span>{unread.includes(c.id) && <i/>}
-                {!!talking.length && <small>{talking.length}</small>}
+                {!!participants.length && <small>{participants.length}</small>}
               </button>{!!me.owner && <Icon className="delete-channel" label={'Excluir '+c.name} onClick={()=>{setDeleteError('');setDeleting(c)}}><Trash2/></Icon>}</div>
+              {!!participants.length && <ul className="voice-members" aria-label={'Participantes de '+c.name}>
+                {participants.map(user=><li key={user.id}><button className="voice-member" onClick={()=>onUser(user)}>
+                  <Avatar user={user} size={24}/><span title={user.name}>{user.name}</span>
+                </button></li>)}
+              </ul>}
             </React.Fragment>
           })}
         </div>)}
@@ -241,6 +246,7 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
         <b>{viewingCall?<Volume2/>:<Hash/>}{viewingCall?call.channel.name:channel.name}</b>
         <div className="right">
           {!viewingCall && <label className="finder"><Search/><input value={search} maxLength={100} type="search" placeholder="Buscar" aria-label="Buscar no canal" onChange={e=>query(e.target.value)}/></label>}
+          {!state.local && window.brasa?.change && <button className="btn secondary" onClick={()=>open('hosts')}><Network/>Ver hosts</button>}
           <SoundSettings/><ThemeToggle theme={theme} onToggle={toggleTheme}/><UpdateButton/>
           {!viewingCall && <Icon label={roster?'Ocultar membros':'Mostrar membros'} aria-pressed={roster} className={roster?'selected':''} onClick={()=>showRoster(!roster)}><Users/></Icon>}
         </div>
@@ -271,6 +277,7 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
     </Modal>}
     {modal==='profile' && <Profile user={me} updated={u=>setMembers(old=>upsert(old,u))} report={report} logout={logout} close={close}/>}
     {modal==='invite' && <Invite state={state} inCall={!!call.channel} close={close} requests={requests} setRequests={setRequests}/>}
+    {modal==='hosts' && <SwitchServer local={false} discover={!!state.vpnAdmission} inCall={!!call.channel} close={close}/>}
     {modal==='member' && details && <Modal title="Perfil" close={close} cls="detail">
       <Avatar user={details} size={128} online={!!status[detail]}/>
       <h2>{details.name}</h2><p>{details.bio || (status[detail]?'Online':'Offline')}</p>
