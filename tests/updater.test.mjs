@@ -16,6 +16,9 @@ const release={tag_name:'v'+version,published_at:'2026-01-01',prerelease:true,
 
 test('Seleção de atualização reconhece betas e exige um ZIP verificado do repositório',()=>{
   assert.equal(findUpdate([release],'0.4.0-beta.9')?.version,version)
+  const unprefixedUrl=url.replace('/download/v','/download/')
+  const unprefixed={...release,tag_name:version,assets:[{...release.assets[0],browser_download_url:unprefixedUrl}]}
+  assert.equal(findUpdate([unprefixed],'0.4.0-beta.9')?.url,unprefixedUrl)
   assert.equal(findUpdate([release],'0.4.0'),null)
   assert.equal(findUpdate([{...release,draft:true}],'0.4.0-beta.9'),null)
   assert.equal(findUpdate([{...release,assets:[{...release.assets[0],digest:null}]}],'0.4.0-beta.9'),null)

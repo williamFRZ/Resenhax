@@ -27,8 +27,8 @@ function findUpdate(releases,current) {
   if(!Array.isArray(releases))return null
   const choices=[]
   for(const release of releases) {
-    if(release.draft || !release.published_at || typeof release.tag_name!=='string' || !release.tag_name.startsWith('v'))continue
-    const version=release.tag_name.slice(1)
+    if(release.draft || !release.published_at || typeof release.tag_name!=='string')continue
+    const version=release.tag_name.replace(/^v/,'')
     if(!parts(version) || compare(version,current)<=0)continue
     const name='Resenhax-'+version+'-Windows-x64.zip'
     const url='https://github.com/'+repo+'/releases/download/'+release.tag_name+'/'+name
