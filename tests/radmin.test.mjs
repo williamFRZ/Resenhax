@@ -40,7 +40,7 @@ test('O certificado precisa corresponder ao IP, à impressão digital e à valid
 test('Entrada pela VPN exige aprovação do dispositivo e recupera o apelido no retorno',async t=>{
   const db=openDatabase(':memory:')
   t.after(()=>db.close())
-  const guests=accounts(db,{local:false,title:'Resenhax'})
+  const guests=accounts(db,{local:false})
   const device='a'.repeat(64)
   const other='b'.repeat(64)
   const response={setHeader(){}}

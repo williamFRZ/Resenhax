@@ -19,16 +19,46 @@ for (let step=0;step<2;step++) {
     page.setDefaultTimeout(15000)
     page.on('pageerror',err=>console.error(err.message))
     page.on('console',msg=>{ if(msg.type()==='error')console.log(msg.text().slice(0,150)) })
+    const oldBuild=step===0 && process.env.BRASA_UPGRADE_FROM
     if (!step) {
       await page.locator('.login-form').waitFor()
       await page.evaluate(()=>document.fonts.ready)
       if (!binary) await page.screenshot({path:resolve(out,'desktop.png'),timeout:25000})
+      if(!oldBuild) {
+        await instance.evaluate(({ipcMain})=>{
+          ipcMain.removeHandler('vpn-discover')
+          ipcMain.handle('vpn-discover',()=>[
+            {title:'Servidor Azul',hostName:'Amigo Azul',ip:'26.1.2.3',address:'wecall://26.1.2.3:4391/'+'a'.repeat(64)},
+            {title:'Servidor Verde',hostName:'Amigo Verde',ip:'26.1.2.4',address:'wecall://26.1.2.4:4391/'+'b'.repeat(64)}
+          ])
+        })
+        const hosts=page.getByRole('list',{name:'Anfitriões online no Radmin'})
+        await hosts.getByText('Amigo Azul',{exact:true}).waitFor()
+        await hosts.getByText('Amigo Verde',{exact:true}).waitFor()
+      }
       await page.getByRole('button',{name:'Entrar como cliente'}).click()
-      await page.getByLabel('Fechar',{exact:true}).click()
+      if(oldBuild)await page.getByLabel('Fechar',{exact:true}).click()
+      else {
+        await page.getByRole('heading',{name:'Escolha um servidor'}).waitFor()
+        await page.getByRole('button',{name:/Servidor Azul/}).waitFor()
+        await page.getByRole('button',{name:/Servidor Verde/}).click()
+        const confirm=page.getByRole('dialog',{name:'Trocar de servidor?'})
+        await confirm.getByText(/26\.1\.2\.4/).waitFor()
+        await confirm.getByRole('button',{name:'Cancelar',exact:true}).click()
+        await page.getByRole('button',{name:'Voltar',exact:true}).click()
+      }
       await page.getByRole('button',{name:'Hospedar neste PC'}).click()
+      if(!oldBuild) {
+        await page.getByLabel('Nome do servidor').fill('Resenha do teste')
+        await page.getByRole('button',{name:'Continuar',exact:true}).click()
+      }
       await page.fill('[name=name]','teste01')
       await page.locator('form .primary').click()
       await page.locator('.account').waitFor()
+      if(!oldBuild) {
+        assert.equal(await page.locator('.cover').innerText(),'Resenha do teste')
+        assert.equal(await page.locator('.cover svg').count(),0)
+      }
       await page.getByRole('dialog',{name:'Convidar amigos'}).getByRole('button',{name:'Fechar',exact:true}).click()
       await page.getByRole('button',{name:'Sons do aplicativo',exact:true}).click()
       await page.getByLabel('Volume dos sons',{exact:true}).fill('23')
@@ -65,6 +95,9 @@ for (let step=0;step<2;step++) {
       console.log('Janela, cadastro, mensagem e sala de voz OK')
     } else {
       await page.getByRole('button',{name:'Hospedar neste PC'}).click()
+      assert.equal(await page.getByLabel('Nome do servidor').inputValue(),
+        process.env.BRASA_UPGRADE_FROM?'Turma do Resenhax':'Resenha do teste')
+      await page.getByRole('button',{name:'Continuar',exact:true}).click()
       await page.locator('.account').waitFor()
       await page.getByRole('dialog',{name:'Convidar amigos'}).getByRole('button',{name:'Fechar',exact:true}).click()
       assert.equal(await page.title(),'Resenhax')

@@ -11,7 +11,7 @@ O PC anfitrião executa o chat e o servidor de mídia. Todos usam o pacote do Wi
 
 ## 2. No PC anfitrião
 
-1. Selecione **Hospedar neste PC** e entre com seu apelido. O primeiro dispositivo local passa a administrar a comunidade. Se estiver conectado a outro servidor, use **Ctrl+Shift+L** para voltar ao local.
+1. Selecione **Hospedar neste PC**, defina o nome do servidor e entre com seu apelido. O nome aparece na lista de servidores para clientes e na barra lateral da comunidade. O primeiro dispositivo local passa a administrar a comunidade. Se estiver conectado a outro servidor, use **Ctrl+Shift+L** para voltar ao local.
 2. Fora de uma chamada, abra **Convidar amigos → Hospedar via Radmin**. Aguarde o recarregamento. A opção passa a mostrar a hospedagem ativa.
 3. Abra **Pedidos de entrada** para aprovar cada dispositivo novo. Para instalações anteriores, **Gerar convite Radmin** ainda oferece um convite reutilizável por 30 dias.
 4. Para desligar, saia da chamada e use **Convidar amigos → Parar hospedagem**. Sair no PC anfitrião ou fechar o app também interrompe o serviço. Ao reabrir, ative a hospedagem novamente. Os usuários e o histórico continuam no PC anfitrião.
@@ -20,9 +20,9 @@ A hospedagem disponibiliza a comunidade local existente. Os convidados cadastrad
 
 ## 3. No PC de cada amigo
 
-1. Entre na mesma rede no Radmin. Na tela inicial do app, selecione o anfitrião encontrado ou use **Buscar pelo IP do anfitrião**. Se já estiver em outro servidor, use o perfil para sair.
+1. Entre na mesma rede no Radmin. A primeira tela mostra os apelidos dos anfitriões online e os nomes dos servidores deles. Escolha **Entrar como cliente** e selecione um servidor na lista. Use **Buscar pelo IP do anfitrião** se ele não aparecer. Se já estiver em outro servidor, use o perfil para sair.
 2. Compare o IP e a identidade exibidos com os do anfitrião antes de confirmar. Informe seu apelido e aguarde a aprovação.
-3. Nas próximas aberturas, o mesmo dispositivo vê quem está online e reconecta após alguns segundos. Clique em **Ficar nesta tela** se quiser escolher outro modo.
+3. Nas próximas aberturas, o mesmo dispositivo vê quem está online. Se só o último servidor estiver disponível, o app reconecta após alguns segundos. Quando houver outras opções, escolha um servidor na lista. Clique em **Ficar nesta tela** para interromper a reconexão.
 
 ## 4. Teste de cinco minutos com duas pessoas
 

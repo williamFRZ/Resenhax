@@ -17,6 +17,9 @@ export function field(value, min, max, label) {
 export function name(value) {
   return field(value, 2, 28, 'O nome').replace(/\s+/gu, ' ')
 }
+export function serverName(value) {
+  return field(typeof value==='string'?value.replace(/\s+/gu,' '):'',2,48,'O nome do servidor')
+}
 export function same(buffer, other) {
   return !!other && buffer.length === other.length && timingSafeEqual(buffer, other)
 }
@@ -40,6 +43,7 @@ export function openDatabase(file) {
     PRAGMA foreign_keys=ON;
     PRAGMA journal_mode=WAL;
     PRAGMA busy_timeout=3000;
+    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
       salt TEXT NOT NULL, hash BLOB NOT NULL, owner INTEGER DEFAULT 0 NOT NULL,

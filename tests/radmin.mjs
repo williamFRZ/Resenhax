@@ -76,6 +76,8 @@ async function incoming(p,kind) {
 try {
   const host=await start(), a=host.page
   await click(a,'Hospedar neste PC')
+  await a.getByLabel('Nome do servidor').fill('Resenha da VPN')
+  await click(a,'Continuar')
   await signup(a,'anfitriao')
   await click(a,'Hospedar via Radmin')
   await Promise.race([button(a,'Gerar convite Radmin').waitFor(),a.locator('dialog .error').waitFor().then(async()=>{
@@ -87,6 +89,7 @@ try {
   console.log('Anfitrião e convite na interface Radmin OK')
   const guest=await start(), first=guest.page
   await first.locator('.login-form').waitFor()
+  await first.getByRole('list',{name:'Anfitriões online no Radmin'}).getByText('anfitriao',{exact:true}).waitFor()
   // A wrong pin must fail without replacing the open local window.
   const parsed=parseInvite(invite)
   const invalid=invite.replace(parsed.pin,'a'.repeat(64))
@@ -96,10 +99,12 @@ try {
   await first.getByRole('dialog',{name:'Trocar de servidor?'}).getByRole('button',{name:'Conectar'}).click()
   assert.equal(await rejected,true)
   console.log('Identidade divergente rejeitada antes do cadastro OK')
+  await click(first,'Entrar como cliente')
   await first.getByText('Buscar pelo IP do anfitrião',{exact:true}).click()
   await first.getByLabel('IP do anfitrião no Radmin').fill(ip)
   const loaded=guest.instance.waitForEvent('window',{timeout:12000})
   await first.getByRole('button',{name:'Buscar',exact:true}).click()
+  await first.getByRole('button',{name:/Resenha da VPN/}).click()
   await first.getByRole('dialog',{name:'Trocar de servidor?'}).getByRole('button',{name:'Conectar'}).click()
   const b=await loaded
   b.setDefaultTimeout(16000)
@@ -113,6 +118,7 @@ try {
   await a.getByText('visitante',{exact:true}).waitFor()
   await click(a,'Aprovar')
   await b.locator('.account').waitFor()
+  assert.equal(await b.locator('.cover').innerText(),'Resenha da VPN')
   await click(a,'Fechar')
   await click(b,'Mostrar membros')
   await b.locator('.heading').filter({hasText:'Online — 2'}).waitFor()

@@ -1,6 +1,6 @@
 # Resenhax
 
-## Prévia 0.4.0-beta.4 para Windows
+## Prévia 0.4.0-beta.5 para Windows
 
 O Resenhax encontra o anfitrião pelo Radmin e mostra quem está online para dispositivos já aprovados. O botão de atualização no canto superior direito consulta as releases do GitHub ao abrir e a cada cinco minutos. Veja [como atualizar](docs/ATUALIZACOES.md).
 
@@ -22,8 +22,8 @@ Aplicativo privado de mensagens, voz e vídeo em português. O pacote é para Wi
 ## Jogar com os amigos pelo Radmin VPN
 
 1. Entrem na mesma rede privada no Radmin VPN. Fechem a versão anterior e extraiam todo o ZIP da versão nova.
-2. O anfitrião escolhe **Hospedar neste PC**, entra com seu apelido e seleciona **Convidar amigos → Hospedar via Radmin**. Mantenha o aplicativo e o PC ligados.
-3. Cada amigo escolhe o anfitrião encontrado na tela inicial ou busca pelo IPv4 dele no Radmin. No primeiro acesso, informe seu apelido e aguarde o anfitrião aceitar em **Pedidos de entrada**. Nas próximas aberturas, o mesmo dispositivo mostra quem está online e reconecta automaticamente.
+2. O anfitrião escolhe **Hospedar neste PC**, define o nome do servidor, entra com seu apelido e seleciona **Convidar amigos → Hospedar via Radmin**. Mantenha o aplicativo e o PC ligados.
+3. A primeira tela mostra quem está hospedando e o nome de cada servidor. Cada amigo escolhe **Entrar como cliente** e seleciona o servidor. No primeiro acesso, informe seu apelido e aguarde o anfitrião aceitar em **Pedidos de entrada**. Nas próximas aberturas, o app reconecta automaticamente quando o último servidor é a única opção.
 4. Entrem em **Fogueira** e ativem os microfones. Usem **Compartilhar tela** para mostrar o monitor escolhido. Para incluir o áudio geral do PC, marque a opção em **Áudio e transmissão** antes de compartilhar.
 5. Para desligar, saia da chamada e clique em **Convidar amigos → Parar hospedagem**. Reative a hospedagem a cada abertura.
 
@@ -31,7 +31,7 @@ Leia o [guia do Radmin](docs/RADMIN.md) antes de convidar pessoas. Ele explica c
 
 ## Abrir o aplicativo
 
-1. Extraia **Resenhax-0.4.0-beta.4-Windows-x64.zip** por inteiro. Abra **Resenhax.exe** dentro da pasta extraída. Não é necessário instalar Node.js, Docker ou LiveKit para testar o pacote.
+1. Extraia **Resenhax-0.4.0-beta.5-Windows-x64.zip** por inteiro. Abra **Resenhax.exe** dentro da pasta extraída. Não é necessário instalar Node.js, Docker ou LiveKit para testar o pacote.
 2. Para testar no próprio PC, entre com seu apelido. O primeiro dispositivo local administra esse servidor. Não existe cadastro com senha. A identidade é guardada neste dispositivo.
 3. Para trocar a foto, clique no seu nome no canto inferior esquerdo, escolha **Alterar foto** e selecione um avatar da coleção. Clique em **Usar esta foto** e finalize em **Salvar alterações**.
 4. Abra **#geral** e envie com Enter. Use Shift+Enter para pular linha. Passe o mouse sobre uma mensagem para responder, reagir ou editar. A busca filtra o canal atual.

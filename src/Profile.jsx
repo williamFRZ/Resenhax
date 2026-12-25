@@ -124,93 +124,149 @@ function SwitchServer({local, close}) {
       {!local && <button type="button" className="btn secondary" onClick={()=>connect('')}>Voltar ao servidor local</button>}
     </form></Modal>
 }
-export function ChooseMode({host,theme,toggleTheme}) {
-  const [connecting,setConnecting]=useState(false)
+
+function HostList({hosts,scanning,connect,busy}) {
+  if(!hosts.length)return <small role="status">{scanning?'Buscando servidores no Radmin…':'Nenhum servidor encontrado no Radmin.'}</small>
+  return <ul className="host-options" aria-label={connect?'Servidores no Radmin':'Anfitriões online no Radmin'}>
+    {hosts.map(server=>{
+      const title=server.title || 'Servidor Radmin'
+      const label=connect?title:server.hostName || title
+      const detail=connect?server.hostName:server.hostName && server.title
+      const item=<><Server aria-hidden="true"/><span><b title={label}>{label}</b>
+        <small>{detail && detail+' · '}{server.ip}</small></span></>
+      return <li key={server.address}>{connect
+        ?<button type="button" className="btn secondary host-option" disabled={busy} onClick={()=>connect(server)}>{item}</button>
+        :<div className="host-option host-summary">{item}</div>}</li>
+    })}
+  </ul>
+}
+
+export function ChooseMode({host,title,theme,toggleTheme}) {
+  const [screen,setScreen]=useState('mode')
+  const [manual,setManual]=useState(false)
   const [lobby,setLobby]=useState(null)
   const [servers,setServers]=useState([])
-  const [ip,setIp]=useState('')
+  const [searched,setSearched]=useState(null)
+  const [scanning,setScanning]=useState(true)
   const [paused,setPaused]=useState(false)
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
+  const watching=screen!=='host'
   useEffect(()=>{
     let active=true
     let timer
     async function check() {
-      const [known,found]=await Promise.all([
-        window.brasa.vpnLobby().catch(()=>null),
-        window.brasa.discoverVpn('').catch(()=>[])
-      ])
+      const known=await window.brasa.vpnLobby().catch(()=>null)
       if(!active)return
       setLobby(known)
-      setServers(found.filter(server=>server.address!==known?.address))
       timer=setTimeout(check,5000)
     }
     check()
     return ()=>{active=false;clearTimeout(timer)}
   },[])
-  const known=lobby?.known===true
   useEffect(()=>{
-    if(!known || paused || connecting)return
+    if(!watching)return
+    let active=true,timer
+    async function check() {
+      const found=await window.brasa.discoverVpn('').catch(()=>[])
+      if(!active)return
+      setServers(found)
+      setScanning(false)
+      timer=setTimeout(check,5000)
+    }
+    check()
+    return ()=>{active=false;clearTimeout(timer)}
+  },[watching])
+  const known=lobby?.known===true
+  const hosts=Array.from(new Map([searched,...servers,lobby].filter(Boolean).map(server=>[server.address,server])).values())
+  const autoReturn=known && !paused && !scanning && screen==='mode' && hosts.length===1
+  useEffect(()=>{
+    if(!autoReturn)return
     const timer=setTimeout(()=>window.brasa.returnToVpn().then(connected=>{
       if(!connected)setPaused(true)
     }).catch(()=>setPaused(true)),5500)
     return ()=>clearTimeout(timer)
-  },[known,paused,connecting])
-  async function connect(address) {
+  },[autoReturn])
+  function select(next) {
     setPaused(true)
+    setError('')
+    setSearched(null)
+    setScreen(next)
+  }
+  async function connect(server) {
     setBusy(true);setError('')
-    try{await window.brasa.change(address)}
+    try{
+      if(server.known){
+        if(!await window.brasa.returnToVpn())setError('Confira se o anfitrião e o Radmin estão online.')
+      }else await window.brasa.change(server.address)
+    }
     catch{setError('Confira se o anfitrião e o Radmin estão online.')}
     finally{setBusy(false)}
   }
   async function findHost(event) {
     event.preventDefault()
-    setPaused(true)
+    const ip=event.currentTarget.elements.ip.value.trim()
+    setSearched(null)
     setBusy(true);setError('')
     try{
-      const [server]=await window.brasa.discoverVpn(ip.trim())
-      if(!server){setError('O Resenhax não respondeu nesse IP do Radmin.');return}
-      await connect(server.address)
+      const [server]=await window.brasa.discoverVpn(ip)
+      if(server)setSearched(server)
+      else setError('O Resenhax não respondeu nesse IP do Radmin.')
     }catch{setError('Confira o IP do anfitrião e a conexão no Radmin.')}
     finally{setBusy(false)}
   }
-  async function returnToHost() {
-    setPaused(true)
+  async function nameHost(event) {
+    event.preventDefault()
+    const name=event.currentTarget.elements.serverName.value
     setBusy(true);setError('')
-    try{
-      if(!await window.brasa.returnToVpn())setError('Confira se o anfitrião e o Radmin estão online.')
-    }catch{setError('Confira se o anfitrião e o Radmin estão online.')}
+    try{host(await window.brasa.hostName(name))}
+    catch{setError('Use de 2 a 48 caracteres válidos no nome do servidor.')}
     finally{setBusy(false)}
   }
   return <main className="login"><div className="landscape"><Brand/></div><div className="login-form">
     <div className="login-theme"><ThemeToggle theme={theme} onToggle={toggleTheme} labeled/><UpdateButton/></div>
-    <section><Brand/><h1>Como você vai entrar?</h1>
-      <div className="stack startup-mode">
-        <button className="btn primary" onClick={host}><Server/>Hospedar neste PC</button>
-        <small>Abra sua comunidade e receba a turma pelo Radmin.</small>
-        <button className="btn secondary" onClick={()=>setConnecting(true)}><Users/>Entrar como cliente</button>
-        <small>Selecione um anfitrião da VPN ou use o endereço do servidor.</small>
-      </div>
-      <div className="vpn-lobby" aria-label="Pessoas online no Radmin">
-        <b>Online no Radmin</b>
-        {known ? <>
+    <section><Brand/>
+      {screen==='mode' && <>
+        <h1>Como você vai entrar?</h1>
+        <div className="stack startup-mode">
+          <button className="btn primary" onClick={()=>select('host')}><Server/>Hospedar neste PC</button>
+          <button className="btn secondary" onClick={()=>select('client')}><Users/>Entrar como cliente</button>
+        </div>
+        <div className="vpn-lobby">
+          <b>Anfitriões online</b>
+          <HostList hosts={hosts} scanning={scanning}/>
+        </div>
+        {known && <div className="vpn-lobby" aria-label="Pessoas online no Radmin">
+          <b>Online em {lobby.title || lobby.ip}</b>
           {lobby.names.length>0 ? <ul>{lobby.names.map((name,index)=><li key={index}>{name}</li>)}</ul> : <small>Ninguém online ainda.</small>}
-          {!paused && !connecting && <div className="row"><small>Reconectando ao último anfitrião…</small>
+          {autoReturn && <div className="row"><small>Reconectando ao último anfitrião…</small>
             <button type="button" className="btn ghost" onClick={()=>setPaused(true)}>Ficar nesta tela</button></div>}
-          <button type="button" className="btn secondary" disabled={busy} onClick={returnToHost}>Entrar no último servidor</button>
-        </> : <small>Os apelidos aparecem depois que seu dispositivo for aprovado.</small>}
-        {servers.map(server=><button type="button" className="btn secondary" disabled={busy} key={server.address}
-          onClick={()=>connect(server.address)}>Entrar pelo Radmin · {server.ip}</button>)}
-        <details>
-          <summary>Buscar pelo IP do anfitrião</summary>
-          <form className="row" onSubmit={findHost}>
-            <input aria-label="IP do anfitrião no Radmin" placeholder="26.x.x.x" maxLength={15} required value={ip} onChange={e=>setIp(e.target.value)}/>
-            <button className="btn secondary" disabled={busy}>Buscar</button>
-          </form>
-        </details>
-        {error && <p className="error" role="alert">{error}</p>}
-      </div>
-      {connecting && <SwitchServer local close={()=>setConnecting(false)}/>}
+        </div>}
+      </>}
+      {screen==='host' && <>
+        <h1>Configurar servidor</h1>
+        <form className="stack startup-mode" onSubmit={nameHost}>
+          <label>Nome do servidor<input name="serverName" required minLength={2} maxLength={48} defaultValue={title} autoFocus/></label>
+          <button className="btn primary" disabled={busy}>Continuar</button>
+        </form>
+      </>}
+      {screen==='client' && <>
+        <h1>Escolha um servidor</h1>
+        <div className="vpn-lobby">
+          <HostList hosts={hosts} scanning={scanning} connect={connect} busy={busy}/>
+          <details>
+            <summary>Buscar pelo IP do anfitrião</summary>
+            <form className="row" onSubmit={findHost}>
+              <input name="ip" aria-label="IP do anfitrião no Radmin" placeholder="26.x.x.x" maxLength={15} required/>
+              <button className="btn secondary" disabled={busy}>Buscar</button>
+            </form>
+          </details>
+          <button className="btn ghost" disabled={busy} onClick={()=>setManual(true)}>Usar endereço ou convite</button>
+        </div>
+        {manual && <SwitchServer local close={()=>setManual(false)}/>}
+      </>}
+      {error && <p className="error" role="alert">{error}</p>}
+      {screen!=='mode' && <button className="btn ghost" disabled={busy} onClick={()=>select('mode')}>Voltar</button>}
     </section></div></main>
 }
 export function Login({state,refresh,theme,toggleTheme}) {

@@ -2,10 +2,10 @@ import { random, digest, ensure, field, name, same, picture } from './db.mjs'
 
 const DAY = 86400000
 
-export function accounts(db, { local, bootstrap, title }) {
+export function accounts(db, { local, bootstrap }) {
   const cookieName = local ? 'brasa' : '__Host-brasa'
   const first = () => !db.get('SELECT key FROM guest_devices LIMIT 1')
-  const info = () => ({ first:first(), local, title })
+  const info = () => ({ first:first(), local })
   function session(request) {
     const item = (request.headers.cookie || '').split(';').map(c => c.trim())
       .find(c => c.startsWith(cookieName + '='))

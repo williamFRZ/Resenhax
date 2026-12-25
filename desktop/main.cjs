@@ -106,7 +106,8 @@ async function readLobby(remote) {
     })
     if(!response.ok)return null
     const body=await response.json()
-    return {address:remote.address,ip:remote.ip,known:body.known===true,
+    return {address:remote.address,ip:remote.ip,title:typeof body.title==='string'?body.title:undefined,
+      hostName:typeof body.hostName==='string'?body.hostName:undefined,known:body.known===true,
       names:Array.isArray(body.names)?body.names.filter(name=>typeof name==='string').slice(0,50):[]}
   }catch{return null}
 }
@@ -301,6 +302,10 @@ function registerSwitch(){
   })
   const startup=(event)=>owned(event.sender) && event.senderFrame===win.webContents.mainFrame &&
     origin===local?.origin && new URL(event.sender.getURL()).hash==='#modo'
+  ipcMain.handle('host-name',(event,value)=>{
+    if(!startup(event) || choosing)throw Error('Abra a escolha de modo para definir o nome do servidor.')
+    return local.rename(value)
+  })
   ipcMain.handle('vpn-discover',async(event,target='')=>{
     if(!startup(event) || typeof target!=='string' || target.length>15)return []
     return radmin.discoverVpn(target)

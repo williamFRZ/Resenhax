@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Users, UserRoundPlus, Plus, Volume2, Hash, X, Copy, Check, Crown, LockKeyhole,
+import { Users, UserRoundPlus, Plus, Volume2, Hash, X, Copy, Check, Crown,
   Search, Menu, Settings, WifiOff, Network, Power, Monitor, Trash2 } from 'lucide-react'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/plus-jakarta-sans'
@@ -158,6 +158,7 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
         if(data.type==='sync'){setMembers(data.members);setChannels(data.channels);connect(true);backoff=750}
         if(data.type==='channels')setChannels(data.channels)
         if(data.type==='member')setMembers(prev=>upsert(prev,data.user))
+        if(data.type==='community')refresh()
         if(data.type==='presence')presence(data.online)
         if(data.type==='message' && data.fresh && (data.message.channel!==selected.current || voiceVisible.current))
           mark(prev=>prev.includes(data.message.channel)?prev:[...prev,data.message.channel])
@@ -211,7 +212,7 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
     <aside className="sidebar">
       <div className="side-head"><Brand/></div>
       <div className="nav-scroll">
-        <div className="cover"><b><LockKeyhole/>{state.title}</b></div>
+        <div className="cover"><b title={state.title}>{state.title}</b></div>
         {['text','voice'].map(kind=><div className="block" key={kind}>
           <div className="heading">{kind==='text'?'Canais de texto':'Salas de voz'}{!!me.owner && <Icon label={kind==='text'?'Novo canal de texto':'Nova sala de voz'} onClick={()=>open(kind)}><Plus/></Icon>}</div>
           {channels.filter(c=>c.kind===kind).map(c=>{
@@ -326,7 +327,8 @@ function App() {
     return ()=>window.removeEventListener('signed-out',refresh)
   },[])
   if(!state || state.error)return <><AeroBackdrop/><main className="loading"><Brand/>{state?.error && <><p>{state.error}</p><button className="btn secondary" onClick={refresh}>Reconectar</button></>}</main></>
-  if(choosingMode)return <><AeroBackdrop/><Confirmation/><ChooseMode theme={theme} toggleTheme={toggleTheme} host={()=>{
+  if(choosingMode)return <><AeroBackdrop/><Confirmation/><ChooseMode title={state.title} theme={theme} toggleTheme={toggleTheme} host={title=>{
+    set(previous=>({...previous,title}))
     history.replaceState(null,'','/')
     setHosting(true)
     setChoosingMode(false)

@@ -4,7 +4,7 @@ import { join, extname } from 'node:path'
 import { PNG } from 'pngjs'
 import sharp from 'sharp'
 import { AccessToken } from 'livekit-server-sdk'
-import { openDatabase, ensure, field, picture, random } from './db.mjs'
+import { openDatabase, ensure, field, picture, random, serverName } from './db.mjs'
 import { accounts } from './accounts.mjs'
 import { hostVpn } from './radmin.mjs'
 import { realtime } from './realtime.mjs'
@@ -39,9 +39,10 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
     media.url = new URL(media.url).origin
   }
   const db = openDatabase(file)
-  const auth = accounts(db, { local, bootstrap, title })
+  if(local)title=db.get("SELECT value FROM settings WHERE key='community-title'")?.value || title
+  const auth = accounts(db, { local, bootstrap })
   let vpn, changing=false, closing=false
-  const guestAuth = local && radmin ? accounts(db,{local:false,title,bootstrap:''}) : null
+  const guestAuth = local && radmin ? accounts(db,{local:false,bootstrap:''}) : null
   const admissions=new Map()
   function cleanAdmissions() {
     const now=Date.now()
@@ -108,9 +109,9 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         rate('lobby:'+req.socket.remoteAddress,45)
         const device=req.headers.authorization?.match(/^Resenhax ([a-zA-Z0-9_-]{32,100})$/)?.[1]
         const known=!!(s || device && account.knownDevice(device))
-        return json({known,title,names:known?hub.onlineMembers().slice(0,50).map(peer=>db.member(peer.id)?.name).filter(Boolean):[]})
+        return json({known,title,hostName:vpn.ownerName(),names:known?hub.onlineMembers().slice(0,50).map(peer=>db.member(peer.id)?.name).filter(Boolean):[]})
       }
-      if (!post && path === '/api/state') return json({ ...account.info(), media:!!call,
+      if (!post && path === '/api/state') return json({ ...account.info(), title, media:!!call,
         vpn:!!vpn, vpnAdmission:guest && !!vpn, canHost:!!(local && radmin && !guest && s && db.member(s.user).owner),
         ...(local && !guest && vpn && s && db.member(s.user).owner ? {address:vpn.address} : {}),
         ...(s ? { me:s.user, members:db.members(), channels:db.channels(), gallery:db.gallery() } : {}) })
@@ -227,9 +228,10 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         try {
           if (body.enabled && !vpn) {
             try {
-              const host = await hostVpn(radmin,http)
+              const ownerName=()=>db.member(user.id)?.name
+              const host = await hostVpn(radmin,http,()=>[title,ownerName()])
               if (closing || !session(req)) { host.stop(); return res.destroy() }
-              vpn=host
+              vpn={...host,ownerName}
             } catch(e) {
               ensure(false, e.message.startsWith('Ligue o Radmin') ? e.message :
                 'Não foi possível hospedar. Confira o Radmin e as portas 4391, 4392 e 7882.',503)
@@ -417,7 +419,15 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
     await new Promise((resolve,reject) => http.once('error',reject).listen(port,host,resolve))
     origin ||= 'http://127.0.0.1:' + http.address().port
   } catch (err) { hub.stop(); db.close(); throw err }
-  return { origin, async close() {
+  return { origin, rename(value) {
+    ensure(local && !closing,'O nome só pode ser alterado no computador anfitrião.',403)
+    const next=serverName(value)
+    if(next===title)return title
+    db.run("INSERT INTO settings(key,value) VALUES('community-title',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",next)
+    title=next
+    hub.broadcast({type:'community',title})
+    return title
+  }, async close() {
     closing=true
     vpn?.stop()
     hub.stop()

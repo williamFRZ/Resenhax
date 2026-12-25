@@ -104,19 +104,16 @@
   pointer-events: none;
 }
 .cover b {
-  display: flex;
-  gap: 7px;
-  align-items: center;
   color: #fff;
   font-size: 15px;
   letter-spacing: -.3px;
   text-shadow: 0 1px 8px rgba(0, 10, 24, 0.8);
   overflow: hidden;
   white-space: nowrap;
+  text-overflow: ellipsis;
   position: relative;
   z-index: 1;
 }
-.cover svg { width: 15px; height: 15px; }
 
 .heading {
   color: var(--muted);

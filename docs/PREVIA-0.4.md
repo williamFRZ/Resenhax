@@ -1,4 +1,6 @@
-# Prévia 0.4.0-beta.4
+# Prévia 0.4.0-beta.5
+
+Ao hospedar, escolha o nome da comunidade. A tela inicial mostra quem está hospedando pelo Radmin, e os clientes podem selecionar o servidor pelo nome. A barra lateral exibe o nome na nova capa com a traíra.
 
 O [atualizador](ATUALIZACOES.md) consulta o GitHub ao abrir e a cada cinco minutos. Pelo [Radmin](RADMIN.md), o aplicativo encontra o anfitrião. Depois da aprovação inicial, mostra quem está online na tela inicial e reconecta automaticamente.
 
