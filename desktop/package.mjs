@@ -42,14 +42,15 @@ copyFileSync('bin/LICENSE',join(notices,'livekit-server.txt'))
 copyFileSync('desktop/protobuf-LICENSE.txt',join(notices,'protobuf.txt'))
 copyFileSync('desktop/Firewall-Radmin.ps1',join(out,'Firewall-Radmin.ps1'))
 copyFileSync('docs/RADMIN.md',join(out,'RADMIN.md'))
+copyFileSync('docs/PREVIA-0.4.md',join(out,'NOTAS-0.4.md'))
 writeFileSync(join(out,'LEIA-ME.txt'),[
   'Resenhax ' + lock.version + ' | Windows x64',
   '',
   'Feche a versão anterior, extraia a pasta inteira e abra Resenhax.exe.',
   'Radmin VPN: todos entram na mesma rede privada. O anfitrião mantém o PC e o app ligados.',
-  'Anfitrião: crie ou use a primeira conta local. Abra Convidar amigos > Hospedar via Radmin > Gerar convite Radmin.',
-  'Convidado: clique em Entrar via Radmin ou trocar servidor. Cole o convite recebido em particular. Crie sua conta.',
-  'Entrem em Fogueira e ativem o microfone. Compartilhar tela transmite o monitor escolhido sem o áudio do jogo.',
+  'Anfitrião: entre com seu apelido no servidor local. Abra Convidar amigos > Hospedar via Radmin > Gerar convite Radmin.',
+  'Convidado: clique em Entrar via Radmin ou trocar servidor. Cole o convite recebido em particular. Informe seu apelido.',
+  'Entrem em Fogueira e ativem o microfone. Em Áudio e transmissão, ative o áudio do PC antes de compartilhar, se desejar.',
   'Galeria: clique na engrenagem > Alterar foto. Escolha um dos avatares da coleção.',
   'No perfil, o botão “to triste” aplica o avatar especial na hora. Ctrl+Shift+L volta ao servidor local.',
   'Veja RADMIN.md para mais detalhes, inclusive as regras de firewall opcionais e como removê-las.',

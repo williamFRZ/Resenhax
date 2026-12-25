@@ -29,16 +29,9 @@ const shot=async(p,name)=>{
   await p.screenshot({path:resolve(out,name+'.png')})
 }
 async function signup(p,username,code){
-  if(code) await click(p,'Criar conta')
-  await p.fill('[name=username]',username)
-  await p.fill('[name=password]','somente-para-teste')
-  if(code){
-    await p.fill('[name=invite]',code)
-    await click(p,'Alterar foto de perfil')
-    await click(p,'Keitwo')
-    await click(p,'Usar esta foto')
-  }
-  await p.locator('form [type=submit],form .primary').first().click()
+  await p.fill('[name=name]',username)
+  if(code && await p.locator('[name=invite]').count())await p.fill('[name=invite]',code)
+  await p.locator('form .primary').click()
   await p.locator('.account').waitFor()
 }
 async function send(p,text){
@@ -145,10 +138,9 @@ try {
   await click(a,'Criar canal')
   await b.locator('.channel').filter({hasText:'teste-de-canal'}).waitFor()
   await click(a,'Editar perfil')
-  await click(a,'Sair da conta')
-  await a.getByRole('heading',{name:'Boas-vindas de volta'}).waitFor()
-  await a.fill('[name=username]','luna')
-  await a.fill('[name=password]','somente-para-teste')
+  await click(a,'Sair')
+  await a.getByRole('heading',{name:'Entre na resenha'}).waitFor()
+  await a.fill('[name=name]','luna')
   await a.locator('form .primary').click()
   await a.locator('.account img').waitFor()
   await a.setViewportSize({width:980,height:640})

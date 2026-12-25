@@ -39,7 +39,7 @@ try{
     args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding']})
   for(const [i,name] of group.entries()){
     const invite=i?await post('invite',{}):''
-    const cookie=await post('register',{name,username:'jogador'+i,avatar:i%9,password:'senha-para-teste',invite})
+    const cookie=await post('enter',{name,device:('jogador'+i).padEnd(64,'x'),invite})
     if(!i)admin=cookie
     const context=await browser.newContext({viewport:{width:1320,height:820},permissions:['microphone','camera']})
     await context.addCookies([{name:'brasa',value:cookie.split('=')[1],url,httpOnly:true,sameSite:'Strict'}])

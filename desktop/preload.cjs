@@ -1,5 +1,7 @@
 const {contextBridge,ipcRenderer}=require('electron')
 contextBridge.exposeInMainWorld('brasa',{
+  deviceKey: () => ipcRenderer.invoke('device-key'),
+  shortcuts: (keys) => ipcRenderer.invoke('shortcuts',keys),
   change: (address) => ipcRenderer.invoke('select-server', address),
   onConfirmation: (fn) => {
     const listener=(_event,options)=>fn(options)
@@ -18,7 +20,7 @@ contextBridge.exposeInMainWorld('brasa',{
   },
   chooseScreen: (id) => ipcRenderer.send('screen-choice-result',id),
   onMute: (fn) => {
-    const listener = () => fn()
+    const listener = (_event,action) => fn(action)
     ipcRenderer.on('mute',listener)
     return () => ipcRenderer.removeListener('mute',listener)
   }

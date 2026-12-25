@@ -15,17 +15,17 @@ test('Origem da nuvem exige código inicial e emite cookie seguro com escopo da 
   const server=await serve({origin,port,bootstrap,file:':memory:',dist:'dist'})
   t.after(()=>server.close())
   const register=invite=>new Promise((resolve,reject)=>{
-    const req=request({host:'127.0.0.1',port,path:'/api/register',method:'POST',
+    const req=request({host:'127.0.0.1',port,path:'/api/enter',method:'POST',
       headers:{Host:'chat.example.org',Origin:origin,'Content-Type':'application/json'}},res=>{
         res.resume()
         res.on('end',()=>resolve(res))
       })
     req.on('error',reject)
-    req.end(JSON.stringify({username:'owner',password:'teste-somente',invite}))
+    req.end(JSON.stringify({name:'owner',device:randomBytes(32).toString('hex'),invite}))
   })
   assert.equal((await register('')).statusCode,403)
   const res=await register(bootstrap)
   assert.equal(res.statusCode,200)
-  assert.match(res.headers['set-cookie'][0],/^__Host-brasa=.+; HttpOnly; SameSite=Strict; Path=\/; Max-Age=604800; Secure$/)
+  assert.match(res.headers['set-cookie'][0],/^__Host-brasa=.+; HttpOnly; SameSite=Strict; Path=\/; Max-Age=31536000; Secure$/)
   assert.equal((await register(bootstrap)).statusCode,403)
 })

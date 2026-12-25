@@ -32,14 +32,14 @@ O arquivo `.env` traz o nome do grupo, os endereços, as credenciais do LiveKit 
 
 ## 3. Entrar e testar
 
-- Confira a resposta pública de `https://chat.exemplo.com/api/state`. Antes do primeiro cadastro, espere `first=true`, `local=false` e `media=true`. O último campo só sinaliza a existência da configuração.
-- Acesse a tela pelo navegador ou pelo botão **Trocar servidor** no Resenhax. Leia `BOOTSTRAP_CODE` no arquivo privado da VM e use-o no campo de configuração da primeira conta. Os outros cadastros passam a exigir convites individuais.
+- Confira a resposta pública de `https://chat.exemplo.com/api/state`. Antes do primeiro acesso, espere `first=true`, `local=false` e `media=true`. O último campo só sinaliza a existência da configuração.
+- Acesse a tela pelo navegador ou pelo botão **Trocar servidor** no Resenhax. Leia `BOOTSTRAP_CODE` no arquivo privado da VM e use-o no campo **Convite do grupo** ao entrar com o primeiro apelido. Os outros dispositivos exigem um convite reutilizável gerado pelo administrador.
 - Gere um convite e teste em outro computador com conexão diferente. Confira mensagens, foto e chamada de pelo menos dez minutos com um participante por Wi-Fi e outro em rede móvel. Repita com o jogo aberto e câmera ligada.
 - Se o chat funcionar e a mídia falhar, verifique o certificado de `rtc`, as rotas de rede, as duas portas de mídia e a descoberta do IP público. O padrão do modelo usa `use_external_ip: true`. Para redes restritivas avalie a [configuração oficial com TURN/TLS](https://docs.livekit.io/transport/self-hosting/vm/). Não há TURN/TLS neste modelo. Não use o modo de desenvolvimento do LiveKit na internet.
 
 ## 4. Guardar e restaurar os dados
 
-O volume `brasa-data` contém o banco do app, contas, fotos e senhas derivadas. Proteja o conteúdo como dado pessoal. Guarde também uma cópia privada do arquivo de configuração. O encerramento do serviço interrompe o chat. Combine a janela de manutenção com o grupo. Para tirar uma cópia consistente do banco com o app parado, rode a sequência abaixo na pasta do projeto.
+O volume `brasa-data` contém o banco do app, identidades de dispositivos, fotos e sessões. Proteja o conteúdo como dado pessoal. Guarde também uma cópia privada do arquivo de configuração. O encerramento do serviço interrompe o chat. Combine a janela de manutenção com o grupo. Para tirar uma cópia consistente do banco com o app parado, rode a sequência abaixo na pasta do projeto.
 
 ```sh
 umask 077

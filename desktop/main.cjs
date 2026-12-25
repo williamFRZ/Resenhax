@@ -1,6 +1,7 @@
 const { app, BrowserWindow, dialog, ipcMain, Menu, shell, desktopCapturer, globalShortcut, session } = require('electron')
 const path = require('node:path')
 const fs = require('node:fs')
+const {randomBytes,createHash}=require('node:crypto')
 const { pathToFileURL } = require('node:url')
 const root = path.resolve(__dirname,'..')
 const preview = process.env.BRASA_TEST_DIR && process.argv.includes('--user-data-dir='+process.env.BRASA_TEST_DIR) ? process.env.BRASA_TEST_DIR : ''
@@ -148,10 +149,10 @@ function setupSecurity(){
   const ses=win.webContents.session
   const consent=new Set()
   ses.setPermissionCheckHandler((web,perm,requestingOrigin)=>owned(web) && sameOrigin(requestingOrigin) &&
-    ['media','display-capture','clipboard-sanitized-write'].includes(perm))
+    ['media','display-capture','clipboard-sanitized-write','fullscreen'].includes(perm))
   ses.setPermissionRequestHandler(async(web,perm,allow,info)=>{
     if(!owned(web) || !sameOrigin(info.requestingUrl) || !info.isMainFrame) return allow(false)
-    if(['clipboard-sanitized-write','display-capture'].includes(perm))return allow(true)
+    if(['clipboard-sanitized-write','display-capture','fullscreen'].includes(perm))return allow(true)
     if(perm!=='media' || !info.mediaTypes?.length) return allow(false)
     const source=origin
     const key=source+'/'+info.mediaTypes.join(',')
@@ -166,7 +167,7 @@ function setupSecurity(){
     if(!request.videoRequested || request.frame!==win.webContents.mainFrame || !sameOrigin(request.securityOrigin))return respond(null)
     try {
       const source=origin
-      const screens=await desktopCapturer.getSources({ types:['screen'],thumbnailSize:{width:0,height:0} })
+      const screens=await desktopCapturer.getSources({ types:['screen','window'],thumbnailSize:{width:0,height:0} })
       if(!screens.length)return respond(null)
       const web=win.webContents
       const chosen=await new Promise(resolve=>{
@@ -189,9 +190,9 @@ function setupSecurity(){
         ipcMain.on('screen-choice-result',answer)
         web.once('destroyed',cancel)
         web.once('did-start-navigation',cancel)
-        web.send('screen-choice',screens.map((screen,i)=>({id:screen.id,label:'Tela '+(i+1)})))
+        web.send('screen-choice',screens.map((screen,i)=>({id:screen.id,label:screen.id.startsWith('screen:')?'Tela '+(i+1):screen.name})))
       })
-      respond(chosen && source===origin && owned(web)?{video:chosen}:null)
+      respond(chosen && source===origin && owned(web)?{video:chosen,...(request.audioRequested?{audio:'loopback'}:{})}:null)
     } catch {respond(null)}
   })
   if(!ses.listenerCount('will-download')) ses.on('will-download',event=>event.preventDefault())
@@ -207,7 +208,39 @@ function setupSecurity(){
     return {action:'deny'}
   })
 }
+function bindShortcuts(keys) {
+  const next={mic:keys?.mic || 'CommandOrControl+Shift+M',deaf:keys?.deaf || 'CommandOrControl+Shift+D'}
+  if(next.mic===next.deaf || Object.values(next).some(key=>typeof key!=='string' || key.length>80))throw Error('Escolha atalhos diferentes.')
+  const previous=app.shortcutKeys
+  globalShortcut.unregisterAll()
+  const localShortcut=()=>globalShortcut.register('CommandOrControl+Shift+L',()=>{change('').catch(()=>{})})
+  try {
+    localShortcut()
+    for(const [action,key] of Object.entries(next)) {
+      if(!globalShortcut.register(key,()=>{if(win && !win.isDestroyed())win.webContents.send('mute',action)}))throw Error('Atalho indisponível: '+key)
+    }
+    app.shortcutKeys=next
+    fs.writeFileSync(path.join(data,'atalhos.json'),JSON.stringify(next))
+  }catch(e){
+    globalShortcut.unregisterAll()
+    localShortcut()
+    if(previous)for(const [action,key] of Object.entries(previous))globalShortcut.register(key,()=>win?.webContents.send('mute',action))
+    throw e
+  }
+}
 function registerSwitch(){
+  ipcMain.handle('device-key',event=>{
+    if(!owned(event.sender) || event.senderFrame!==win.webContents.mainFrame)throw Error('Origem inválida.')
+    const file=path.join(data,'cliente.txt')
+    let secret
+    try{secret=fs.readFileSync(file,'utf8')}catch{secret=randomBytes(32).toString('hex');fs.writeFileSync(file,secret,{flag:'wx'})}
+    return createHash('sha256').update(secret+'|'+(origin.startsWith('http://127.0.0.1:')?'local':origin)).digest('hex')
+  })
+  ipcMain.handle('shortcuts',(event,keys)=>{
+    if(!owned(event.sender) || event.senderFrame!==win.webContents.mainFrame)throw Error('Origem inválida.')
+    if(keys)bindShortcuts(keys)
+    return app.shortcutKeys || {mic:'Ctrl+Shift+M',deaf:'Ctrl+Shift+D'}
+  })
   ipcMain.handle('select-server',(event,address)=>{
     if (owned(event.sender) && event.senderFrame===win.webContents.mainFrame)return change(address)
     return false
@@ -227,9 +260,11 @@ else {
       address=saved?.address || ''
     } catch {}
     await load(address)
-    if(!preview) globalShortcut.register('CommandOrControl+Shift+M',()=>{
-      if(win && !win.isDestroyed())win.webContents.send('mute')
-    })
+    if(!preview) {
+      let keys
+      try{keys=JSON.parse(fs.readFileSync(path.join(data,'atalhos.json'),'utf8'))}catch{}
+      try{bindShortcuts(keys)}catch{}
+    }
   }).catch(e=>{
     if(preview)console.error(e)
     else dialog.showErrorBox('Não foi possível abrir o Resenhax',e.message)

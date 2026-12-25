@@ -6,6 +6,7 @@ import '@fontsource-variable/inter'
 import '@fontsource-variable/plus-jakarta-sans'
 import './style.css'
 import { api, AeroBackdrop, Avatar, Brand, Icon, Modal, ThemeToggle, upsert } from './common'
+import {WatchTogether} from './WatchTogether'
 import { useTheme } from './theme'
 import { Login, Profile } from './Profile'
 import { Chat } from './Chat'
@@ -54,14 +55,14 @@ function Invite({close,state,inCall}) {
         <Power/>{vpn?'Parar hospedagem':'Hospedar via Radmin'}</button>
     </div>}
     {error && <p className="error">{error}</p>}
-    {vpn ? <p>Envie um convite por amigo. Ele deve colá-lo em <b>Entrar via Radmin</b> no aplicativo.</p> :
-      local ? <><p>Para testar só neste PC, abra este endereço numa janela anônima e use o código ao criar a conta.</p><code>{location.origin}</code></> :
+    {vpn ? <p>Envie este convite ao grupo. Cada amigo deve colá-lo em <b>Entrar via Radmin</b> no aplicativo.</p> :
+      local ? <><p>Para testar só neste PC, abra este endereço numa janela anônima e use o código ao entrar com um apelido.</p><code>{location.origin}</code></> :
         <p>Envie o link em particular a quem você quer convidar.</p>}
-    <p>O convite vale por 24 horas e só pode ser usado uma vez.</p>
+    <p>O convite pode ser usado por vários amigos durante 30 dias.</p>
     {text && <CopyLink key={text} value={text} label="Convite"/>}
     <button className={'btn '+(text || (canHost && !vpn)?'secondary':'primary')} disabled={pending} onClick={generate}>
       <UserRoundPlus/>{text?'Gerar outro convite':vpn?'Gerar convite Radmin':local?'Gerar código':'Gerar link'}</button>
-    {address && <details className="address"><summary>Já tem conta? Endereço para voltar</summary>
+    {address && <details className="address"><summary>Endereço para voltar</summary>
       <CopyLink value={address} label="Endereço para voltar"/></details>}
   </Modal>
 }
@@ -95,6 +96,7 @@ function Room({state,refresh,theme,toggleTheme}) {
   const [deletingBusy,setDeletingBusy]=useState(false)
   const [deleteError,setDeleteError]=useState('')
   const [notice,tell]=useState('')
+  const [watch,setWatch]=useState(null)
   const [themePicker,setThemePicker]=useState(false)
   const [palette,setPalette]=useState(()=>{try{return localStorage.getItem('resenhax-palette') || 'aero'}catch{return 'aero'}})
   const [nav,showNav]=useState(false)
@@ -123,6 +125,7 @@ function Room({state,refresh,theme,toggleTheme}) {
         if(data.type==='channels')setChannels(data.channels)
         if(data.type==='member')setMembers(prev=>upsert(prev,data.user))
         if(data.type==='presence')presence(data.online)
+        if(data.type==='watch')setWatch({channel:data.channel,state:data.state?{...data.state,updated:Date.now()}:null})
         if(data.type==='message' && data.fresh && data.message.channel!==selected.current)
           mark(prev=>prev.includes(data.message.channel)?prev:[...prev,data.message.channel])
         receive.current?.(data)
@@ -196,7 +199,7 @@ function Room({state,refresh,theme,toggleTheme}) {
       {!!me.owner && <button className="invite btn secondary" onClick={invite}><UserRoundPlus/>Convidar amigos</button>}
       <div className="account">
         <button className="person" onClick={()=>open('profile')}><Avatar user={me} online={connected} size={38}/>
-          <span className="names"><b>{me.name}</b><small>@{me.username}</small></span></button>
+          <span className="names"><b>{me.name}</b><small>{me.bio || 'Na resenha'}</small></span></button>
         <Icon label="Editar perfil" onClick={()=>open('profile')}><Settings/></Icon>
       </div>
     </aside>
@@ -212,14 +215,15 @@ function Room({state,refresh,theme,toggleTheme}) {
       </header>
       {!connected && <div className="reconnect"><WifiOff/>Reconectando ao servidor…</div>}
       <CallPanel call={call} people={people}/>
+      {call.room && <WatchTogether channel={call.channel} state={watch?.channel===call.channel.id?watch.state:null} send={send}/>}
       <Chat key={channel.id} channel={channel} people={people} me={me} search={search} reset={()=>query('')}
         online={connected} receive={receive} send={send} invite={invite} firstVoice={channels.find(c=>c.kind==='voice')}
         call={call} report={report} onUser={onUser}/>
     </div>
     {roster && <aside className="members">
-      <div className="member-head"><b>Membros</b><span>{members.length}</span><Icon label="Fechar membros" onClick={()=>showRoster(false)}><X/></Icon></div>
+      <div className="member-head"><b>Membros</b><span>{peers.length}</span><Icon label="Fechar membros" onClick={()=>showRoster(false)}><X/></Icon></div>
       <div className="inside">
-        {[true,false].map(active=>{
+        {[true].map(active=>{
           const list=members.filter(p=>!!status[p.id]===active)
           if(!list.length)return null
           return <div key={String(active)}><div className="heading">{active?'Online':'Offline'} — {list.length}</div>{list.map(p=>profileButton(p,active))}</div>
@@ -241,7 +245,7 @@ function Room({state,refresh,theme,toggleTheme}) {
     {modal==='invite' && <Invite state={state} inCall={!!call.channel} close={close}/>}
     {modal==='member' && details && <Modal title="Perfil" close={close} cls={'detail profile-color-'+(details.color || 'azul')}>
       <Avatar user={details} size={128} online={!!status[detail]}/>
-      <h2>{details.name}</h2><small>@{details.username}</small><p>{details.bio || (status[detail]?'Online':'Offline')}</p>
+      <h2>{details.name}</h2><p>{details.bio || (status[detail]?'Online':'Offline')}</p>
     </Modal>}
     {['text','voice'].includes(modal) && <NewChannel close={close} kind={modal} change={change}/>}
     {notice && <div className="toast" role="status">{notice}<Icon label="Fechar aviso" onClick={()=>tell('')}><X/></Icon></div>}
@@ -272,7 +276,7 @@ function ScreenChoice() {
     setScreens(null)
   }
   return <Modal title="Compartilhar tela" close={()=>choose(null)} cls="screen-choice">
-    <p>Tudo o que estiver visível na tela escolhida será transmitido, inclusive notificações. O áudio do computador ficará de fora.</p>
+    <p>Escolha uma tela ou janela. O áudio do computador será incluído quando essa opção estiver ativada na chamada.</p>
     <div className="screen-options">
       {screens.map(screen=><button className="btn secondary" key={screen.id} onClick={()=>choose(screen.id)}><Monitor/>{screen.label}</button>)}
     </div>

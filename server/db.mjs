@@ -1,10 +1,8 @@
 import { DatabaseSync } from 'node:sqlite'
-import { randomBytes, createHash, scrypt, timingSafeEqual } from 'node:crypto'
-import { promisify } from 'node:util'
+import { randomBytes, createHash, timingSafeEqual } from 'node:crypto'
 import jpeg from 'jpeg-js'
 import { getPreset } from './avatar-presets.mjs'
 
-const derive = promisify(scrypt)
 export const random = (n = 32) => randomBytes(n).toString('base64url')
 export const digest = (text) => createHash('sha256').update(text).digest('hex')
 export function ensure(condition, message, status = 400) {
@@ -18,9 +16,6 @@ export function field(value, min, max, label) {
 }
 export function name(value) {
   return field(value, 2, 28, 'O nome').replace(/\s+/gu, ' ')
-}
-export async function passwordHash(password, salt) {
-  return derive(password, salt, 32, { N:32768, r:8, p:3, maxmem:67108864 })
 }
 export function same(buffer, other) {
   return !!other && buffer.length === other.length && timingSafeEqual(buffer, other)
@@ -111,6 +106,15 @@ export function openDatabase(file) {
     db.exec('BEGIN IMMEDIATE')
     try { const result = fn(); db.exec('COMMIT'); return result }
     catch (err) { db.exec('ROLLBACK'); throw err }
+  }
+  db.exec("CREATE TABLE IF NOT EXISTS guest_devices (key TEXT PRIMARY KEY,user INTEGER NOT NULL REFERENCES users(id)); CREATE TABLE IF NOT EXISTS app_migrations (name TEXT PRIMARY KEY)")
+  if(!get("SELECT name FROM app_migrations WHERE name='guest-entry'")) {
+    if(!fresh && file && file!==':memory:') db.prepare('VACUUM INTO ?').run(file+'.before-guest-'+Date.now()+'.sqlite')
+    tx(()=>{
+      run("UPDATE users SET salt='',hash=X''")
+      run("DELETE FROM sessions")
+      run("INSERT INTO app_migrations(name) VALUES('guest-entry')")
+    })
   }
   const publicFields = 'id,username,name,owner,avatar,version,bio,color'
   const member = id => get('SELECT ' + publicFields + ' FROM users WHERE id=?', id)

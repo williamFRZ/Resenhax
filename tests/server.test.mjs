@@ -6,9 +6,13 @@ import { once } from 'node:events'
 import WebSocket from 'ws'
 import { serve } from '../server/app.mjs'
 import { TokenVerifier } from 'livekit-server-sdk'
+import {mkdir,mkdtemp,readdir} from 'node:fs/promises'
+import {resolve,join} from 'node:path'
+import {openDatabase} from '../server/db.mjs'
 
 const media = {url:'wss://rtc.example.org',key:'api',secret:randomBytes(32).toString('hex')}
-const password='teste-longo-12345'
+const ownerDevice='a'.repeat(64)
+const guestDevice=()=>randomBytes(32).toString('hex')
 async function start(t, options={}) {
   const s=await serve({port:0,file:':memory:',dist:'dist',media,...options})
   t.after(()=>s.close())
@@ -20,7 +24,7 @@ async function start(t, options={}) {
     const body=await r.json()
     return {body,status:r.status,cookie:r.headers.get('set-cookie')?.split(';')[0],headers:r.headers}
   }
-  const owner=await call('register',{username:'teste',password})
+  const owner=await call('enter',{name:'teste',device:ownerDevice})
   assert.equal(owner.status,200)
   return {s, call, owner, admin:(path,data)=>call(path,data,owner.cookie)}
 }
@@ -35,8 +39,9 @@ test('Conta e sessão protegidas, origem conferida e logout efetivo',async t=>{
   assert.equal((await call('photo/1')).status,401)
   assert.equal((await call('call',{channel:4})).status,401)
   assert.equal((await call('message',{channel:1,text:'fora'},owner.cookie,'https://example.net')).status,403)
-  assert.equal((await call('register',{username:'outro',password})).status,403)
-  assert.equal((await call('login',{username:'teste',password:'outro-teste-987'})).status,401)
+  assert.equal((await call('register',{})).status,410)
+  assert.equal((await call('login',{})).status,410)
+  assert.equal((await call('enter',{name:'outro',device:'inválido'})).status,400)
   const {body}=await admin('state')
   assert.equal(body.members.length,1)
   assert.ok(!('hash' in body.members[0]) && !('salt' in body.members[0]))
@@ -47,14 +52,14 @@ test('Conta e sessão protegidas, origem conferida e logout efetivo',async t=>{
   await admin('logout',{})
   assert.equal((await closed)[0],4001)
   assert.equal((await admin('messages?channel=1')).status,401)
-  assert.equal((await call('login',{username:'teste',password})).status,200)
+  assert.equal((await call('enter',{name:'teste',device:ownerDevice})).status,200)
 })
-test('Convite de uso único, permissões e perfil',async t=>{
+test('Convite reutilizável, permissões e perfil',async t=>{
   const {call,admin}=await start(t)
   const invite=(await admin('invite',{})).body.code
-  const attempt=username=>call('register',{username,password,invite})
+  const attempt=name=>call('enter',{name,device:guestDevice(),invite})
   const attempts=await Promise.all([attempt('amiga1'),attempt('amiga2')])
-  assert.deepEqual(attempts.map(a=>a.status).sort(),[200,403])
+  assert.deepEqual(attempts.map(a=>a.status).sort(),[200,200])
   const guest=(path,data)=>call(path,data,attempts.find(r=>r.status===200).cookie)
   assert.equal((await guest('invite',{})).status,403)
   assert.equal((await guest('channel',{name:'teste',kind:'text'})).status,403)
@@ -86,7 +91,7 @@ test('Canal de voz recebe concessão curta e limitada à sala solicitada',async 
 test('Galeria privada, publicação pelo administrador e remoção sincronizada',async t=>{
   const {call,admin,s}=await start(t)
   const invite=(await admin('invite',{})).body.code
-  const {cookie}=await call('register',{username:'convidado',password,invite})
+  const {cookie}=await call('enter',{name:'convidado',device:guestDevice(),invite})
   const guest=(path,data)=>call(path,data,cookie)
   const image='data:image/jpeg;base64,'+jpeg.encode({width:256,height:256,data:Buffer.alloc(256*256*4,140)}).data.toString('base64')
   const item={category:'meme',label:'Sextou',image}
@@ -117,7 +122,7 @@ test('Figurinhas preservam mensagens após liberar espaço e respeitam proprieda
   picture.data.fill(180)
   const image='data:image/png;base64,'+PNG.sync.write(picture).toString('base64')
   const invite=(await admin('invite',{})).body.code
-  const {cookie}=await call('register',{username:'amiga',password,invite})
+  const {cookie}=await call('enter',{name:'amiga',device:guestDevice(),invite})
   const guest=(path,data)=>call(path,data,cookie)
   const saved=await admin('stickers/save',{slot:0,image})
   assert.equal(saved.status,200)
@@ -141,7 +146,7 @@ test('Figurinhas preservam mensagens após liberar espaço e respeitam proprieda
 test('Exclusão de canais respeita permissões, histórico e mantém um canal de texto',async t=>{
   const {admin,call}=await start(t)
   const invite=(await admin('invite',{})).body.code
-  const {cookie}=await call('register',{username:'visita',password,invite})
+  const {cookie}=await call('enter',{name:'visita',device:guestDevice(),invite})
   const guest=(path,data)=>call(path,data,cookie)
   const channel=(await admin('channel',{kind:'text',name:'temporario'})).body.id
   await admin('message',{channel,text:'Conteúdo a apagar'})
@@ -158,7 +163,7 @@ test('Exclusão de canais respeita permissões, histórico e mantém um canal de
 test('Enquetes, perfil e imagens são sincronizados e validados',async t=>{
   const {s,admin,call}=await start(t)
   const invite=(await admin('invite',{})).body.code
-  const {cookie}=await call('register',{username:'visitante',password,invite})
+  const {cookie}=await call('enter',{name:'visitante',device:guestDevice(),invite})
   const guest=(path,data)=>call(path,data,cookie)
   assert.equal((await admin('profile',{name:'Teste',bio:'Jogando',color:'verde'})).body.color,'verde')
   assert.equal((await admin('profile',{name:'Teste',bio:'Jogando',color:'invalida'})).status,400)
@@ -181,4 +186,86 @@ test('Enquetes, perfil e imagens são sincronizados e validados',async t=>{
   assert.equal((await admin('image/send',{channel:1,image:'data:image/gif;base64,YmFk'})).status,400)
   assert.equal((await admin('delete',{id:sent.body.id})).status,200)
   assert.equal((await fetch(s.origin+'/api/images/'+sent.body.id,{headers:{cookie}})).status,404)
+})
+
+test('Entrada com apelido, convite reutilizável e dispositivo persistente',async t=>{
+  const s=await serve({port:0,file:':memory:',dist:'dist'})
+  t.after(()=>s.close())
+  async function post(path,data,cookie='') {
+    const response=await fetch(s.origin+'/api/'+path,{method:'POST',headers:{origin:s.origin,cookie,'content-type':'application/json'},body:JSON.stringify(data)})
+    return {status:response.status,body:await response.json(),cookie:response.headers.get('set-cookie')?.split(';')[0]}
+  }
+  const device='a'.repeat(64)
+  const host=await post('enter',{name:'Dono',device})
+  assert.equal(host.status,200)
+  const invite=await post('invite',{},host.cookie)
+  const code=invite.body.code
+  for(const key of ['b','c']){
+    const guest=await post('enter',{name:'Visitante',device:key.repeat(64),invite:code})
+    assert.equal(guest.status,200)
+  }
+  const reenter=await post('enter',{name:'Dono de volta',device})
+  assert.equal(reenter.body.id,host.body.id)
+  const state=await(await fetch(s.origin+'/api/state',{headers:{cookie:reenter.cookie}})).json()
+  assert.equal(state.members.length,3)
+})
+
+test('Assistir juntos sincroniza estado só dentro da sala de voz',async t=>{
+  const {s,owner}=await start(t)
+  const ws=new WebSocket(s.origin.replace('http','ws')+'/events',{headers:{Cookie:owner.cookie,Origin:s.origin}})
+  t.after(()=>ws.close())
+  await once(ws,'open')
+  const outsider=new WebSocket(s.origin.replace('http','ws')+'/events',{headers:{Cookie:owner.cookie,Origin:s.origin}})
+  t.after(()=>outsider.close())
+  let leaks=0
+  outsider.on('message',raw=>{if(JSON.parse(raw.toString()).type==='watch')leaks++})
+  await once(outsider,'open')
+  const next=()=>new Promise(resolve=>{
+    const listener=raw=>{
+      const event=JSON.parse(raw.toString())
+      if(event.type==='watch'){ws.off('message',listener);resolve(event)}
+    }
+    ws.on('message',listener)
+  })
+  let response=next()
+  ws.send(JSON.stringify({type:'voice',channel:4,muted:true}))
+  assert.equal((await response).state,null)
+  response=next()
+  ws.send(JSON.stringify({type:'watch',channel:4,action:'load',video:'abcdefghijk'}))
+  assert.equal((await response).state.video,'abcdefghijk')
+  response=next()
+  ws.send(JSON.stringify({type:'watch',channel:4,action:'seek',time:42}))
+  assert.equal((await response).state.time,42)
+  response=next()
+  ws.send(JSON.stringify({type:'watch',channel:4,action:'play'}))
+  assert.equal((await response).state.playing,true)
+  const pong=once(outsider,'pong');outsider.ping();await pong
+  assert.equal(leaks,0)
+  const snapshot=new Promise(resolve=>outsider.on('message',raw=>{const message=JSON.parse(raw.toString());if(message.type==='watch')resolve(message)}))
+  outsider.send(JSON.stringify({type:'voice',channel:4,muted:true}))
+  const joined=await snapshot
+  assert.equal(joined.state.video,'abcdefghijk')
+  assert.equal(joined.state.playing,true)
+  assert.ok(joined.state.time>=42)
+})
+
+test('Migração desativa credenciais antigas, guarda backup e preserva autores',async()=>{
+  await mkdir(resolve('test-results'),{recursive:true})
+  const folder=await mkdtemp(resolve('test-results','guest-migration-'))
+  const file=join(folder,'legacy.sqlite')
+  let db=openDatabase(file)
+  db.run("INSERT INTO users(username,name,salt,hash,owner) VALUES('antigo','Autor anterior','salt',X'616263',1)")
+  db.run("INSERT INTO sessions VALUES('sessao-antiga',1,?)",Date.now()+86400000)
+  db.run("INSERT INTO messages(channel,author,text,sent) VALUES(1,1,'Histórico anterior',?)",Date.now())
+  db.run("DELETE FROM app_migrations WHERE name='guest-entry'")
+  db.close()
+  db=openDatabase(file)
+  try{
+    assert.equal(db.get('SELECT length(hash) AS size FROM users WHERE id=1').size,0)
+    assert.equal(db.get('SELECT count(*) AS size FROM sessions').size,0)
+    assert.equal(db.history(1,Number.MAX_SAFE_INTEGER,'')[0].author,1)
+  }finally{db.close()}
+  assert.equal((await readdir(folder)).filter(name=>name.includes('.before-guest-')).length,1)
+  db=openDatabase(file);db.close()
+  assert.equal((await readdir(folder)).filter(name=>name.includes('.before-guest-')).length,1)
 })

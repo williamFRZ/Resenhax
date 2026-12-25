@@ -20,18 +20,18 @@ async function join(user,invite='') {
   await p.goto(app.origin+(invite?'#convite='+invite:''))
   await p.locator('.login-form').waitFor()
   assert.equal(await p.title(),'Resenhax')
+  await p.fill('[name=name]',user)
+  await p.locator('form .primary').click()
+  await p.locator('.account').waitFor()
   if (!invite) {
-    await shot(p,'resenhax-login')
+    await click(p,'Editar perfil')
     await click(p,'Alterar foto de perfil')
     const picker=p.getByRole('dialog',{name:'Foto de perfil'})
     assert.equal(await picker.locator('input[type=file]').count(),0)
     await click(p,'FrEZ')
     await click(p,'Usar esta foto')
+    await click(p,'Salvar alterações')
   }
-  await p.fill('[name=username]',user)
-  await p.fill('[name=password]','somente-para-teste')
-  await p.locator('form .primary').click()
-  await p.locator('.account').waitFor()
   return p
 }
 async function edit(p){

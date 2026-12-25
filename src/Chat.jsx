@@ -47,7 +47,7 @@ function Message({msg,me,person,people,answer,short,reply,report,onUser}) {
       </div>
     </div>
     {mode!=='edit' && <div className="tools">
-      <Icon label="Reagir" onClick={()=>setMode('react')}><SmilePlus/></Icon>
+      <>{msg.sticker && <Icon label="Salvar figurinha" onClick={async()=>{try{await api('stickers/copy',{id:msg.sticker});report('Figurinha salva.')}catch(e){report(e.message)}}}><Sticker/></Icon>}</><Icon label="Reagir" onClick={()=>setMode('react')}><SmilePlus/></Icon>
       <Icon label="Responder" onClick={()=>reply(msg)}><Reply/></Icon>
       {mine && !msg.sticker && !msg.image && !msg.poll && <Icon label="Editar" onClick={()=>{write(msg.text);setMode('edit')}}><Pencil/></Icon>}
       {(mine || !!me.owner) && <Icon label="Excluir" className="danger" onClick={()=>setMode('delete')}><Trash2/></Icon>}

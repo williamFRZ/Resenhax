@@ -325,3 +325,13 @@ dialog.sticker-dialog { width: min(500px,94vw); }
 .poll button { display: flex; justify-content: space-between; gap: 12px; text-align: left; padding: 9px; border: 1px solid var(--border); border-radius: 9px; background: var(--glass-btn); }
 .poll button.voted { border-color: var(--accent); background: var(--glass-active); }
 .poll small { white-space: nowrap; }
+
+.tile.share { aspect-ratio: 16/9; height: auto !important; min-height: 0; flex: 0 0 100%; }
+.tile.share:fullscreen { width: 100vw; height: 100vh !important; aspect-ratio: auto; background: #040d18; border: 0; border-radius: 0; }
+.share-actions { position: absolute; top: 6px; right: 6px; display: flex; z-index: 2; background: var(--glass-bar); border-radius: 10px; }
+.peer-mute { position: absolute; top: 38px; right: 6px; z-index: 2; background: var(--glass-btn); border-radius: 8px; padding: 3px 7px; font-size: 11px; }
+
+.watch-together { padding: 8px var(--pad); max-height: 45vh; overflow: auto; flex: none; background: var(--glass-bar); }
+.watch-together iframe { width: 100%; aspect-ratio: 16/9; max-height: 300px; border: 0; border-radius: 12px; margin-top: 8px; }
+.watch-together .row { gap: 8px; }
+.watch-together input { min-width: 0; }

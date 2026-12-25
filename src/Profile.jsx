@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react'
-import { AtSign, LockKeyhole, Eye, EyeOff, Camera, ArrowRight, Monitor, Globe, LogOut, KeyRound, Check } from 'lucide-react'
-import { api, Avatar, Brand, Icon, Modal, ThemeToggle } from './common'
+import { Camera, LogOut, Check } from 'lucide-react'
+import { api, Avatar, Brand, Modal, ThemeToggle } from './common'
 import { defaultAvatar, getPreset, presets, sadAvatar } from '../server/avatar-presets.mjs'
 
 function PhotoEditor({user,photo,save,close}) {
@@ -88,10 +88,10 @@ export function Profile({ user, close, updated, logout, report }) {
       <label>Nome de exibição<input name="name" required minLength={2} maxLength={28} defaultValue={user.name}/></label>
       <label>Status<input name="bio" placeholder="O que está jogando?" maxLength={80} defaultValue={user.bio}/></label>
       <label>Cor do perfil<select name="color" defaultValue={user.color || 'azul'}>{[['azul','Azul'],['verde','Verde'],['roxo','Roxo'],['rosa','Rosa'],['laranja','Laranja']].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
-      <small>Seu login continua sendo @{user.username}.</small>
+      <small>Seu apelido aparece para quem está na resenha.</small>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary" disabled={busy}>Salvar alterações</button>
-      <button className="btn danger ghost" type="button" onClick={logout} disabled={busy}><LogOut/>Sair da conta</button>
+      <button className="btn danger ghost" type="button" onClick={logout} disabled={busy}><LogOut/>Sair</button>
     </form>
   </Modal>
 }
@@ -118,54 +118,32 @@ function SwitchServer({local, close}) {
     </form></Modal>
 }
 export function Login({state,refresh,theme,toggleTheme}) {
-  const [switching,setSwitch] = useState(false)
-  const code = new URLSearchParams(location.hash.slice(1)).get('convite') || ''
-  const [register,setRegister] = useState(state.first || !!code)
-  const [visible,show] = useState(false)
-  const [photo,setPhoto] = useState(0)
-  const [error,setError] = useState('')
-  const [busy,setBusy] = useState(false)
-  const needsCode = register && (!state.first || !state.local)
-  async function submit(e) {
+  const [switching,setSwitch]=useState(false)
+  const [error,setError]=useState('')
+  const [busy,setBusy]=useState(false)
+  async function enter(e) {
     e.preventDefault()
-    if (busy) return
-    setBusy(true); setError('')
-    const form = Object.fromEntries(new FormData(e.target))
+    if(busy)return
+    setBusy(true);setError('')
+    const form=new FormData(e.currentTarget)
     try {
-      await api(register?'register':'login', { ...form, avatar:photo })
-      history.replaceState(null,'','/')
-      await refresh()
-    } catch(e) {setError(e.message)} finally {setBusy(false)}
+      let device=window.brasa?.deviceKey ? await window.brasa.deviceKey() : localStorage.getItem('resenhax-device')
+      if(!device){device=crypto.randomUUID().replaceAll('-','')+crypto.randomUUID().replaceAll('-','');localStorage.setItem('resenhax-device',device)}
+      await api('enter',{name:form.get('name'),device,invite:form.get('invite') || new URLSearchParams(location.hash.slice(1)).get('convite') || ''})
+      localStorage.setItem('resenhax-nickname',form.get('name'))
+      history.replaceState(null,'','/');await refresh()
+    }catch(e){setError(e.message)}finally{setBusy(false)}
   }
-  return <main className="login">
-    <div className="landscape"><Brand/></div>
-    <div className="login-form">
-      <div className="login-theme"><ThemeToggle theme={theme} onToggle={toggleTheme} labeled/></div>
-      <section>
-        <Brand/>
-        <div className="eyebrow"><LockKeyhole/>{state.title}</div>
-        <h1>{register?'Crie sua conta':'Boas-vindas de volta'}</h1>
-        <p>{register ? state.first ? 'A primeira conta administra este servidor.' : 'Use o convite que você recebeu para entrar.' : 'Entre para conversar com a galera.'}</p>
-        {register && <Photo photo={photo} save={setPhoto}/>}
-        <form className="stack" onSubmit={submit}>
-          <label>Usuário<span className="field"><AtSign/>
-            <input name="username" required placeholder="seu.apelido" autoComplete="username" minLength="3" maxLength="24" spellCheck="false"/>
-          </span></label>
-          <label>Senha<span className="field"><LockKeyhole/>
-            <input name="password" required type={visible?'text':'password'} placeholder={register?'No mínimo 10 caracteres':'Digite sua senha'} autoComplete={register?'new-password':'current-password'} minLength="10" maxLength="128"/>
-            <Icon className="eye" label={visible?'Ocultar senha':'Mostrar senha'} onClick={()=>show(!visible)}>{visible?<EyeOff/>:<Eye/>}</Icon>
-          </span></label>
-          {needsCode && <label>{state.first?'Código de configuração':'Código do convite'}<span className="field"><KeyRound/>
-            <input name="invite" required placeholder={state.first?'Código do administrador':'Cole seu código'} defaultValue={code} autoComplete="off"/>
-          </span></label>}
-          {error && <p className="error" role="alert">{error}</p>}
-          <button className="btn primary" disabled={busy}>{busy?'Aguarde…':register?'Criar conta':'Entrar'}<ArrowRight/></button>
-        </form>
-        {!state.first && <div className="switch">{register?'Já tem conta?':'Recebeu um convite?'} <button type="button" onClick={()=>{setRegister(!register); setError(''); show(false)}}>{register?'Entrar':'Criar conta'}</button></div>}
-        <div className="server-hint">{state.local?<Monitor/>:<Globe/>}{state.vpn?'Radmin VPN · '+location.hostname:state.local?'Servidor local · neste computador':location.hostname}
-        {window.brasa?.change && <button className="server-change" onClick={()=>setSwitch(true)} title="Trocar servidor" aria-label="Trocar servidor">{state.local?'Entrar via Radmin ou trocar servidor':'Trocar servidor'}</button>}</div>
-        {switching && <SwitchServer local={state.local} close={()=>setSwitch(false)}/>} 
-      </section>
-    </div>
-  </main>
+  return <main className="login"><div className="landscape"><Brand/></div><div className="login-form">
+    <div className="login-theme"><ThemeToggle theme={theme} onToggle={toggleTheme} labeled/></div>
+    <section><Brand/><div className="eyebrow">{state.title}</div><h1>Entre na resenha</h1>
+      <form className="stack" onSubmit={enter}>
+        <label>Apelido<input name="name" autoComplete="nickname" required minLength={2} maxLength={28} defaultValue={localStorage.getItem('resenhax-nickname') || ''}/></label>
+        {!state.local && <label>Convite do grupo<input name="invite" defaultValue={new URLSearchParams(location.hash.slice(1)).get('convite') || ''}/></label>}
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="btn primary" disabled={busy}>{busy?'Entrando…':'Entrar'}</button>
+      </form>
+      {window.brasa?.change && <button className="server-change" onClick={()=>setSwitch(true)}>Entrar via Radmin ou trocar servidor</button>}
+      {switching && <SwitchServer local={state.local} close={()=>setSwitch(false)}/>}
+    </section></div></main>
 }

@@ -1,10 +1,10 @@
-import { random, digest, ensure, field, name, passwordHash, same, picture } from './db.mjs'
+import { random, digest, ensure, field, name, same, picture } from './db.mjs'
 
 const DAY = 86400000
 
 export function accounts(db, { local, bootstrap, title }) {
   const cookieName = local ? 'brasa' : '__Host-brasa'
-  const first = () => !db.get('SELECT id FROM users LIMIT 1')
+  const first = () => !db.get('SELECT key FROM guest_devices LIMIT 1')
   const info = () => ({ first:first(), local, title })
   function session(request) {
     const item = (request.headers.cookie || '').split(';').map(c => c.trim())
@@ -16,40 +16,28 @@ export function accounts(db, { local, bootstrap, title }) {
     response.setHeader('Set-Cookie', cookieName + '=' + token +
       '; HttpOnly; SameSite=Strict; Path=/; Max-Age=' + seconds + (local ? '' : '; Secure'))
   }
-  async function authenticate(action, body, res, old) {
-    const username = field(body.username, 3, 24, 'O usuário').toLowerCase()
-    ensure(/^[a-z0-9._-]+$/.test(username), 'Use letras sem acento, números, ponto, hífen ou sublinhado no usuário.')
-    const pass = body.password
-    ensure(typeof pass === 'string' && pass.length >= 10 && pass.length <= 128, 'A senha precisa ter de 10 a 128 caracteres.')
-    let id
-    if (action === '/api/register') {
-      const display = name(body.name || username)
-      const [avatar, image] = picture(body.avatar ?? 0)
-      const code = typeof body.invite === 'string' ? body.invite.trim() : ''
-      const salt = random(16)
-      const hash = await passwordHash(pass, salt)
-      id = db.tx(() => {
-        const owner = first()
-        if (owner) {
-          ensure(local || same(Buffer.from(digest(code)), Buffer.from(digest(bootstrap))), 'Código de configuração inválido.', 403)
-        } else {
-          const used = db.run('DELETE FROM invites WHERE hash=? AND expires>?', digest(code), Date.now())
-          ensure(used.changes === 1, 'Convite inválido, expirado ou já usado.', 403)
-        }
-        ensure(!db.get('SELECT id FROM users WHERE username=?', username), 'Esse usuário já existe. Escolha outro.', 409)
-        return db.run('INSERT INTO users(username,name,salt,hash,owner,avatar,image) VALUES(?,?,?,?,?,?,?)',
-          username, display, salt, hash, Number(owner), avatar, image).lastInsertRowid
+  async function enter(body,res,old,host) {
+    const display=name(body.name)
+    ensure(typeof body.device==='string' && /^[a-zA-Z0-9_-]{32,100}$/.test(body.device),'Identidade do dispositivo inválida.')
+    const key=digest(body.device)
+    let id=db.get('SELECT user FROM guest_devices WHERE key=?',key)?.user
+    if(!id) {
+      const code=typeof body.invite==='string'?body.invite:''
+      const setup=!db.get('SELECT key FROM guest_devices LIMIT 1') && !!bootstrap && same(Buffer.from(digest(code)),Buffer.from(digest(bootstrap)))
+      ensure(host || setup ||
+        db.get('SELECT hash FROM invites WHERE hash=? AND expires>?',digest(code),Date.now()),'Use o convite do grupo.',403)
+      id=db.tx(()=>{
+        const owner=host ? !db.get('SELECT user FROM guest_devices g JOIN users u ON u.id=g.user WHERE u.owner=1') : setup
+        if(owner) db.run('UPDATE users SET owner=0')
+        const id=db.run("INSERT INTO users(username,name,salt,hash,owner) VALUES(?,?,?,X'',?)",'guest-'+random(12),display,'',Number(owner)).lastInsertRowid
+        db.run('INSERT INTO guest_devices(key,user) VALUES(?,?)',key,id)
+        return id
       })
-    } else {
-      const user = db.get('SELECT * FROM users WHERE username=?', username)
-      const check = await passwordHash(pass, user?.salt || random(16))
-      ensure(same(check, user?.hash), 'Usuário ou senha incorretos.', 401)
-      id = user.id
-    }
-    const token = random()
-    if (old) db.run('DELETE FROM sessions WHERE hash=?', old.hash)
-    db.run('INSERT INTO sessions VALUES(?,?,?)', digest(token), id, Date.now() + 7 * DAY)
-    cookie(res, token, 604800)
+    } else db.run('UPDATE users SET name=? WHERE id=?',display,id)
+    const token=random()
+    if(old) db.run('DELETE FROM sessions WHERE hash=?',old.hash)
+    db.run('INSERT INTO sessions VALUES(?,?,?)',digest(token),id,Date.now()+365*DAY)
+    cookie(res,token,365*86400)
     return db.member(id)
   }
   function update(user, body) {
@@ -74,7 +62,7 @@ export function accounts(db, { local, bootstrap, title }) {
   }
   function invite() {
     const code = random(18)
-    const expires = Date.now() + DAY
+    const expires = Date.now() + 30*DAY
     db.run('INSERT INTO invites VALUES(?,?)', digest(code), expires)
     return { code, expires }
   }
@@ -82,5 +70,5 @@ export function accounts(db, { local, bootstrap, title }) {
     db.run('DELETE FROM sessions WHERE hash=?', s.hash)
     cookie(res, '', 0)
   }
-  return { info, session, authenticate, update, invite, logout }
+  return { info, session, enter, update, invite, logout }
 }

@@ -11,18 +11,18 @@ O PC anfitrião executa o chat e o servidor de mídia. Todos usam o pacote do Wi
 
 ## 2. No PC anfitrião
 
-1. Use a conta de administrador local ou faça o primeiro cadastro. Escolha foto, usuário e senha. Se estiver conectado a outro servidor, use **Ctrl+Shift+L** para voltar ao local.
-2. Fora de uma chamada, abra **Convidar amigos → Hospedar via Radmin**. Aguarde o recarregamento. O indicador na barra lateral passa de **Local** para **Radmin**.
-3. Clique em **Gerar convite Radmin → Copiar**. Envie em particular a uma pessoa. Para a próxima, use **Gerar outro convite**. Cada convite permite uma conta em até 24 horas. O endereço sem código, em **Já tem conta? Endereço para voltar**, serve para quem já se cadastrou.
-4. Para desligar, saia da chamada e use **Convidar amigos → Parar hospedagem**. Sair da conta do administrador local ou fechar o app também interrompe o serviço. Ao reabrir, ative a hospedagem novamente. Os usuários e o histórico continuam no PC anfitrião.
+1. Entre com seu apelido no PC anfitrião. O primeiro dispositivo local passa a administrar a comunidade. Se estiver conectado a outro servidor, use **Ctrl+Shift+L** para voltar ao local.
+2. Fora de uma chamada, abra **Convidar amigos → Hospedar via Radmin**. Aguarde o recarregamento. A opção passa a mostrar a hospedagem ativa.
+3. Clique em **Gerar convite Radmin → Copiar**. Envie o mesmo convite em particular ao grupo. Ele permite vários acessos durante 30 dias. O endereço sem código, em **Endereço para voltar**, serve para quem já entrou neste dispositivo.
+4. Para desligar, saia da chamada e use **Convidar amigos → Parar hospedagem**. Sair no PC anfitrião ou fechar o app também interrompe o serviço. Ao reabrir, ative a hospedagem novamente. Os usuários e o histórico continuam no PC anfitrião.
 
-A hospedagem disponibiliza a comunidade local existente. Os convidados cadastrados verão os canais, as mensagens antigas e os perfis. A senha da rede e a senha de cada conta são independentes. Só aceite membros de confiança.
+A hospedagem disponibiliza a comunidade local existente. Os convidados cadastrados verão os canais, as mensagens antigas e os perfis. A senha da rede Radmin continua necessária. O aplicativo pede apenas o apelido e identifica cada instalação. Só aceite membros de confiança.
 
 ## 3. No PC de cada amigo
 
-1. Entre na mesma rede no Radmin. Na tela inicial do app, clique em **Entrar via Radmin ou trocar servidor**. Se já estiver dentro de outra conta, use a engrenagem e **Sair da conta**. Não é necessário criar uma conta local para ser convidado.
+1. Entre na mesma rede no Radmin. Na tela inicial do app, clique em **Entrar via Radmin ou trocar servidor**. Se já estiver em outro servidor, use a engrenagem e **Sair**.
 2. Cole o convite inteiro, que começa com `wecall://`, e clique em **Conectar**. Compare o IP mostrado com o do anfitrião no Radmin. Confirme com ele a identidade exibida se tiver dúvidas. Este convite é para colar no app, não em um navegador.
-3. No primeiro acesso, escolha sua foto e crie usuário e senha. O código vem preenchido. Se já tiver conta, use **Entrar**. Em aberturas seguintes o app tenta reconectar. A sessão dura até sete dias. Se voltar ao modo local, peça o **Endereço para voltar** e entre com seu usuário anterior.
+3. No primeiro acesso, informe seu apelido. O convite vem preenchido. Em aberturas seguintes o app tenta reconectar. A sessão dura até 365 dias. Se voltar ao modo local, peça o **Endereço para voltar** e entre novamente com seu apelido. O mesmo dispositivo recupera o perfil e as figurinhas.
 
 ## 4. Teste de cinco minutos com duas pessoas
 
@@ -31,11 +31,11 @@ A hospedagem disponibiliza a comunidade local existente. Os convidados cadastrad
 | Escrevam em **#geral** | Os dois veem a mensagem e aparecem online. |
 | Cliquem em **Fogueira** | A chamada mostra duas pessoas. Microfone e câmera começam desligados. |
 | Cliquem em **Ativar microfone** e autorizem | Cada um escuta o outro. Usem fones. **Ctrl+Shift+M** alterna o microfone se o atalho estiver livre. |
-| Um participante clica em **Compartilhar tela** | Escolha um monitor na confirmação. O outro pode ampliar a chamada com duplo clique no vídeo. |
+| Um participante clica em **Compartilhar tela** | Escolha um monitor na confirmação. O outro pode abrir a transmissão em tela cheia pelo botão ou duplo clique no vídeo. |
 | Cliquem em **Parar de compartilhar** e troquem de papel | A transmissão anterior desaparece e a conversa continua. |
-| O anfitrião para e reativa a hospedagem | O amigo reconecta sem criar outra conta. Se necessário, use o endereço para voltar. |
+| O anfitrião para e reativa a hospedagem | O amigo reconecta com a identidade do mesmo dispositivo. Se necessário, use o endereço para voltar. |
 
-A transmissão mostra o monitor inteiro, incluindo notificações. Feche dados sensíveis antes de começar. O áudio do jogo não é capturado. A voz continua pelo microfone. A meta de transmissão é 1280 × 720 a 15 quadros/s, com até 1,5 Mb/s de vídeo por destinatário. A qualidade real se adapta à rede. Com nove espectadores, planeje até 13,5 Mb/s de upload do anfitrião para uma tela nessa taxa, além de voz, câmeras e tráfego da VPN. Comecem com uma tela por vez.
+A transmissão mostra o monitor inteiro, incluindo notificações. Feche dados sensíveis antes de começar. Em **Áudio e transmissão**, marque o áudio do PC antes de iniciar a captura para enviar o som geral do computador. A escolha de áudio por aplicativo ainda está pendente. A meta máxima de transmissão é 3840 × 2160 a 30 quadros/s, com até 6 Mb/s de vídeo por destinatário. A qualidade real se adapta à fonte e à rede. Com nove espectadores, planeje até 54 Mb/s de upload do anfitrião para uma tela nessa taxa, além de voz, câmeras e tráfego da VPN. Comecem com uma tela por vez.
 
 ## 5. Se algo falhar
 
@@ -76,8 +76,8 @@ O script acrescenta permissões. Ele não remove permissões mais amplas que pos
 
 ## Dados e transição para a nuvem
 
-O anfitrião guarda contas, fotos, galeria, histórico e convites em `%APPDATA%\Brasa\brasa.sqlite`. Feche o app antes de copiar o banco para um backup privado. O arquivo `radmin-tls.json` na mesma pasta contém a chave particular do servidor. Nunca o envie aos convidados ou ao GitHub. Cada convite vincula o endereço à impressão SHA-256 do certificado. O app verifica IP, validade, assinatura e impressão em uma sessão isolada, sem instalar uma autoridade no Windows. A conexão não oferece criptografia ponta a ponta entre participantes.
+O anfitrião guarda identidades, fotos, galeria, histórico e convites em `%APPDATA%\Brasa\brasa.sqlite`. Feche o app antes de copiar o banco para um backup privado. O arquivo `radmin-tls.json` na mesma pasta contém a chave particular do servidor. Nunca o envie aos convidados ou ao GitHub. Cada convite vincula o endereço à impressão SHA-256 do certificado. O app verifica IP, validade, assinatura e impressão em uma sessão isolada, sem instalar uma autoridade no Windows. A conexão não oferece criptografia ponta a ponta entre participantes.
 
-Todos os membros cadastrados têm acesso à comunidade enquanto a alcançarem e possuírem uma sessão ou login válido. Não há painel de expulsão nesta versão. Ao retirar alguém, remova-o da rede privada, troque a senha da VPN, revise as regras do firewall e encerre a hospedagem se precisar suspender o acesso do grupo.
+Todos os membros cadastrados têm acesso à comunidade enquanto a alcançarem e possuírem uma sessão ou identidade válida no dispositivo. Não há painel de expulsão nesta versão. Ao retirar alguém, remova-o da rede privada, troque a senha da VPN, revise as regras do firewall e encerre a hospedagem se precisar suspender o acesso do grupo.
 
 Na migração futura, guarde o backup, siga a documentação de implantação da nuvem e valide a importação em uma cópia. Não existe sincronização automática do banco. O servidor na nuvem usa domínio HTTPS e credenciais próprias. O endereço da VPN deixa de ser necessário.

@@ -28,8 +28,7 @@ async function start(dir) {
   return {instance,data,page}
 }
 async function signup(p,name) {
-  await p.fill('[name=username]',name)
-  await p.fill('[name=password]','senha-somente-de-teste')
+  await p.fill('[name=name]',name)
   await p.locator('form .primary').click()
   await p.locator('.account').waitFor()
 }
@@ -97,7 +96,7 @@ try {
   await first.getByRole('dialog',{name:'Trocar de servidor?'}).getByRole('button',{name:'Conectar'}).click()
   assert.equal(await rejected,true)
   console.log('Identidade divergente rejeitada antes do cadastro OK')
-  await click(first,'Trocar servidor')
+  await click(first,'Entrar via Radmin ou trocar servidor')
   await first.fill('[name=address]',invite)
   const loaded=guest.instance.waitForEvent('window',{timeout:12000})
   await click(first,'Conectar')

@@ -1,15 +1,28 @@
 # Resenhax
 
-**Versão 0.3.4 para Windows x64.** O antigo WE: Call ERA agora é Resenhax. A pasta de dados continua a mesma para preservar contas, histórico e convites.
+## Prévia 0.4.0-beta.1 com entrada por apelido
+
+A entrada pede apenas o apelido. O dispositivo mantém sua identidade para recuperar perfil e figurinhas. A lista lateral mostra somente pessoas online. Na migração de dados antigos, o aplicativo cria uma cópia do banco com sufixo before-guest, desativa as senhas e solicita um novo apelido. Os autores anteriores são preservados no histórico.
+
+O convite aceita vários amigos por 30 dias. A chamada tem volume e mute individual, ocultar transmissão, mute separado do áudio de tela e tela cheia pelo botão ou duplo clique. Em **Áudio e transmissão**, escolha redução de ruído, efeito Rádio ou Robô e atalhos de microfone e áudio.
+
+A captura pode incluir o áudio geral do computador. O áudio isolado de jogo ou navegador ainda está pendente. **Assistir juntos** recebe um link do YouTube e sincroniza reprodução, pausa e mudança de tempo na sala. A reprodução real depende da disponibilidade para incorporação e da autorização do navegador.
+
+Use **Salvar figurinha** na mensagem para guardar uma figurinha de outra pessoa. Imagens e GIFs podem ser enviados pelo chat.
+
+O checklist de implementação e os pontos que exigem teste real estão em [Prévia 0.4](docs/PREVIA-0.4.md).
+
+
+**Prévia de desenvolvimento para Windows x64, após a versão 0.3.4.** O antigo WE: Call ERA agora é Resenhax. A pasta de dados continua a mesma para preservar histórico e convites.
 
 Aplicativo privado de mensagens, voz e vídeo em português. O pacote é para Windows x64 e foi pensado para um grupo de até dez amigos no Brasil. O aplicativo e o navegador compartilham a mesma interface. Cada instalação administra uma comunidade.
 
 ## Jogar com os amigos pelo Radmin VPN
 
 1. Entrem na mesma rede privada no Radmin VPN. Fechem a versão anterior e extraiam todo o ZIP da versão nova.
-2. O administrador local escolhe **Convidar amigos → Hospedar via Radmin → Gerar convite Radmin**. Envie um convite por amigo em particular. Mantenha o aplicativo e o PC ligados.
-3. Cada amigo escolhe **Entrar via Radmin ou trocar servidor** na tela inicial e cola o convite inteiro. Após confirmar o anfitrião, escolha um avatar e faça o cadastro com senha.
-4. Entrem em **Fogueira** e ativem os microfones. Usem **Compartilhar tela** para mostrar o monitor escolhido. O som do computador fica de fora.
+2. O administrador local escolhe **Convidar amigos → Hospedar via Radmin → Gerar convite Radmin**. Envie o convite reutilizável ao grupo em particular. Mantenha o aplicativo e o PC ligados.
+3. Cada amigo escolhe **Entrar via Radmin ou trocar servidor** na tela inicial e cola o convite inteiro. Após confirmar o anfitrião, informe seu apelido. A foto pode ser escolhida no perfil.
+4. Entrem em **Fogueira** e ativem os microfones. Usem **Compartilhar tela** para mostrar o monitor escolhido. Para incluir o áudio geral do PC, marque a opção em **Áudio e transmissão** antes de compartilhar.
 5. Para desligar, saia da chamada e clique em **Convidar amigos → Parar hospedagem**. Reative a hospedagem a cada abertura.
 
 Leia o [guia do Radmin](docs/RADMIN.md) antes de convidar pessoas. Ele explica como voltar sem um convite novo, testar com um amigo, limitar o firewall e preparar o backup. Os convidados têm acesso ao histórico da comunidade local. Distribua apenas o ZIP do aplicativo extraído de `release/`, nunca a pasta de dados do anfitrião.
@@ -17,15 +30,15 @@ Leia o [guia do Radmin](docs/RADMIN.md) antes de convidar pessoas. Ele explica c
 ## Abrir o aplicativo
 
 1. Extraia **Resenhax-Windows-x64.zip** por inteiro. Abra **Resenhax.exe** dentro da pasta extraída. Não é necessário instalar Node.js, Docker ou LiveKit para testar o pacote.
-2. Para testar no próprio PC, escolha um dos avatares da coleção, defina o usuário e crie uma senha de 10 a 128 caracteres. O primeiro cadastro administra esse servidor. Guarde a senha, pois ainda não há recuperação por e-mail.
+2. Para testar no próprio PC, entre com seu apelido. O primeiro dispositivo local administra esse servidor. Não existe cadastro com senha. A identidade é guardada neste dispositivo.
 3. Para trocar a foto, clique no seu nome no canto inferior esquerdo, escolha **Alterar foto** e selecione um avatar da coleção. Clique em **Usar esta foto** e finalize em **Salvar alterações**.
 4. Abra **#geral** e envie com Enter. Use Shift+Enter para pular linha. Passe o mouse sobre uma mensagem para responder, reagir ou editar. A busca filtra o canal atual.
-5. Clique na sala **Fogueira**. O microfone e a câmera começam desligados. Use os botões da chamada para ligá-los. No Windows, Ctrl+Shift+M alterna o microfone com o jogo em primeiro plano se o atalho estiver disponível. O compartilhamento de tela do aplicativo transmite o monitor escolhido sem o som do PC.
-6. Para simular a segunda pessoa, clique em **Convidar amigos** e gere um código. No mesmo computador, abra o endereço local indicado em uma janela anônima, clique em **Criar conta** e use outro nome e o código. Ele vale uma vez por 24 horas. Prefira fones para evitar eco.
+5. Clique na sala **Fogueira**. O microfone e a câmera começam desligados. Use os botões da chamada para ligá-los. No Windows, Ctrl+Shift+M alterna o microfone com o jogo em primeiro plano se o atalho estiver disponível. O compartilhamento transmite a tela ou janela escolhida. Ative a opção de áudio do PC antes da captura se desejar.
+6. Para simular a segunda pessoa, clique em **Convidar amigos** e gere um código. No mesmo computador, abra o endereço local indicado em uma janela anônima, entre com outro apelido. O convite vale para várias pessoas por 30 dias. Prefira fones para evitar eco.
 
 **Modo local** · O aplicativo inicia o servidor de chat e o LiveKit de teste no computador. O endereço indicado deixa de funcionar ao fechar o Resenhax e pode mudar a cada abertura. O histórico permanece no banco da pasta de dados da aplicação, em `%APPDATA%\Brasa\brasa.sqlite` no Windows. A conexão de controle usa 127.0.0.1. O LiveKit pode abrir uma porta de mídia TCP em todas as interfaces com autenticação própria. Não é preciso encaminhar portas do roteador para testar.
 
-**Com os amigos pela internet** · Após publicar uma instalação comum, escolha **Trocar servidor** na tela de entrada e cole o endereço HTTPS de confiança ou o convite. Se já estiver conectado, use o perfil para sair da conta. Também é possível usar o link em um navegador. Ctrl+Shift+L permite voltar ao servidor local no aplicativo. Os usuários e dados do teste local ficam separados dos da nuvem.
+**Com os amigos pela internet** · Após publicar uma instalação comum, escolha **Trocar servidor** na tela de entrada e cole o endereço HTTPS de confiança ou o convite. Se já estiver conectado, use o perfil para sair. Também é possível usar o link em um navegador. Ctrl+Shift+L permite voltar ao servidor local no aplicativo. Os usuários e dados do teste local ficam separados dos da nuvem.
 
 ## Avatares da turma
 
@@ -37,7 +50,7 @@ O administrador pode passar o mouse sobre um canal de texto ou sala de voz e cli
 
 ## Figurinhas
 
-No chat, clique em **Figurinhas** e escolha um dos 24 espaços para adicionar uma imagem PNG, JPG, WebP ou GIF de até 8 MB. O aplicativo transforma a imagem em uma figurinha quadrada e preserva a transparência. Em GIFs, usa o primeiro quadro. Clique em uma figurinha e depois em **Enviar figurinha**. Use **Remover** para liberar o espaço. As mensagens já enviadas permanecem no histórico. A coleção pertence à sua conta no servidor da comunidade.
+No chat, clique em **Figurinhas** e escolha um dos 24 espaços para adicionar uma imagem PNG, JPG, WebP ou GIF de até 8 MB. O aplicativo transforma a imagem em uma figurinha quadrada e preserva a transparência. Em GIFs, usa o primeiro quadro. Clique em uma figurinha e depois em **Enviar figurinha**. Use **Remover** para liberar o espaço. As mensagens já enviadas permanecem no histórico. A coleção pertence ao seu dispositivo no servidor da comunidade.
 
 ## Como funciona
 
@@ -46,12 +59,12 @@ No chat, clique em **Figurinhas** e escolha um dos 24 espaços para adicionar um
 | Aplicativo | Electron abre a interface do cliente, solicita permissões e gerencia o processo local de mídia. | [desktop/main.cjs](desktop/main.cjs) |
 | Interface | React, Vite, Lucide e fontes locais. O perfil e a sala usam a mesma representação da foto. | [src/Profile.jsx](src/Profile.jsx) e [src/main.jsx](src/main.jsx) |
 | Chat | Node.js, HTTP e WebSocket autenticado. Mensagens ficam gravadas antes de serem publicadas. Histórico em blocos de 60. | [server/app.mjs](server/app.mjs) e [server/realtime.mjs](server/realtime.mjs) |
-| Conta e fotos | SQLite, senhas com salt aleatório e scrypt, sessão por cookie HttpOnly e convite de uso único. Foto quadrada JPEG de 256 px recodificada no servidor. | [server/accounts.mjs](server/accounts.mjs) e [server/db.mjs](server/db.mjs) |
+| Identidade e fotos | SQLite, identidade por dispositivo, sessão por cookie HttpOnly e convite reutilizável. Foto quadrada JPEG de 256 px recodificada no servidor. | [server/accounts.mjs](server/accounts.mjs) e [server/db.mjs](server/db.mjs) |
 | Chamadas | O servidor concede acesso por sala. LiveKit encaminha as faixas WebRTC. O cliente publica áudio, vídeo e tela sob demanda. | [src/Call.jsx](src/Call.jsx) e [server/media.mjs](server/media.mjs) |
 | Radmin VPN | O anfitrião liga HTTPS e WSS com identidade vinculada ao convite. O LiveKit anuncia o endereço da interface virtual para mídia por UDP. | [server/radmin.mjs](server/radmin.mjs) e [guia](docs/RADMIN.md) |
 | Nuvem | Uma VM Linux executa app, Caddy e LiveKit. O volume do app guarda o banco. | [compose.yaml](compose.yaml) e [guia de implantação](deploy/README.md) |
 
-O desenho usa [Sharkord](https://github.com/Sharkord/sharkord) como referência para canais, [Atrium](https://github.com/atriumchat/atrium) para avatar e sessão e [Outpost](https://github.com/blindrun/outpost-chat) para a concessão por sala. O código da aplicação foi escrito para este projeto. As bibliotecas vêm dos seus pacotes oficiais. A solução segue as orientações de [armazenamento de senhas da OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html), [segurança do Electron](https://www.electronjs.org/docs/latest/tutorial/security) e [concessões do LiveKit](https://docs.livekit.io/frontends/reference/tokens-grants/). Não houve auditoria independente.
+O desenho usa [Sharkord](https://github.com/Sharkord/sharkord) como referência para canais, [Atrium](https://github.com/atriumchat/atrium) para avatar e sessão e [Outpost](https://github.com/blindrun/outpost-chat) para a concessão por sala. O código da aplicação foi escrito para este projeto. As bibliotecas vêm dos seus pacotes oficiais. A solução segue as orientações de [segurança do Electron](https://www.electronjs.org/docs/latest/tutorial/security) e [concessões do LiveKit](https://docs.livekit.io/frontends/reference/tokens-grants/). Não houve auditoria independente.
 
 ## Desenvolver no Windows
 
@@ -76,21 +89,22 @@ npm.cmd run test:media
 npm.cmd run test:desktop
 node tests/group.mjs
 node tests/gallery.mjs
+node tests/call-controls.mjs
 ```
 
 Com o adaptador Radmin ativo, use `npm.cmd run test:radmin`. O teste inicia temporariamente um anfitrião de teste na interface VPN. Não use o ambiente de testes para conversar com o grupo.
 
-- Os testes cobrem o adaptador Radmin, a validação do endereço e do certificado, autorização por canal, convite simultâneo de uso único, cookie seguro com a origem de nuvem, bloqueio de edição alheia e encerramento da sessão.
+- Nesta prévia, os testes locais cobrem o adaptador Radmin, a validação do endereço e do certificado, autorização por canal, convite simultâneo reutilizável, cookie seguro com a origem de nuvem, bloqueio de edição alheia e encerramento da sessão.
 - Com dois clientes isolados e dispositivos simulados, passaram o chat, atualização da foto em outro cliente, persistência, reações, busca e chamadas com áudio e vídeo nos dois sentidos. O teste mediu pacotes de áudio, quadros de vídeo decodificados e reprodução nos elementos da interface.
-- O teste de grupo isolou dez contas no mesmo PC. Cada uma reproduziu nove áudios, com nove clientes recebendo o vídeo de uma câmera simulada. Na janela de 1320 × 820, as dez pessoas ficaram visíveis na chamada ampliada. O teste não cobre dez câmeras ao mesmo tempo.
-- No Windows foram testados o executável extraído, o cadastro, o envio de mensagem, o ingresso na sala, a câmera e o microfone simulados e a reabertura com histórico. Os testes usam contas descartáveis e uma pasta separada.
-- O teste do Radmin usa dois aplicativos Electron isolados no mesmo PC. Verifica rejeição de uma identidade incorreta, cadastro, leitura do chat, bloqueio de controle do anfitrião por convidado, áudio simulado nos dois sentidos, compartilhamento de uma animação sintética nos dois sentidos, reconexão e fim da hospedagem. Não captura o monitor real.
+- O teste de grupo isolou dez dispositivos no mesmo PC. Cada uma reproduziu nove áudios, com nove clientes recebendo o vídeo de uma câmera simulada. Na janela de 1320 × 820, as dez pessoas ficaram visíveis na chamada ampliada. O teste não cobre dez câmeras ao mesmo tempo.
+- No Windows foram testados o executável extraído, o entrada por apelido, o envio de mensagem, o ingresso na sala, a câmera e o microfone simulados e a reabertura com histórico. Os testes usam identidades descartáveis e uma pasta separada.
+- A última execução completa do teste Radmin foi anterior a esta prévia. O novo teste ficou impedido por portas ocupadas pela instância em uso. O teste do Radmin usa dois aplicativos Electron isolados no mesmo PC. Verifica rejeição de uma identidade incorreta, entrada por apelido, leitura do chat, bloqueio de controle do anfitrião por convidado, áudio simulado nos dois sentidos, compartilhamento de uma animação sintética nos dois sentidos, reconexão e fim da hospedagem. Não captura o monitor real.
 - O Compose foi validado com `docker compose config --quiet`. O servidor de mídia leu os parâmetros de portas. Não houve implantação externa nem teste prolongado de carga, de periféricos reais, de captura do monitor ou de chamadas entre redes diferentes.
 
 ## Limites da primeira versão
 
-- Todos os membros da comunidade podem ver os canais, o histórico e os perfis. Não há mensagem direta, salas com acesso por cargo, bloqueio de membros ou recuperação de senha.
-- As sessões expiram após sete dias. O código de cadastro de administrador serve apenas para a primeira conta na nuvem. Não existe sincronização automática entre uma instalação local e outra na nuvem.
+- Todos os membros da comunidade podem ver os canais, o histórico e os perfis. Não há mensagem direta, salas com acesso por cargo, bloqueio de membros ou contas com senha.
+- As sessões expiram após 365 dias. O código inicial de administrador serve apenas para o primeiro dispositivo na nuvem. Não existe sincronização automática entre uma instalação local e outra na nuvem.
 - As mensagens e fotos ficam legíveis no banco para o operador. A versão não oferece criptografia ponta a ponta. Os participantes devem confiar no operador.
 - O pacote de teste não possui assinatura digital nem atualizações automáticas. A compatibilidade de redes restritivas depende de validar TCP ou configurar TURN/TLS.
 

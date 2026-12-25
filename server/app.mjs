@@ -65,7 +65,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
     const call = vpn?.media || media
     const mediaUrl = guest ? vpn.signal : call?.url
     const mediaConnect = mediaUrl ? ' ' + mediaUrl + ' ' + mediaUrl.replace(/^ws/,'http') : ''
-    res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' " + site.replace(/^http/,'ws') + mediaConnect)
+    res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src https://www.youtube.com; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' " + site.replace(/^http/,'ws') + mediaConnect)
     res.setHeader('X-Content-Type-Options','nosniff')
     res.setHeader('Referrer-Policy','no-referrer')
     res.setHeader('Cross-Origin-Resource-Policy','same-origin')
@@ -92,16 +92,14 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         vpn:!!vpn, canHost:!!(local && radmin && !guest && s && db.member(s.user).owner),
         ...(local && !guest && vpn && s && db.member(s.user).owner ? {address:vpn.address} : {}),
         ...(s ? { me:s.user, members:db.members(), channels:db.channels(), gallery:db.gallery() } : {}) })
-      if (post && (path === '/api/login' || path === '/api/register')) {
-        const ip = local ? req.socket.remoteAddress : req.headers['x-real-ip'] || req.socket.remoteAddress
-        rate('auth:' + ip, 20)
-        rate('auth-all', 120)
-        if (guest) ensure(!account.info().first,'Configure o administrador no PC anfitrião.',403)
-        const user = await account.authenticate(path, await payload(req), res, s)
-        if (s) hub.revoke(s.hash)
-        hub.broadcast({ type:'member', user })
-        return json({ id:user.id })
+      if(post && path==='/api/enter') {
+        rate('entry:'+req.socket.remoteAddress,40)
+        const user=await account.enter(await payload(req),res,s,local && !guest)
+        if(s)hub.revoke(s.hash)
+        hub.broadcast({type:'member',user})
+        return json({id:user.id})
       }
+      if (path === '/api/login' || path === '/api/register') return json({error:'Use a entrada por apelido.'},410)
       ensure(s, 'Entre de novo para continuar.', 401)
       const user = db.member(s.user)
       if (!post && path === '/api/stickers') {
@@ -158,6 +156,18 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
           return db.run('INSERT INTO stickers(owner,slot,image) VALUES(?,?,?)',user.id,slot,image).lastInsertRowid
         })
         return json({id:Number(id),slot})
+      }
+      if (path === '/api/stickers/copy') {
+        const source=db.get('SELECT image FROM stickers WHERE id=?',number(body.id))
+        ensure(source,'Figurinha não encontrada.',404)
+        const item=db.tx(()=>{
+          const used=new Set(db.all('SELECT slot FROM stickers WHERE owner=? AND slot IS NOT NULL',user.id).map(row=>row.slot))
+          const slot=Array.from({length:24},(_,i)=>i).find(i=>!used.has(i))
+          ensure(slot!==undefined,'Seus 24 espaços estão ocupados.',409)
+          const id=db.run('INSERT INTO stickers(owner,slot,image) VALUES(?,?,?)',user.id,slot,source.image).lastInsertRowid
+          return {id:Number(id),slot}
+        })
+        return json(item)
       }
       if (path === '/api/stickers/remove') {
         const id=number(body.id)

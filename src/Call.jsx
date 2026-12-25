@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Mic, MicOff, Headphones, HeadphoneOff, Video, VideoOff, PhoneOff, MonitorUp, ScreenShareOff, AudioLines, Maximize2, Minimize2, LoaderCircle } from 'lucide-react'
-import { Avatar, Icon, api } from './common'
+import { Mic, MicOff, Headphones, HeadphoneOff, Video, VideoOff, PhoneOff, MonitorUp, ScreenShareOff, AudioLines, Maximize2, Minimize2, LoaderCircle, Settings2, VolumeX } from 'lucide-react'
+import {voiceEffect} from './voice-effect'
+import { Avatar, Icon, Modal, api } from './common'
 
 export function useCall(report, send, connected) {
   const [channel,setChannel] = useState(null)
@@ -9,6 +10,9 @@ export function useCall(report, send, connected) {
   const [pending,setPending] = useState(false)
   const [expanded,expand] = useState(false)
   const [,render] = useState(0)
+  const [noise,setNoise]=useState(true)
+  const [effect,setEffect]=useState('normal')
+  const [shareAudio,setShareAudio]=useState(false)
   const live = useRef(null), seq = useRef(0)
   const mic = !!room?.localParticipant.isMicrophoneEnabled
   function leave() {
@@ -64,7 +68,7 @@ export function useCall(report, send, connected) {
     try {
       if (type==='mic') {
         if (!mic && deaf) setDeaf(false)
-        await local.setMicrophoneEnabled(!mic)
+        await local.setMicrophoneEnabled(!mic,{echoCancellation:true,noiseSuppression:noise,autoGainControl:true,...(effect!=='normal'?{processor:voiceEffect(effect)}:{})})
       }
       if (type==='deaf') {
         if (mic) await local.setMicrophoneEnabled(false)
@@ -73,8 +77,8 @@ export function useCall(report, send, connected) {
       }
       if (type==='cam') await local.setCameraEnabled(!local.isCameraEnabled)
       if (type==='screen') await local.setScreenShareEnabled(!local.isScreenShareEnabled,{
-        audio:false,resolution:{width:1280,height:720,frameRate:15},contentHint:'detail'
-      },{screenShareEncoding:{maxBitrate:1500000,maxFramerate:15}})
+        audio:shareAudio,resolution:{width:3840,height:2160,frameRate:30},contentHint:'detail'
+      },{screenShareEncoding:{maxBitrate:6000000,maxFramerate:30}})
     } catch(e) {
       if (type==='screen') report('A tela não foi compartilhada.')
       else report(e.name === 'NotFoundError'?'Dispositivo não encontrado. Confira o que está conectado.':'Verifique as permissões do microfone e da câmera.')
@@ -82,9 +86,14 @@ export function useCall(report, send, connected) {
   }
   useEffect(()=>{
     if (!room) return
-    return window.brasa?.onMute(()=>toggle('mic'))
-  },[room,mic,deaf,pending])
-  return { room, channel, join, leave, toggle, mic, deaf, expanded, expand, pending }
+    return window.brasa?.onMute(action=>toggle(action==='deaf'?'deaf':'mic'))
+  },[room,mic,deaf,pending,noise,effect,shareAudio])
+  return { room, channel, join, leave, toggle, mic, deaf, expanded, expand, pending, noise, setNoise, shareAudio, setShareAudio, effect, setEffect, report }
+}
+
+function resizeVideo({currentTarget:video}) {
+  const tile=video.closest('.share')
+  if(tile && video.videoWidth && video.videoHeight)tile.style.aspectRatio=video.videoWidth+'/'+video.videoHeight
 }
 
 function Stream({track, audio=false, silent=false, mirror=false, volume=1}) {
@@ -97,12 +106,22 @@ function Stream({track, audio=false, silent=false, mirror=false, volume=1}) {
   },[track])
   useEffect(()=>{if(audio && ref.current)ref.current.volume=volume},[audio,volume])
   return audio ? <audio autoPlay muted={silent} ref={ref}/> :
-    <video className={mirror?'mirror':''} autoPlay muted playsInline ref={ref}/>
+    <video onLoadedMetadata={resizeVideo} onResize={resizeVideo} className={mirror?'mirror':''} autoPlay muted playsInline ref={ref}/>
 }
 
 export function CallPanel({call, people}) {
   const { channel,room,leave,toggle,mic,deaf,expanded,expand,pending } = call
   const [volumes,setVolumes] = useState({})
+  const [muted,setMuted]=useState({})
+  const [hidden,setHidden]=useState({})
+  const [screenMute,setScreenMute]=useState({})
+  const [settings,setSettings]=useState(false)
+  const [keys,setKeys]=useState({mic:'Ctrl+Shift+M',deaf:'Ctrl+Shift+D'})
+  useEffect(()=>{
+    let active=true
+    window.brasa?.shortcuts?.().then(value=>{if(active)setKeys(value)}).catch(()=>{})
+    return ()=>{active=false}
+  },[])
   if (!channel) return null
   const local = room?.localParticipant
   const peers = room ? [local,...room.remoteParticipants.values()] : []
@@ -110,11 +129,17 @@ export function CallPanel({call, people}) {
   const tile = (peer,sharing=false) => {
     const person = people[peer.identity]
     const track = peer.getTrackPublication(sharing?'screen_share':'camera')?.track
-    if (sharing && !track) return null
+    if (sharing && (!track || hidden[peer.identity])) return null
     return <div key={peer.identity + (sharing?'s':'')} className={'tile ' + (peer.isSpeaking?'talking ':'') + (sharing?'share':'')}
-      onDoubleClick={()=>expand(!expanded)}>
+      onDoubleClick={e=>{if(sharing)e.currentTarget.requestFullscreen().catch(()=>{});else expand(!expanded)}}>
       {track && (sharing || peer.isCameraEnabled) ? <Stream track={track} mirror={!sharing && peer === local}/> :
         <Avatar user={person} size={expanded?84:52}/>}
+      {sharing && <div className="share-actions">
+        <Icon label="Tela cheia" onClick={e=>e.currentTarget.closest('.tile').requestFullscreen().catch(()=>{})}><Maximize2/></Icon>
+        {peer!==local && <><Icon label={screenMute[peer.identity]?'Ouvir tela':'Mutar tela'} onClick={()=>setScreenMute(v=>({...v,[peer.identity]:!v[peer.identity]}))}><VolumeX/></Icon>
+        <Icon label="Ocultar tela" onClick={()=>setHidden(v=>({...v,[peer.identity]:true}))}><ScreenShareOff/></Icon></>}
+      </div>}
+      {!sharing && peer!==local && <button className="peer-mute" onClick={()=>setMuted(v=>({...v,[peer.identity]:!v[peer.identity]}))}>{muted[peer.identity]?'Ouvir usuário':'Mutar usuário'}</button>}
       {!sharing && peer!==local && <label className="peer-volume" onDoubleClick={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}>
         <span>Volume {person?.name || peer.name}</span>
         <input type="range" min="0" max="100" value={Math.round((volumes[peer.identity] ?? 1)*100)}
@@ -133,17 +158,45 @@ export function CallPanel({call, people}) {
     {room && <>
       <div className={'tiles ' + (peers.length>4?'crowded':'')}>{peers.map(p=>tile(p,true))}{peers.map(p=>tile(p))}</div>
       {peers.slice(1).flatMap(peer=>[...peer.audioTrackPublications.values()].filter(t=>t.track)
-        .map(t=><Stream key={t.trackSid} track={t.track} audio silent={deaf} volume={volumes[peer.identity] ?? 1}/>))}
+        .map(t=><Stream key={t.trackSid} track={t.track} audio silent={deaf || (t.source==='screen_share_audio'?!!screenMute[peer.identity]:!!muted[peer.identity])} volume={t.source==='screen_share_audio'?1:volumes[peer.identity] ?? 1}/>))}
+      {peers.filter(peer=>hidden[peer.identity]).map(peer=><button key={peer.identity} className="btn secondary" onClick={()=>setHidden(v=>({...v,[peer.identity]:false}))}>Mostrar tela de {people[peer.identity]?.name || peer.name}</button>)}
       {!room.canPlaybackAudio && <button className="listen" onClick={()=>room.startAudio()}>Ativar som da chamada</button>}
     </>}
-    <div className="controls" title={window.brasa?'Ctrl + Shift + M alterna o microfone':''}>
+    <div className="controls">
       {room && <>
         <Icon className={!mic?'muted':''} disabled={pending} label={mic?'Silenciar microfone':'Ativar microfone'} onClick={()=>toggle('mic')}>{mic?<Mic/>:<MicOff/>}</Icon>
         <Icon className={deaf?'muted':''} disabled={pending} label={deaf?'Ouvir chamada':'Silenciar áudio'} onClick={()=>toggle('deaf')}>{deaf?<HeadphoneOff/>:<Headphones/>}</Icon>
         <Icon className={camera?'lit':''} disabled={pending} label={camera?'Desligar câmera':'Ativar câmera'} onClick={()=>toggle('cam')}>{camera?<Video/>:<VideoOff/>}</Icon>
         <Icon className={screen?'lit':''} disabled={pending} label={screen?'Parar de compartilhar':'Compartilhar tela'} onClick={()=>toggle('screen')}>{screen?<ScreenShareOff/>:<MonitorUp/>}</Icon>
       </>}
+      <Icon label="Configurações de áudio" onClick={()=>setSettings(true)}><Settings2/></Icon>
       <Icon label="Sair da chamada" className="hangup" onClick={leave}><PhoneOff/></Icon>
     </div>
+    {settings && <Modal title="Áudio e transmissão" close={()=>setSettings(false)}>
+      {window.brasa?.shortcuts && <form className="stack" onSubmit={async e=>{
+        e.preventDefault()
+        const form=e.currentTarget
+        const data=new FormData(form)
+        try{setKeys(await window.brasa.shortcuts({mic:data.get('mic'),deaf:data.get('deaf')}));form.querySelector('output').textContent='Atalhos salvos.'}
+        catch(error){form.querySelector('output').textContent=error.message}
+      }}>
+        <label>Atalho do microfone<input name="mic" defaultValue={keys.mic}/></label>
+        <label>Atalho do áudio<input name="deaf" defaultValue={keys.deaf}/></label>
+        <button className="btn secondary">Salvar atalhos</button><output role="status"/>
+      </form>}
+      <label>Efeito de voz<select value={call.effect} onChange={async e=>{
+        const mode=e.target.value
+        try{
+          const track=room?.localParticipant.getTrackPublication('microphone')?.track
+          if(track){if(mode==='normal')await track.stopProcessor();else await track.setProcessor(voiceEffect(mode))}
+          call.setEffect(mode)
+        }catch{call.report('Não foi possível aplicar o efeito de voz.')}
+      }}><option value="normal">Natural</option><option value="radio">Rádio</option><option value="robot">Robô</option></select></label>
+      <label><input type="checkbox" checked={call.noise} onChange={async e=>{
+        const value=e.target.checked
+        try{await room?.localParticipant.getTrackPublication('microphone')?.track?.restartTrack({echoCancellation:true,noiseSuppression:value,autoGainControl:true});call.setNoise(value)}catch{call.report('Não foi possível alterar a redução de ruído.')}
+      }}/> Reduzir ruído do microfone</label>
+      <label><input type="checkbox" checked={call.shareAudio} onChange={e=>call.setShareAudio(e.target.checked)}/> Compartilhar áudio do computador na próxima transmissão</label>
+    </Modal>}
   </section>
 }
