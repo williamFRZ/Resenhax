@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Users, UserRoundPlus, Plus, Volume2, Hash, X, Copy, Check, Crown,
-  Search, Menu, WifiOff, Network, Power, Monitor, AppWindow, Trash2 } from 'lucide-react'
+  Search, Menu, WifiOff, Network, Power, Monitor, AppWindow, Trash2, MessageCircle, Pencil } from 'lucide-react'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/plus-jakarta-sans'
 import './style.css'
@@ -9,6 +9,8 @@ import { api, AeroBackdrop, Avatar, Brand, Icon, Modal, ThemeToggle, upsert } fr
 import { useTheme } from './theme'
 import { ChooseMode, Login, Profile, SwitchServer } from './Profile'
 import { Chat } from './Chat'
+import { Friends } from './Friends'
+import { mentionsUser } from './message-text'
 import { useCall, CallPanel, PeerAudio } from './Call'
 import {SoundSettings} from './SoundSettings'
 import {installUiSounds} from './sounds'
@@ -83,19 +85,19 @@ function Invite({close,state,inCall,requests,setRequests}) {
       <CopyLink value={address} label="Endereço para voltar"/></details>}
   </Modal>
 }
-function NewChannel({kind,close,change}) {
+function NewChannel({kind,close,change,existing}) {
   const [error,fail] = useState('')
   const voice = kind==='voice'
   async function submit(e) {
     e.preventDefault()
-    try {const {id} = await api('channel',{kind,name:e.target.elements.label.value}); if(!voice)change(id);close()}
+    try {const {id} = await api('channel',{kind,name:e.target.elements.label.value,id:existing?.id}); if(!voice && !existing)change(id);close()}
     catch(e) {fail(e.message)}
   }
-  return <Modal title={voice?'Nova sala de voz':'Novo canal de texto'} close={close}>
+  return <Modal title={existing?'Renomear '+existing.name:voice?'Nova sala de voz':'Novo canal de texto'} close={close}>
     <form onSubmit={submit} className="stack">
-      <label>Nome<input name="label" required autoFocus minLength="2" maxLength="26" placeholder={voice?'Ranqueada':'estratégia'}/></label>
+      <label>Nome<input name="label" defaultValue={existing?.name} required autoFocus minLength="2" maxLength="26" placeholder={voice?'Ranqueada':'estratégia'}/></label>
       {error && <p className="error">{error}</p>}
-      <button className="btn primary">{voice?<Volume2/>:<Hash/>}Criar {voice?'sala':'canal'}</button>
+      <button className="btn primary">{voice?<Volume2/>:<Hash/>}{existing?'Salvar nome':voice?'Criar sala':'Criar canal'}</button>
     </form>
   </Modal>
 }
@@ -118,19 +120,33 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
   const [roster,showRoster]=useState(false)
   const [voiceView,showVoice]=useState(false)
   const [unread,mark]=useState([])
+  const [mentions,setMentions]=useState([])
+  const [social,setSocial]=useState({people:[],friends:[],blocked:[]})
+  const [editingChannel,setEditingChannel]=useState(null)
+  const latestName=useRef('')
   const socket=useRef(), receive=useRef(), selected=useRef(current), timeout=useRef(), signingOut=useRef(false)
   const report=useCallback(value=>{ tell(value); clearTimeout(timeout.current); timeout.current=setTimeout(()=>tell(''),4500) },[])
   const send=useCallback(value=>{ if(socket.current?.readyState===1)socket.current.send(JSON.stringify(value)) },[])
   const call=useCall(report,send,connected)
   const viewingCall=voiceView && !!call.channel
+  const callName=channels.find(c=>c.id===call.channel?.id)?.name ?? call.channel?.name
   const voiceVisible=useRef(false)
   voiceVisible.current=viewingCall
   const people=Object.fromEntries(members.map(p=>[p.id,p]))
   const status=Object.fromEntries(peers.map(p=>[p.id,p]))
-  const me=people[state.me], channel=channels.find(c=>c.id===current && c.kind==='text') || channels.find(c=>c.kind==='text')
+  const me=people[state.me], selectedChannel=channels.find(c=>c.id===current && c.kind==='text') || channels.find(c=>c.kind==='text')
+  const channel=selectedChannel.direct?{...selectedChannel,name:people[selectedChannel.peer]?.name || selectedChannel.name}:selectedChannel
+  latestName.current=me.name
+  const incoming=social.friends.filter(friend=>friend.status==='incoming').length
   const close=()=>open('')
   const onUser=user=>{ if(user.id===me.id)open('profile');else{person(user.id);open('member')} }
-  const change=id=>{ choose(id); selected.current=id; query(''); showNav(false); mark(u=>u.filter(c=>c!==id)); showVoice(false) }
+  const change=id=>{ choose(id); selected.current=id; query(''); showNav(false); mark(u=>u.filter(c=>c!==id)); setMentions(list=>list.filter(c=>c!==id)); showVoice(false) }
+  async function openDirect(id) {
+    const next=await api('state')
+    setChannels(next.channels)
+    change(id)
+    close()
+  }
   const openCall=room=>{
     showVoice(true)
     showNav(false)
@@ -148,20 +164,29 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
   },[state.canHost,state.vpn])
   useEffect(()=>{
     if (location.hash) history.replaceState(null,'','/')
-    let active=true, retry, backoff=750
+    let active=true, retry, backoff=750, socialRequest=0
+    const refreshSocial=async()=>{
+      const request=++socialRequest
+      try{const next=await api('social');if(active && request===socialRequest)setSocial(next)}catch{}
+    }
     const ws=()=>{
       if (!active) return
       const conn = socket.current=new WebSocket(location.origin.replace(/^http/,'ws')+'/events')
       conn.onmessage=e=>{
         if(!active)return
         const data=JSON.parse(e.data)
-        if(data.type==='sync'){setMembers(data.members);setChannels(data.channels);connect(true);backoff=750}
+        if(data.type==='sync'){setMembers(data.members);setChannels(data.channels);connect(true);backoff=750;refreshSocial()}
         if(data.type==='channels')setChannels(data.channels)
-        if(data.type==='member')setMembers(prev=>upsert(prev,data.user))
+        if(data.type==='member'){setMembers(prev=>upsert(prev,data.user));refreshSocial()}
+        if(data.type==='social')refreshSocial()
         if(data.type==='community')refresh()
         if(data.type==='presence')presence(data.online)
-        if(data.type==='message' && data.fresh && (data.message.channel!==selected.current || voiceVisible.current))
-          mark(prev=>prev.includes(data.message.channel)?prev:[...prev,data.message.channel])
+        if(data.type==='message' && data.fresh && data.message.author!==state.me && (data.message.channel!==selected.current || voiceVisible.current)) {
+          const message=data.message
+          mark(prev=>prev.includes(message.channel)?prev:[...prev,message.channel])
+          if(!message.sticker && !message.attachment && !message.image && !message.poll && mentionsUser(message.text,latestName.current))
+            setMentions(prev=>prev.includes(message.channel)?prev:[...prev,message.channel])
+        }
         receive.current?.(data)
       }
       conn.onclose=async()=>{
@@ -215,14 +240,17 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
         <div className="cover"><b title={state.title}>{state.title}</b></div>
         {['text','voice'].map(kind=><div className="block" key={kind}>
           <div className="heading">{kind==='text'?'Canais de texto':'Salas de voz'}{!!me.owner && <Icon label={kind==='text'?'Novo canal de texto':'Nova sala de voz'} onClick={()=>open(kind)}><Plus/></Icon>}</div>
-          {channels.filter(c=>c.kind===kind).map(c=>{
+          {channels.filter(c=>c.kind===kind && !c.direct).map(c=>{
             const participants=kind==='voice'?peers.filter(p=>p.voice===c.id).map(p=>people[p.id]).filter(Boolean):[]
             return <React.Fragment key={c.id}>
               <div className="channel-row"><button className={'channel ' + ((viewingCall?call.channel.id:current)===c.id?'active ':'') + (call.channel?.id===c.id?'speaking':'')}
                 onClick={()=>{ if(kind==='text')change(c.id);else openCall(c) }}>
-                {kind==='text'?<Hash/>:<Volume2/>}<span>{c.name}</span>{unread.includes(c.id) && <i/>}
+                {kind==='text'?<Hash/>:<Volume2/>}<span>{c.name}</span>{mentions.includes(c.id)?<small className="mention-mark" aria-label="Você foi mencionado">@</small>:unread.includes(c.id) && <i/>}
                 {!!participants.length && <small>{participants.length}</small>}
-              </button>{!!me.owner && <Icon className="delete-channel" label={'Excluir '+c.name} onClick={()=>{setDeleteError('');setDeleting(c)}}><Trash2/></Icon>}</div>
+              </button>{!!me.owner && !c.music && <>
+                <Icon className="delete-channel" label={'Renomear '+c.name} onClick={()=>setEditingChannel(c)}><Pencil/></Icon>
+                <Icon className="delete-channel" label={'Excluir '+c.name} onClick={()=>{setDeleteError('');setDeleting(c)}}><Trash2/></Icon>
+              </>}</div>
               {!!participants.length && <ul className="voice-members" aria-label={'Participantes de '+c.name}>
                 {participants.map(user=><li key={user.id}><button className={'voice-member '+(call.speaking.has(String(user.id))?'talking':'')} onClick={()=>{
                   if(user.id===me.id){call.setSettings(true);return}
@@ -235,6 +263,16 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
             </React.Fragment>
           })}
         </div>)}
+        <div className="block">
+          <button className="channel friends-button" onClick={()=>open('friends')}><Users/><span>Amigos</span>
+            {incoming>0 && <small>{incoming}</small>}</button>
+          {channels.some(c=>c.direct) && <div className="heading">Conversas diretas</div>}
+          {channels.filter(c=>c.direct).map(c=><button key={c.id} className={'channel direct-channel '+(!viewingCall && current===c.id?'active':'')}
+            onClick={()=>change(c.id)}><Avatar user={people[c.peer]} size={22} online={!!status[c.peer]}/>
+            <span>{people[c.peer]?.name || c.name}</span>
+            {mentions.includes(c.id)?<small className="mention-mark" aria-label="Você foi mencionado">@</small>:unread.includes(c.id) && <i/>}
+          </button>)}
+        </div>
       </div>
       {!!me.owner && <button className="invite btn secondary" onClick={invite}><UserRoundPlus/>
         {requests.length?('Pedidos de entrada ('+requests.length+')'):'Convidar amigos'}</button>}
@@ -246,7 +284,7 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
     <div className="content">
       <header className="top">
         <Icon className="nav-toggle" label="Abrir canais" onClick={()=>{showRoster(false);showNav(true)}}><Menu/></Icon>
-        <b>{viewingCall?<Volume2/>:<Hash/>}{viewingCall?call.channel.name:channel.name}</b>
+        <b>{viewingCall?<Volume2/>:channel.direct?<MessageCircle/>:<Hash/>}{viewingCall?callName:channel.name}</b>
         <div className="right">
           {!viewingCall && <label className="finder"><Search/><input value={search} maxLength={100} type="search" placeholder="Buscar" aria-label="Buscar no canal" onChange={e=>query(e.target.value)}/></label>}
           {!state.local && window.brasa?.change && <button className="btn secondary" onClick={()=>open('hosts')}><Network/>Ver hosts</button>}
@@ -278,6 +316,8 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
       <div className="row"><button className="btn secondary" disabled={deletingBusy} onClick={()=>setDeleting(null)}>Cancelar</button>
         <button className="btn remove" disabled={deletingBusy} onClick={removeChannel}>Excluir</button></div>
     </Modal>}
+    {modal==='friends' && <Friends social={social} people={people} status={status} changed={setSocial} close={close} openDirect={openDirect}/>}
+    {editingChannel && <NewChannel kind={editingChannel.kind} existing={editingChannel} close={()=>setEditingChannel(null)}/>}
     {modal==='profile' && <Profile user={me} call={call} updated={u=>setMembers(old=>upsert(old,u))} report={report} logout={logout} close={close}/>}
     {modal==='invite' && <Invite state={state} inCall={!!call.channel} close={close} requests={requests} setRequests={setRequests}/>}
     {modal==='hosts' && <SwitchServer local={false} discover={!!state.vpnAdmission} inCall={!!call.channel} close={close}/>}
@@ -342,7 +382,7 @@ function ScreenChoice() {
       return <section className="source-group" role="tabpanel" id={'source-panel-'+kind}
         aria-labelledby={'source-tab-'+kind} hidden={tab!==kind} key={kind}>
         {options.length ? <div className="screen-options">
-          {options.map(screen=><button className="btn secondary" key={screen.id} onClick={()=>choose(screen.id)}><SourceIcon/>{screen.label}</button>)}
+          {options.map(screen=><button className="btn secondary" key={screen.id} onClick={()=>choose(screen.id)}>{screen.thumbnail?<img className="screen-thumb" src={screen.thumbnail} alt=""/>:<SourceIcon/>}{screen.label}</button>)}
         </div> : <small>{kind==='screen'?'Nenhum monitor disponível.':'Nenhuma janela disponível.'}</small>}
       </section>
     })}

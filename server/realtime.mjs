@@ -6,8 +6,13 @@ export function realtime(http, db, validOrigin, session) {
     if (client.bufferedAmount > 1024 * 1024 || client.until <= Date.now()) return client.terminate()
     if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify(data))
   }
-  const broadcast = data => {
-    for (const client of hub.clients) send(client, data)
+  const broadcast = (data, recipients) => {
+    const channel=data.message?.channel ?? data.channel
+    for (const client of hub.clients) {
+      if(recipients && !recipients.includes(client.user))continue
+      if(channel!==undefined && !db.visibleChannel(client.user,channel))continue
+      send(client,data.type==='channels'?{type:'channels',channels:db.channels(client.user)}:data)
+    }
   }
   function onlineMembers() {
     const online = new Map()
@@ -34,6 +39,9 @@ export function realtime(http, db, validOrigin, session) {
         try { data = JSON.parse(raw.toString()) } catch { return }
         const now = Date.now()
         if (data?.type === 'typing' && Number.isSafeInteger(data.channel) && now - lastTyping > 1000) {
+          const channel=db.visibleChannel(s.user,data.channel)
+          if(!channel || channel.kind==='voice')return
+          try{db.textChannel(s.user,data.channel)}catch{return}
           lastTyping = now
           broadcast({ type:'typing', user:s.user, channel:data.channel })
         }
@@ -47,7 +55,7 @@ export function realtime(http, db, validOrigin, session) {
           presence()
         }
       })
-      send(client, { type:'sync', members:db.members(), channels:db.channels(), gallery:db.gallery() })
+      send(client, { type:'sync', members:db.members(), channels:db.channels(s.user), gallery:db.gallery() })
       presence()
     })
   })

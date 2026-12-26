@@ -1,7 +1,9 @@
 import React, { useEffect, useState, useRef, useLayoutEffect, useMemo } from 'react'
-import { X, SendHorizontal, SmilePlus, Reply, Pencil, Trash2, UserRoundPlus, Volume2, Check, Smile, Sticker, ChevronDown, ImagePlus, ChartColumn, Copy, Plus, FileText, Download } from 'lucide-react'
+import { X, SendHorizontal, SmilePlus, Reply, Pencil, Trash2, UserRoundPlus, Volume2, Check, Smile, Sticker, ChevronDown, ImagePlus, ChartColumn, Copy, Plus, FileText, Download, Music2, ExternalLink, Pin, Mic } from 'lucide-react'
 import { Avatar, api, Icon, Modal, reactions, upsert } from './common'
 import { Stickers } from './Stickers'
+import { VoiceNote } from './VoiceNote'
+import {messageTokens} from './message-text'
 import { attachmentExtensions,maxAttachmentBytes,validAttachmentName } from '../server/attachments.mjs'
 
 const fileSize=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1})
@@ -18,9 +20,25 @@ function Clock({ts}) {
     {time.format(ts)}
   </time>
 }
+function Spoiler({children}) {
+  const [shown,setShown]=useState(false)
+  return <button type="button" className="spoiler" aria-expanded={shown} onClick={()=>setShown(!shown)}>
+    {shown?children:'Mostrar spoiler'}
+  </button>
+}
 function textParts(text) {
-  return text.split(/(https?:\/\/[^\s<>]+)/ig).map((piece,i)=>i%2?
-    <a href={piece} target="_blank" rel="noopener noreferrer" key={i}>{piece}</a> : piece)
+  return messageTokens(text).map(({kind,value},key)=>{
+    switch(kind) {
+      case 'link': return <a href={value} target="_blank" rel="noopener noreferrer" key={key}>{value}</a>
+      case 'code': return <code key={key}>{value}</code>
+      case 'bold': return <strong key={key}>{value}</strong>
+      case 'strike': return <s key={key}>{value}</s>
+      case 'italic': return <em key={key}>{value}</em>
+      case 'spoiler': return <Spoiler key={key}>{value}</Spoiler>
+      case 'mention': return <span className="chat-mention" key={key}>@{value}</span>
+      default: return value
+    }
+  })
 }
 async function clipboardPng(id) {
   const response=await fetch('/api/images/'+id)
@@ -37,7 +55,7 @@ async function clipboardPng(id) {
     },'image/png'))
   } finally {bitmap.close()}
 }
-function Message({msg,me,person,people,answer,short,reply,report,onUser}) {
+function Message({msg,me,person,people,answer,short,reply,report,onUser,channel}) {
   const [mode,setMode] = useState(null)
   const [draft,write] = useState(msg.text)
   const mine = me.id === msg.author
@@ -56,10 +74,13 @@ function Message({msg,me,person,people,answer,short,reply,report,onUser}) {
   return <article className={'message ' + (short?'short ':'') + (mode?'selected':'')}>
     {answer && <div className="quote"><Reply/><b>@{people[answer.author]?.name}</b><span>{answer.text}</span></div>}
     <div className="line">
-      {short ? <Clock ts={msg.sent}/> : <button className="face" onClick={()=>onUser(person)}><Avatar user={person}/></button>}
+      {short ? <Clock ts={msg.sent}/> : <button className="face" onClick={()=>person && onUser(person)}>
+        {person?.username==='resenhax-music-bot'?<span className="music-avatar"><Music2/></span>:<Avatar user={person}/>}
+      </button>}
       <div className="bubble">
-        {!short && <div className="meta"><button onClick={()=>onUser(person)}>{person?.name}</button><Clock ts={msg.sent}/></div>}
-        {msg.attachment ? <a className="chat-attachment" href={'/api/attachments/'+msg.id} download={msg.attachment.name}>
+        {!short && <div className="meta"><button onClick={()=>person && onUser(person)}>{person?.name}</button><Clock ts={msg.sent}/></div>}
+        {!!msg.pinned && <small className="chat-pinned-label"><Pin/> Fixada</small>}
+        {msg.voiceNote ? <audio className="voice-note-player" controls preload="metadata" src={'/api/voice-notes/'+msg.id} aria-label="Mensagem de voz"/> : msg.attachment ? <a className="chat-attachment" href={'/api/attachments/'+msg.id} download={msg.attachment.name}>
           <FileText/><span><b>{msg.attachment.name}</b><small>{msg.attachment.size<1024
             ?msg.attachment.size+' B':msg.attachment.size<1024*1024
               ?fileSize.format(msg.attachment.size/1024)+' KB':fileSize.format(msg.attachment.size/1024/1024)+' MB'}</small></span>
@@ -78,12 +99,15 @@ function Message({msg,me,person,people,answer,short,reply,report,onUser}) {
             onClick={()=>change('react',{emoji})}>{emoji} <small>{rows.length}</small></button>)}</div>}
       </div>
     </div>
-    {mode!=='edit' && <div className="tools">
+    {mode!=='edit' && (!channel.direct || !!channel.writable || mine) && <div className="tools">
       {msg.image && <Icon label="Copiar imagem" onClick={copyImage}><Copy/></Icon>}
-      <>{msg.sticker && <Icon label="Salvar figurinha" onClick={async()=>{try{await api('stickers/copy',{id:msg.sticker});report('Figurinha salva.')}catch(e){report(e.message)}}}><Sticker/></Icon>}</><Icon label="Reagir" onClick={()=>setMode('react')}><SmilePlus/></Icon>
-      <Icon label="Responder" onClick={()=>reply(msg)}><Reply/></Icon>
-      {mine && !msg.sticker && !msg.image && !msg.poll && !msg.attachment && <Icon label="Editar" onClick={()=>{write(msg.text);setMode('edit')}}><Pencil/></Icon>}
-      {(mine || !!me.owner) && <Icon label="Excluir" className="danger" onClick={()=>setMode('delete')}><Trash2/></Icon>}
+      <>{msg.sticker && <Icon label="Salvar figurinha" onClick={async()=>{try{await api('stickers/copy',{id:msg.sticker});report('Figurinha salva.')}catch(e){report(e.message)}}}><Sticker/></Icon>}</>{(!channel.direct || !!channel.writable) && <>
+        <Icon label="Reagir" onClick={()=>setMode('react')}><SmilePlus/></Icon>
+        <Icon label="Responder" onClick={()=>reply(msg)}><Reply/></Icon>
+        {(channel.direct || me.owner) && <Icon label={msg.pinned?'Desafixar':'Fixar mensagem'} onClick={()=>change('pins',{pinned:!msg.pinned})}><Pin/></Icon>}
+      </>}
+      {(!channel.direct || !!channel.writable) && mine && !msg.sticker && !msg.image && !msg.poll && !msg.attachment && !msg.voiceNote && <Icon label="Editar" onClick={()=>{write(msg.text);setMode('edit')}}><Pencil/></Icon>}
+      {(mine || (!channel.direct && !!me.owner)) && <Icon label="Excluir" className="danger" onClick={()=>setMode('delete')}><Trash2/></Icon>}
     </div>}
     {mode==='react' && <Modal title="Reagir à mensagem" close={close}>
       <div className="emojis">{reactions.map(e=><button key={e} onClick={()=>change('react',{emoji:e})}>{e}</button>)}</div>
@@ -98,12 +122,12 @@ function Message({msg,me,person,people,answer,short,reply,report,onUser}) {
 
 function Welcome({channel, me, invite, firstVoice, call, openCall}) {
   return <div className="welcome">
-    <h2>Boas-vindas ao #{channel.name}!</h2>
-    <p>Escreva a primeira mensagem ou entre em uma sala de voz.</p>
-    <div className="welcome-actions">
+    <h2>{channel.direct?'Conversa com '+channel.name:'Boas-vindas ao #'+channel.name+'!'}</h2>
+    <p>{channel.direct?'Aqui começa a conversa privada.':'Escreva a primeira mensagem ou entre em uma sala de voz.'}</p>
+    {!channel.direct && <div className="welcome-actions">
       {!!me.owner && <button className="btn primary" onClick={invite}><UserRoundPlus/>Convidar amigos</button>}
       {!call.channel && firstVoice && <button className="btn secondary" onClick={()=>openCall(firstVoice)}><Volume2/>Entrar na {firstVoice.name}</button>}
-    </div>
+    </div>}
   </div>
 }
 const dateKey = ts => day.format(ts)
@@ -145,6 +169,21 @@ function ComposerDrawer({actions}) {
   </div>
 }
 
+function MusicQueue({queue}) {
+  return <section className="music-queue" aria-label="Fila do DJ Resenhax">
+    <span className="music-avatar" aria-hidden="true"><Music2/></span>
+    <div>
+      <b>DJ Resenhax</b>
+      <small>Envie <strong>@DJ</strong> seguido de um link do YouTube. Use <strong>@DJ próxima</strong> para avançar.</small>
+      {queue.length>0 && <details>
+        <summary>Fila · {queue.length} {queue.length===1?'item':'itens'}</summary>
+        <ol>{queue.map(item=><li key={item.id}><a href={item.url} target="_blank" rel="noopener noreferrer">
+          {item.kind} · Abrir no YouTube <ExternalLink size={13}/></a></li>)}</ol>
+      </details>}
+    </div>
+  </section>
+}
+
 export function Chat({channel, me, people, search, reset, online, send, receive, report, onUser, ...opts}) {
   const [messages,show] = useState([])
   const [loading,wait] = useState(true)
@@ -154,12 +193,26 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
   const [picker,pick] = useState(false)
   const [stickers,showStickers] = useState(false)
   const [poll,showPoll] = useState(false)
+  const [voiceNote,showVoiceNote]=useState(false)
   const [pollError,setPollError] = useState('')
   const [typing,setTyping] = useState(null)
   const [below,newBelow] = useState(false)
   const [busy,setBusy] = useState(false)
   const [pasted,setPasted] = useState(null)
   const [preview,setPreview] = useState('')
+  const [music,setMusic]=useState([])
+  const [pinList,showPins]=useState(false)
+  const [pins,setPins]=useState([])
+  const [pinVersion,refreshPins]=useState(0)
+  const [dragging,setDragging]=useState(false)
+  const dragDepth=useRef(0)
+  const [mention,setMention]=useState(null)
+  const canWrite=!channel.direct || !!channel.writable
+  const mentionChoices=mention && Object.values(people)
+    .filter(person=>person.id!==me.id && person.username!=='resenhax-music-bot' &&
+      (!channel.direct || person.id===channel.peer) &&
+      person.name.toLocaleLowerCase().includes(mention.query.toLocaleLowerCase()))
+    .slice(0,6)
   const upload = useRef(), uploadKind=useRef('image')
   const scroller = useRef(), area = useRef(), lastType = useRef(0), scroll = useRef('end')
   const q = search.trim()
@@ -168,11 +221,18 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
     if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
     newBelow(false)
   }
+  useEffect(()=>{
+    if(!pinList)return
+    let active=true
+    api('pins?channel='+channel.id).then(rows=>{if(active)setPins(rows)}).catch(e=>{if(active)report(e.message)})
+    return ()=>{active=false}
+  },[pinList,pinVersion,channel.id,online,report])
   useEffect(() => {
     let active = true, timer
     wait(true)
     const changes = []
     let ready = false
+    let musicChanged=false
     const update = action => {
       if (!ready) changes.push(action)
       else show(action)
@@ -187,7 +247,9 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
       } catch(e) { if(active) report(e.message) }
       finally { ready=true; if(active) wait(false) }
     },q?220:0)
+    if(channel.music)api('music').then(queue=>{if(active && !musicChanged)setMusic(queue)}).catch(()=>{})
     receive.current = event => {
+      if(channel.music && event.type==='music'){musicChanged=true;setMusic(event.queue)}
       const m = event.message
       if (event.type==='message' && m.channel===channel.id) {
         const node = scroller.current
@@ -195,10 +257,12 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
         else if (event.fresh && !q) newBelow(true)
         if (q && !m.text.toLowerCase().includes(q.toLowerCase())) update(list=>list.filter(x=>x.id!==m.id))
         else update(list=>upsert(list,m).sort((a,b)=>a.id-b.id))
-        if (event.fresh) setTyping(t=>t===m.author?null:t)
+        if(event.fresh)setTyping(t=>t===m.author?null:t)
+        else refreshPins(v=>v+1)
       }
       if (event.type==='remove' && event.channel===channel.id) {
         update(list=>list.filter(x=>x.id!==event.id)); reply(r=>r?.id===event.id?null:r)
+        refreshPins(v=>v+1)
       }
       if (event.type==='typing' && event.channel===channel.id && event.user!==me.id) {
         setTyping(event.user)
@@ -207,7 +271,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
       }
     }
     return ()=>{ active=false; receive.current=null; clearTimeout(timer); clearTimeout(start); setTyping(null) }
-  },[path,online])
+  },[path,online,channel.music])
   useLayoutEffect(()=>{
     if (loading) return
     if (scroll.current==='end') last()
@@ -223,7 +287,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
   }
   async function submit(e) {
     e?.preventDefault()
-    if (busy || !online) return
+    if (busy || !online || !canWrite) return
     if (pasted) return sendFile(pasted,'image')
     if (!draft.trim()) return
     setBusy(true)
@@ -231,7 +295,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
       const message=await api('message',{channel:channel.id,text:draft,reply:target?.id})
       scroll.current='end'
       show(prev=>upsert(prev,message))
-      write(''); reply(null); pick(false)
+      write(''); reply(null); pick(false); setMention(null)
       area.current?.focus()
     } catch(e) {report(e.message)} finally {setBusy(false)}
   }
@@ -254,13 +318,30 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
     event.preventDefault()
     if(!busy && validImage(file))setPasted(file)
   }
+  function updateMention(input) {
+    const until=input.value.slice(0,input.selectionStart)
+    const match=until.match(/(?:^|\s)@([\p{L}\p{N}\p{M}_.-]*)$/u)
+    setMention(match?{start:until.length-match[1].length-1,end:until.length,query:match[1]}:null)
+  }
+  function insertMention(person) {
+    const name=person.name.replaceAll('"','')
+    const value=/^[\p{L}\p{N}\p{M}_.-]+$/u.test(name)?'@'+name:'@"'+name+'"'
+    if(draft.length-(mention.end-mention.start)+value.length+1>2000)return
+    write(draft.slice(0,mention.start)+value+' '+draft.slice(mention.end))
+    const cursor=mention.start+value.length+1
+    setMention(null)
+    requestAnimationFrame(()=>{
+      area.current?.focus()
+      area.current?.setSelectionRange(cursor,cursor)
+    })
+  }
   function chooseFile(kind) {
     uploadKind.current=kind
     upload.current.accept=kind==='image'?imageTypes:documentTypes
     upload.current.click()
   }
   async function sendFile(file,kind) {
-    if(!file || busy || !online)return
+    if(!file || busy || !online || !canWrite)return
     const image=kind==='image'
     if(image && !validImage(file))return
     if(!image && (!file.size || file.size>maxAttachmentBytes || !validAttachmentName(file.name))){
@@ -283,6 +364,17 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
       if(file===pasted)setPasted(null)
       area.current?.focus()
     } catch(e) {report(e.message)} finally {setBusy(false)}
+  }
+  async function sendVoiceNote(blob) {
+    const data=await new Promise((resolve,reject)=>{
+      const reader=new FileReader()
+      reader.onload=()=>resolve(reader.result.slice(reader.result.indexOf(',')+1))
+      reader.onerror=()=>reject(Error('Não foi possível ler a gravação.'))
+      reader.readAsDataURL(blob)
+    })
+    const message=await api('voice-notes/send',{channel:channel.id,data})
+    scroll.current='end'
+    show(old=>upsert(old,message))
   }
   async function createPoll(event) {
     event.preventDefault()
@@ -307,8 +399,42 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
     }
   },[draft,q])
   const byId = useMemo(()=>Object.fromEntries(messages.map(m=>[m.id,m])),[messages])
-  return <div className="chat">
-    {q && <div className="filter">Busca em #{channel.name}<button onClick={reset}>Limpar busca <X/></button></div>}
+  return <div className="chat"
+    onDragEnter={event=>{
+      if(!event.dataTransfer.types.includes('Files'))return
+      event.preventDefault()
+      if(canWrite && online && !q && ++dragDepth.current===1)setDragging(true)
+    }}
+    onDragOver={event=>{
+      if(event.dataTransfer.types.includes('Files')){event.preventDefault();event.dataTransfer.dropEffect=canWrite && online && !q?'copy':'none'}
+    }}
+    onDragLeave={()=>{if(dragDepth.current>0 && --dragDepth.current===0)setDragging(false)}}
+    onDrop={event=>{
+      event.preventDefault()
+      dragDepth.current=0;setDragging(false)
+      if(q || !event.dataTransfer.files.length)return
+      if(event.dataTransfer.files.length>1){report('Arraste um arquivo por vez.');return}
+      const file=event.dataTransfer.files[0]
+      sendFile(file,file.type.startsWith('image/')?'image':'document')
+    }}>
+    {dragging && <div className="chat-drop" role="status">Solte a imagem ou documento para enviar</div>}
+    <div className="chat-actions"><button type="button" className="btn secondary" onClick={()=>showPins(true)}><Pin/>Fixadas</button></div>
+    {pinList && <Modal title="Mensagens fixadas" close={()=>showPins(false)} cls="friends-dialog">
+      {pins.length===0 && <p className="quiet">Nenhuma mensagem fixada.</p>}
+      <ul className="pin-list">{pins.map(message=><li key={message.id}>
+        <b>{people[message.author]?.name}</b> <Clock ts={message.sent}/>
+        {message.voiceNote?<audio className="voice-note-player" controls preload="none" src={'/api/voice-notes/'+message.id} aria-label="Mensagem de voz fixada"/>:
+          message.image?<img className="chat-image" src={'/api/images/'+message.id} alt="Imagem fixada"/>:
+          message.sticker?<img className="chat-sticker" src={'/api/stickers/'+message.sticker} alt="Figurinha fixada"/>:
+          message.attachment?<a href={'/api/attachments/'+message.id} download={message.attachment.name}>{message.attachment.name}</a>:
+          <div className="msg-text">{textParts(message.text)}</div>}
+        {canWrite && (channel.direct || me.owner) && <button className="btn secondary" onClick={async()=>{
+          try{await api('pins',{id:message.id,pinned:false});refreshPins(v=>v+1)}catch(e){report(e.message)}
+        }}>Desafixar</button>}
+      </li>)}</ul>
+    </Modal>}
+    {channel.music && !q && <MusicQueue queue={music}/>}
+    {q && <div className="filter">Busca em {channel.direct?channel.name:'#'+channel.name}<button onClick={reset}>Limpar busca <X/></button></div>}
     <div className="scroller" ref={scroller} onScroll={e=>{const n=e.target;if(n.scrollHeight-n.scrollTop-n.clientHeight<60)newBelow(false)}}>
       {loading ? <p className="quiet">Carregando…</p> : !messages.length ?
         (q?<p className="quiet">Nenhuma mensagem encontrada.</p>:<Welcome channel={channel} me={me} {...opts}/>) :
@@ -319,7 +445,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
             const date=!prev || dateKey(prev.sent)!==dateKey(m.sent)
             return <React.Fragment key={m.id}>
               {date && <div className="date">{dateLabel(m.sent)}</div>}
-              <Message msg={m} me={me} people={people} person={people[m.author]} answer={byId[m.reply]} report={report}
+              <Message msg={m} me={me} channel={channel} people={people} person={people[m.author]} answer={byId[m.reply]} report={report}
                 short={!q && !date && !m.reply && prev.author===m.author && m.sent-prev.sent<180000}
                 reply={m=>{reply(m);reset();area.current?.focus()}} onUser={onUser}/>
             </React.Fragment>
@@ -327,7 +453,8 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
         </div>}
     </div>
     {below && <button className="jump" onClick={last}>Novas mensagens <ChevronDown/></button>}
-    {!q && <div className="write">
+    {!q && !canWrite && <p className="quiet">Conversa disponível para leitura. Uma amizade ativa permite enviar novas mensagens.</p>}
+    {!q && canWrite && <div className="write">
       {pasted && <div className="paste-preview">
         {preview && <img src={preview} alt="Imagem colada"/>}
         <div><b>Imagem colada</b> <small>Enter para enviar</small><div className="row">
@@ -335,11 +462,16 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
         </div></div>
       </div>}
       {target && <div className="replying">Respondendo a {people[target.author]?.name}<span>{target.text}</span><Icon label="Cancelar resposta" onClick={()=>reply(null)}><X/></Icon></div>}
+      {!!mentionChoices?.length && <div className="mention-options" aria-label="Sugestões de menção">
+        {mentionChoices.map(person=><button type="button" key={person.id} className="btn secondary" aria-label={'Mencionar '+person.name}
+          onMouseDown={e=>e.preventDefault()} onClick={()=>insertMention(person)}><Avatar user={person} size={22}/>{person.name}</button>)}
+      </div>}
       <form className="composer" onSubmit={submit}>
         <ComposerDrawer actions={[
           {label:'Inserir emoji',icon:Smile,action:()=>pick(true)},
           {label:'Enviar imagem ou GIF',icon:ImagePlus,action:()=>chooseFile('image'),disabled:!online || busy},
           {label:'Criar enquete',icon:ChartColumn,action:()=>{setPollError('');showPoll(true)},disabled:!online || busy},
+          {label:'Gravar áudio',icon:Mic,action:()=>showVoiceNote(true),disabled:!online || busy},
           {label:'Enviar documento',icon:FileText,action:()=>chooseFile('document'),disabled:!online || busy},
           {label:'Figurinhas',icon:Sticker,action:()=>showStickers(true)}
         ]}/>
@@ -348,12 +480,16 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
           e.target.value=''
           sendFile(file,uploadKind.current)
         }}/>
-        <textarea name="mensagem" aria-label="Enviar mensagem" ref={area} rows={1} maxLength={2000} placeholder={'Conversar em #' + channel.name}
+        <textarea name="mensagem" aria-label="Enviar mensagem" ref={area} rows={1} maxLength={2000} placeholder={channel.direct?'Conversar com '+channel.name:'Conversar em #'+channel.name}
           value={draft} readOnly={busy}
           onPaste={pasteImage}
-          onChange={e=>{write(e.target.value);if(Date.now()-lastType.current>1500){send({type:'typing',channel:channel.id});lastType.current=Date.now()}}}
-          onKeyDown={e=>{if(e.key==='Enter' && !e.shiftKey && !e.nativeEvent.isComposing) submit(e)
-            if(e.key==='Escape'){reply(null);pick(false)}}}/>
+          onChange={e=>{write(e.target.value);updateMention(e.target);if(Date.now()-lastType.current>1500){send({type:'typing',channel:channel.id});lastType.current=Date.now()}}}
+          onClick={e=>updateMention(e.currentTarget)}
+          onKeyDown={e=>{
+            if(e.key==='Tab' && !e.shiftKey && mentionChoices?.length){e.preventDefault();insertMention(mentionChoices[0]);return}
+            if(e.key==='Enter' && !e.shiftKey && !e.nativeEvent.isComposing)submit(e)
+            if(e.key==='Escape'){reply(null);pick(false);setMention(null)}
+          }}/>
         <Icon type="submit" className="send" disabled={(!draft.trim() && !pasted) || !online || busy} label="Enviar"><SendHorizontal/></Icon>
       </form>
       <small>{typing?people[typing]?.name+' está digitando…':draft.length>1800?draft.length+'/2000':''}</small>
@@ -365,6 +501,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
           <button className="btn primary" disabled={busy}>Publicar enquete</button>
         </form>
       </Modal>}
+      {voiceNote && <VoiceNote send={sendVoiceNote} close={()=>showVoiceNote(false)}/>}
       {stickers && <Stickers close={()=>showStickers(false)} send={sendSticker} online={online}/>}
       {picker && <Modal title="Escolha um emoji" close={()=>pick(false)}>
         <div className="emojis">{[...reactions,'😎','🥳','🤝','🫡','🙂','🤣','😅','🤔','👋','🙌','💜','🧡','🗡️','🏆','✅','🎯'].map(e=>

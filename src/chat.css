@@ -1,3 +1,28 @@
+.chat-actions{display:flex;justify-content:flex-end;padding:8px var(--pad) 0}
+.chat-actions .btn,.pin-list .btn{min-height:28px;padding:4px 10px;font-size:12px}
+.pin-list,.social-list{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.pin-list li,.social-list li{border:1px solid var(--border-water);background:var(--glass-tile);border-radius:12px;padding:10px;min-width:0}
+.pin-list li time{font-size:11px;color:var(--muted)}
+.pin-list li .btn{margin-top:8px}
+.pin-list li img{display:block;margin-top:6px;max-height:180px;object-fit:contain}
+.chat-pinned-label{display:flex;align-items:center;gap:4px;width:fit-content;color:var(--accent-ink);font-size:11px;margin-bottom:3px}
+.chat-pinned-label svg{width:13px;height:13px}
+.msg-text code,.chat-mention,.spoiler{background:var(--accent-soft);color:var(--accent-ink);border-radius:5px;padding:1px 4px}
+.chat-mention{font-weight:700}
+.spoiler{border:1px solid var(--border);cursor:pointer}
+.mention-options{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 6px}
+.mention-options .btn{padding:3px 8px;min-height:31px}
+.chat-drop{position:absolute;z-index:3;inset:42px 10px 10px;display:grid;place-items:center;text-align:center;background:var(--glass-drawer);border:2px dashed var(--accent);border-radius:14px;color:var(--accent-ink);font-weight:700;pointer-events:none}
+.friends-dialog{width:min(610px,calc(100vw - 24px))}
+.social-tabs,.social-actions{display:flex;flex-wrap:wrap;gap:6px}
+.social-tabs .btn,.social-actions .btn{padding:5px 9px;min-height:29px;font-size:12px}
+.social-search{width:100%;margin:10px 0}
+.social-list li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.social-actions{margin-left:auto}
+.channel .mention-mark{background:var(--accent-soft);color:var(--accent-ink)}
+.friends-button{margin-bottom:5px}
+.voice-note-player,.voice-note-modal audio{display:block;width:min(290px,100%);height:36px}
+.voice-note-controls{display:grid;gap:10px;justify-items:start}
 .chat {
   flex: 1;
   min-height: 0;
@@ -174,6 +199,14 @@ time, .msg-text small { color: var(--dim); font-size: 11px; }
 .composer-drawer { position: relative; flex: none; }
 .composer-options { position: absolute; bottom: 100%; left: 0; z-index: 5; display: grid; gap: 5px; min-width: 185px; padding: 8px; border-radius: 13px; background: var(--glass-tile); border: 1px solid var(--border-glass); box-shadow: 0 8px 24px var(--shadow-panel); backdrop-filter: blur(24px); }
 .composer-options .btn { justify-content: flex-start; white-space: nowrap; }
+.music-queue { display: flex; align-items: flex-start; gap: 10px; margin: 12px var(--pad) 0; padding: 10px 12px; border: 1px solid var(--border-water); border-radius: 12px; background: var(--glass-tile); }
+.music-avatar { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%; background: var(--glass-primary); color: white; }
+.music-avatar svg { width: 19px; height: 19px; }
+.music-queue small { display: block; margin-top: 3px; }
+.music-queue details { margin-top: 8px; }
+.music-queue summary { cursor: pointer; }
+.music-queue ol { max-height: 130px; overflow: auto; margin-block: 4px; padding-inline-start: 20px; }
+.music-queue a { display: inline-flex; align-items: center; gap: 5px; color: var(--accent-ink); }
 .composer .send {
   background: var(--glass-primary);
   color: #ffffff;

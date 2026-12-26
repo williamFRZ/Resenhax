@@ -67,6 +67,12 @@ O ZIP traz **Firewall-Radmin.ps1**. Se necessário, abra PowerShell como adminis
 .\Firewall-Radmin.ps1 -Amigos '26.1.2.3','26.4.5.6'
 ```
 
+Para manter a permissão após uma atualização que muda a pasta do executável, acrescente **-PortasFixas**. A regra fica limitada à interface Radmin, às portas do Resenhax e aos IPs indicados. Qualquer serviço que escute nessas mesmas portas dentro desse escopo será alcançável. Aplique novamente se algum endereço mudar.
+
+```powershell
+.\Firewall-Radmin.ps1 -Amigos '26.1.2.3','26.4.5.6' -PortasFixas
+```
+
 Se o Windows restringir scripts, use as configurações avançadas do Firewall para criar as regras da tabela. Mantenha as políticas de execução existentes. Se mudar de pasta ou IP, atualize as regras. Para retirar as regras criadas pelo script, execute na mesma pasta como administrador.
 
 ```powershell

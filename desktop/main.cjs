@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, Menu, shell, desktopCapturer, globalShortcut, session } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, Menu, shell, desktopCapturer, globalShortcut, session, Tray } = require('electron')
 const path = require('node:path')
 const fs = require('node:fs')
 const {randomBytes,createHash}=require('node:crypto')
@@ -14,7 +14,7 @@ const data = app.getPath('userData')
 const preference = path.join(data,'servidor.txt')
 const screenSources=new WeakMap()
 const icon = path.join(__dirname,'..','dist','resenhax.png')
-let win, proc, local, origin, radmin, closing = false, choosing=false
+let win, tray, proc, local, origin, radmin, closing = false, choosing=false
 const version=require('../package.json').version
 let installing=false, updateTimer
 const updater=createUpdater({
@@ -214,7 +214,7 @@ function setupSecurity(){
       const capture=screenSources.get(web)
       const reuse=request.audioRequested && capture?.reuseUntil>=Date.now()
       if(capture)capture.reuseUntil=0
-      const screens=await desktopCapturer.getSources({ types:['screen','window'],thumbnailSize:{width:0,height:0} })
+      const screens=await desktopCapturer.getSources({ types:['screen','window'],thumbnailSize:reuse?{width:0,height:0}:{width:160,height:90} })
       if(!screens.length || source!==origin || !owned(web) || request.frame!==web.mainFrame)return respond(null)
       if(reuse){
         const video=screens.find(screen=>screen.id===capture.id)
@@ -243,7 +243,7 @@ function setupSecurity(){
         web.once('did-start-navigation',cancel)
         let monitor=0
         web.send('screen-choice',screens.map(screen=>({id:screen.id,
-          label:screen.id.startsWith('screen:')?'Monitor '+(++monitor):screen.name,canAudio:request.audioRequested})))
+          label:screen.id.startsWith('screen:')?'Monitor '+(++monitor):screen.name,canAudio:request.audioRequested,thumbnail:screen.thumbnail.isEmpty()?'':screen.thumbnail.toDataURL()})))
       })
       if(!chosen || source!==origin || !owned(web))return respond(null)
       screenSources.set(web,{id:chosen.video.id,reuseUntil:0})
@@ -280,7 +280,7 @@ function bindShortcuts(keys) {
   if(canonical(next.mic)===canonical(next.deaf))throw Error('Escolha atalhos diferentes.')
   if(Object.values(next).some(key=>canonical(key)===canonical('Ctrl+Shift+L')))throw Error('Ctrl+Shift+L está reservado para trocar de servidor.')
   const previous=app.shortcutKeys
-  const apply=(action,key)=>preview || globalShortcut.register(key,()=>{
+  const apply=(action,key)=>preview || /^(?:[A-Z0-9]|Mouse[1-5])$/.test(key) || globalShortcut.register(key,()=>{
     if(win && !win.isDestroyed())win.webContents.send('mute',action)
   })
   globalShortcut.unregisterAll()
@@ -402,9 +402,26 @@ function registerSwitch(){
     return false
   })
 }
+function showWindow() {
+  if(!win || win.isDestroyed())return
+  if(win.isMinimized())win.restore()
+  win.show()
+  win.focus()
+}
+function createTray() {
+  tray=new Tray(icon)
+  tray.setToolTip('Resenhax')
+  tray.on('click',showWindow)
+  tray.setContextMenu(Menu.buildFromTemplate([
+    {label:'Abrir Resenhax',click:showWindow},
+    {label:'Ocultar na bandeja',click:()=>win?.hide()},
+    {type:'separator'},
+    {label:'Sair do Resenhax',click:()=>app.quit()}
+  ]))
+}
 if(!app.requestSingleInstanceLock())app.quit()
 else {
-  app.on('second-instance',()=>{if(win){win.restore();win.focus()}})
+  app.on('second-instance',showWindow)
   app.whenReady().then(async()=>{
     Menu.setApplicationMenu(null)
     if(updater.state().phase!=='disabled'){
@@ -414,6 +431,7 @@ else {
     radmin=await import(pathToFileURL(path.join(root,'server/radmin.mjs')))
     registerSwitch()
     await load('')
+    createTray()
     updater.check()
     updateTimer=setInterval(()=>updater.check(),60_000)
     let keys
@@ -429,6 +447,7 @@ else {
     if(closing)return
     closing=true
     clearInterval(updateTimer)
+    tray?.destroy()
     globalShortcut.unregisterAll()
     proc?.stop()
     if(local){ ev.preventDefault();local.close().finally(()=>app.quit()) }

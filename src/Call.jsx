@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Mic, MicOff, Headphones, HeadphoneOff, Video, VideoOff, PhoneOff, MonitorUp, ScreenShareOff, AudioLines, Maximize2, Minimize2, LoaderCircle, Settings2, Volume2, VolumeX, Users } from 'lucide-react'
+import { Mic, MicOff, Headphones, HeadphoneOff, Video, VideoOff, PhoneOff, MonitorUp, ScreenShareOff, AudioLines, Maximize2, Minimize2, LoaderCircle, Settings2, Volume2, VolumeX, Users, Activity } from 'lucide-react'
 import {ShortcutRecorder} from './ShortcutRecorder'
 import {AudioDeviceSettings,useAudioDevices} from './AudioDevices'
 import {voiceEffect} from './voice-effect'
 import { Avatar, Icon, Modal, api } from './common'
 import {playSound,muteCallSounds,resetCallSounds} from './sounds'
 import {useVoiceActivity} from './voiceActivity'
+import {useLocalShortcuts} from './local-shortcuts'
+import {sharePresets,defaultShareQuality} from './share-quality'
 
 export function useCall(report, send, connected) {
   const [channel,setChannel] = useState(null)
@@ -18,6 +20,13 @@ export function useCall(report, send, connected) {
   const [,render] = useState(0)
   const [noise,setNoise]=useState(true)
   const [effect,setEffect]=useState('normal')
+  const [quality,setQuality]=useState(()=>localStorage.getItem('resenhax-share-quality') || defaultShareQuality)
+  const [pushToTalk,setPushToTalk]=useState(()=>localStorage.getItem('resenhax-push-to-talk')==='yes')
+  const pushToTalkRef=useRef(pushToTalk)
+  const pushWanted=useRef(false), pushTask=useRef(Promise.resolve())
+  const retryTimer=useRef(null), retryState=useRef(null), latestJoin=useRef()
+  const connectedNow=useRef(connected)
+  connectedNow.current=connected
   const audio=useAudioDevices(room,settings,report)
   const speaking=useVoiceActivity(room)
   const live = useRef(null), seq = useRef(0)
@@ -27,6 +36,9 @@ export function useCall(report, send, connected) {
   const mic = !!room?.localParticipant.isMicrophoneEnabled
   const sharing=!!room?.localParticipant.isScreenShareEnabled
   function leave() {
+    clearTimeout(retryTimer.current)
+    retryState.current=null
+    pushWanted.current=false
     seq.current++
     const prev = live.current
     const notify=ready.current && !quiet.current
@@ -40,6 +52,9 @@ export function useCall(report, send, connected) {
   }
   useEffect(() => () => {
     seq.current++;ready.current=false
+    clearTimeout(retryTimer.current)
+    retryState.current=null
+    pushWanted.current=false
     resetCallSounds()
     live.current?.removeAllListeners();live.current?.disconnect()
   },[])
@@ -48,13 +63,28 @@ export function useCall(report, send, connected) {
     const t = setTimeout(()=>send({type:'voice', channel:room?channel.id:null, muted:!mic, sharing}),120)
     return () => clearTimeout(t)
   },[room,channel,mic,sharing,connected,send])
-  async function join(next) {
-    if (channel?.id === next.id) return
-    leave()
-    const current = seq.current
+  function reconnect(next) {
+    const retry=retryState.current ?? {until:Date.now()+90000,attempt:0}
+    retryState.current=retry
+    if(Date.now()>=retry.until){
+      leave()
+      report('A chamada não voltou. Selecione a sala para tentar novamente.')
+      return
+    }
+    const delay=Math.min(8000,1000*(2**retry.attempt))
+    retryTimer.current=setTimeout(()=>{
+      if(retryState.current!==retry)return
+      if(connectedNow.current){retry.attempt++;latestJoin.current(next,true)}
+      else reconnect(next)
+    },delay)
+  }
+  async function join(next,retrying=false) {
+    if(!retrying && channel?.id===next.id)return
+    if(!retrying)leave()
+    const current=++seq.current
     setChannel(next)
     try {
-      const [creds, {Room,RoomEvent,VideoPresets}] = await Promise.all([api('call',{channel:next.id}), import('livekit-client')])
+      const [creds, {Room,RoomEvent,VideoPresets,DisconnectReason}] = await Promise.all([api('call',{channel:next.id}), import('livekit-client')])
       if (seq.current !== current) return
       const client = new Room({
         adaptiveStream:true, dynacast:true, webAudioMix:true, videoCaptureDefaults:{resolution:VideoPresets.h360.resolution},
@@ -79,18 +109,39 @@ export function useCall(report, send, connected) {
       client.on(RoomEvent.LocalTrackUnpublished,publication=>{
         if(publication.source==='screen_share' && live.current===client)window.brasa?.screenAudio?.(false).catch(()=>{})
       })
-      client.on(RoomEvent.Disconnected,()=>{
-        if (live.current === client) { leave(); report('Você foi desconectado da chamada.') }
+      let joined=false
+      client.on(RoomEvent.Disconnected,reason=>{
+        if(live.current!==client || !joined)return
+        const retryable=[undefined,DisconnectReason.UNKNOWN_REASON,DisconnectReason.SERVER_SHUTDOWN,
+          DisconnectReason.STATE_MISMATCH,DisconnectReason.SIGNAL_CLOSE,DisconnectReason.CONNECTION_TIMEOUT,DisconnectReason.MEDIA_FAILURE]
+        if(!retryable.includes(reason)){
+          leave()
+          report('Você foi desconectado da chamada.')
+          return
+        }
+        ++seq.current
+        ready.current=false
+        pushWanted.current=false
+        resetCallSounds()
+        live.current=null
+        setRoom(null)
+        setPending(false)
+        window.brasa?.screenAudio?.(false).catch(()=>{})
+        client.removeAllListeners()
+        reconnect(next)
+        report('Tentando retornar à chamada…')
       })
       await client.connect(creds.url, creds.token)
       if (current !== seq.current) { await client.disconnect(); return }
+      joined=true
+      retryState.current=null
       ready.current=true
       setPending(true)
       setRoom(client)
       playSound('join')
       client.startAudio().catch(()=>{})
       try {
-        await enableMic(client)
+        if(!pushToTalkRef.current && !quiet.current)await enableMic(client)
       }catch{
         if(live.current===client)report('Você entrou na chamada. Permita o acesso ao microfone para falar.')
       }finally{
@@ -98,11 +149,19 @@ export function useCall(report, send, connected) {
       }
     } catch(e) {
       if (current === seq.current) {
+        if(retrying){
+          live.current?.removeAllListeners()
+          live.current?.disconnect()
+          live.current=null
+          reconnect(next)
+          return
+        }
         leave()
         report(e.message.includes('Configure')?e.message:'Não foi possível entrar. Se usa Radmin, confira a VPN e as portas TCP 4392 e UDP 7882 do anfitrião.')
       }
     }
   }
+  latestJoin.current=join
   const fallback=()=>report('O filtro avançado não carregou. Usando a redução de ruído do sistema.')
   const processor=(mode,suppression)=>mode!=='normal' || suppression ? voiceEffect(mode,suppression,fallback) : undefined
   async function applyProcessor(track,next) {
@@ -140,25 +199,78 @@ export function useCall(report, send, connected) {
     }
     finally{setPending(false)}
   }
+  async function changePushToTalk(enabled) {
+    if(pending)return
+    pushToTalkRef.current=enabled
+    setPushToTalk(enabled)
+    localStorage.setItem('resenhax-push-to-talk',enabled?'yes':'no')
+    if(!enabled || !room)return
+    try{await room.localParticipant.setMicrophoneEnabled(false)}
+    catch{report('Não foi possível silenciar o microfone.')}
+  }
+  useEffect(()=>{
+    if(!room || !pushToTalk)return
+    function release() {
+      if(!pushWanted.current)return
+      pushWanted.current=false
+      pushTask.current=pushTask.current.then(async()=>{
+        if(live.current===room)await room.localParticipant.setMicrophoneEnabled(false)
+      }).catch(()=>report('Não foi possível silenciar o microfone.'))
+    }
+    function press(event) {
+      if(event.code!=='Space' || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+        event.target.closest?.('input,textarea,select,button,[contenteditable],[role=tab]') || quiet.current)return
+      event.preventDefault()
+      pushWanted.current=true
+      pushTask.current=pushTask.current.then(async()=>{
+        if(!pushWanted.current || live.current!==room || quiet.current)return
+        await enableMic(room)
+        if(!pushWanted.current && live.current===room)await room.localParticipant.setMicrophoneEnabled(false)
+      }).catch(()=>report('Não foi possível ativar o microfone.'))
+    }
+    const keyup=event=>{if(event.code==='Space' && pushWanted.current){event.preventDefault();release()}}
+    const visibility=()=>{if(document.hidden)release()}
+    window.addEventListener('keydown',press)
+    window.addEventListener('keyup',keyup)
+    window.addEventListener('blur',release)
+    document.addEventListener('visibilitychange',visibility)
+    return ()=>{
+      release()
+      window.removeEventListener('keydown',press)
+      window.removeEventListener('keyup',keyup)
+      window.removeEventListener('blur',release)
+      document.removeEventListener('visibilitychange',visibility)
+    }
+  },[room,pushToTalk,audio.microphone(),noise,effect,report])
+  function changeQuality(value) {
+    localStorage.setItem('resenhax-share-quality',value)
+    setQuality(value)
+  }
   async function toggle(type) {
     if (pending || !room) return
     const local = room.localParticipant
     setPending(true)
     try {
       if (type==='mic') {
+        if(pushToTalkRef.current){report('Segure Espaço para falar.');return}
         if (!mic && deaf) setDeaf(false)
         if(mic)await local.setMicrophoneEnabled(false)
         else await enableMic(room)
       }
       if (type==='deaf') {
+        pushWanted.current=false
         if (mic) await local.setMicrophoneEnabled(false)
         setDeaf(!deaf)
         if (deaf) await room.startAudio()
       }
       if (type==='cam') await local.setCameraEnabled(!local.isCameraEnabled)
-      if (type==='screen') await local.setScreenShareEnabled(!local.isScreenShareEnabled,{
-        audio:!window.brasa || window.brasa.screenAudioChoice===true,resolution:{width:3840,height:2160,frameRate:30},contentHint:'detail'
-      },{screenShareEncoding:{maxBitrate:6000000,maxFramerate:30}})
+      if (type==='screen') {
+        const {width,height,frameRate,maxBitrate}=sharePresets[quality] ?? sharePresets[defaultShareQuality]
+        await local.setScreenShareEnabled(!local.isScreenShareEnabled,{
+          audio:!window.brasa || window.brasa.screenAudioChoice===true,
+          resolution:{width,height,frameRate},contentHint:frameRate>30?'motion':'detail'
+        },{screenShareEncoding:{maxBitrate,maxFramerate:frameRate}})
+      }
     } catch(e) {
       if (type==='screen') report('A tela não foi compartilhada.')
       else report(e.name === 'NotFoundError'?'Dispositivo não encontrado. Confira o que está conectado.':'Verifique as permissões do microfone e da câmera.')
@@ -189,8 +301,10 @@ export function useCall(report, send, connected) {
     if (!room) return
     return window.brasa?.onMute(action=>toggle(action==='deaf'?'deaf':'mic'))
   },[room,mic,deaf,pending,noise,effect])
+  useLocalShortcuts(room,action=>toggle(action==='deaf'?'deaf':'mic'))
   return { room, channel, join, leave, toggle, toggleScreenAudio, mic, deaf, pending, noise, configureMic, effect, report,
-    settings,setSettings,volumes,muted,audio,speaking,
+    settings,setSettings,volumes,muted,audio,speaking,quality,changeQuality,pushToTalk,changePushToTalk,
+    retrying:!!retryState.current,
     setVolume:(id,value)=>setVolumes(previous=>({...previous,[id]:value})),
     toggleMute:id=>setMuted(previous=>({...previous,[id]:!previous[id]})) }
 }
@@ -232,9 +346,42 @@ export function PeerAudio({call,id,name}) {
   </div>
 }
 
+function StreamStats({track,own}) {
+  const [shown,setShown]=useState(false)
+  const [info,setInfo]=useState('')
+  useEffect(()=>{
+    if(!shown)return
+    let active=true, previous
+    async function sample() {
+      try {
+        const report=await track.getRTCStatsReport()
+        if(!active || !report)return
+        const candidates=[...report.values()].filter(metric=>metric.type===(own?'outbound-rtp':'inbound-rtp') &&
+          (metric.kind==='video' || metric.mediaType==='video') && metric.frameWidth)
+        const metric=candidates.sort((a,b)=>b.frameWidth-a.frameWidth)[0]
+        if(!metric){setInfo('Aguardando vídeo…');return}
+        const bytes=own?metric.bytesSent:metric.bytesReceived
+        const rate=previous?.id===metric.id && metric.timestamp>previous.timestamp && bytes>=previous.bytes
+          ?Math.round(8*(bytes-previous.bytes)/(metric.timestamp-previous.timestamp)):null
+        previous={id:metric.id,bytes,timestamp:metric.timestamp}
+        setInfo([metric.frameWidth+' × '+metric.frameHeight,metric.framesPerSecond && Math.round(metric.framesPerSecond)+' FPS',
+          rate===null?null:rate+' kb/s'].filter(Boolean).join(' · '))
+      } catch{if(active)setInfo('Dados indisponíveis')}
+    }
+    sample()
+    const timer=setInterval(sample,1500)
+    return ()=>{active=false;clearInterval(timer)}
+  },[track,own,shown])
+  return <div className="stream-stats">
+    <Icon label={shown?'Ocultar dados da transmissão':'Dados da transmissão'} aria-expanded={shown}
+      onClick={()=>setShown(value=>!value)}><Activity/></Icon>
+    {shown && <output>{info || 'Aguardando vídeo…'}</output>}
+  </div>
+}
+
 function CallSettings({call}) {
   const [active,setActive]=useState('audio')
-  const tabs=[['audio','Áudio'],...(window.brasa?.shortcuts?[['shortcuts','Atalhos']]:[]),['effects','Efeitos de voz']]
+  const tabs=[['audio','Áudio'],...(window.brasa?.shortcuts?[['shortcuts','Atalhos']]:[]),['effects','Efeitos de voz'],['stream','Transmissão']]
   return <Modal title="Configurações de áudio" close={()=>call.setSettings(false)} cls="call-settings">
     <div className="call-settings-layout">
       <div className="call-settings-nav" role="tablist" aria-label="Configurações da chamada" aria-orientation="vertical">
@@ -252,10 +399,19 @@ function CallSettings({call}) {
       <div className="call-settings-content">
         <section role="tabpanel" id="call-settings-audio" aria-labelledby="call-tab-audio" hidden={active!=='audio'}>
           <AudioDeviceSettings audio={call.audio} pending={call.pending}/>
+          <label className="call-ptt"><input type="checkbox" checked={call.pushToTalk} disabled={call.pending}
+            onChange={e=>call.changePushToTalk(e.target.checked)}/> Pressionar para falar</label>
+          {call.pushToTalk && <small>Segure Espaço com o Resenhax em foco e fora de um campo de texto.</small>}
         </section>
         {window.brasa?.shortcuts && <section role="tabpanel" id="call-settings-shortcuts" aria-labelledby="call-tab-shortcuts" hidden={active!=='shortcuts'}>
           <ShortcutRecorder/>
         </section>}
+        <section role="tabpanel" id="call-settings-stream" aria-labelledby="call-tab-stream" hidden={active!=='stream'}>
+          <label>Qualidade da próxima transmissão<select value={sharePresets[call.quality]?call.quality:defaultShareQuality}
+            onChange={e=>call.changeQuality(e.target.value)}>
+            {Object.entries(sharePresets).map(([id,preset])=><option key={id} value={id}>{preset.label}</option>)}
+          </select></label>
+        </section>
         <section role="tabpanel" id="call-settings-effects" aria-labelledby="call-tab-effects" hidden={active!=='effects'}>
           <label>Efeito de voz<select disabled={call.pending} value={call.effect} onChange={e=>call.configureMic(e.target.value,call.noise)}>
             <option value="normal">Natural</option><option value="radio">Rádio</option><option value="robot">Robô</option>
@@ -276,7 +432,9 @@ export function CallPanel({call, people, visible, onShow}) {
   const [fullscreen,setFullscreen]=useState(null)
   const [focus,setFocus]=useState(null)
   const local = room?.localParticipant
-  const peers = room ? [local,...room.remoteParticipants.values()] : []
+  const remote=room?[...room.remoteParticipants.values()]:[]
+  const peers=local?[local,...remote]:[]
+  const participantTiles=local?[local,...remote.filter(peer=>peer.isCameraEnabled),...remote.filter(peer=>!peer.isCameraEnabled)]:[]
   const shares=peers.filter(peer=>peer.getTrackPublication('screen_share')?.track && !hidden[peer.identity])
   const focused=focus?.source==='screen_share'
     ?shares.find(peer=>peer!==local && peer.identity===focus.id)
@@ -318,7 +476,9 @@ export function CallPanel({call, people, visible, onShow}) {
       </div> :
         active ? <Stream track={track} mirror={!sharing && peer === local}/> :
         <Avatar user={person} size={44}/>}
+      {ownShare && <div className="share-actions"><StreamStats track={track} own/></div>}
       {sharing && !ownShare && <div className="share-actions">
+        <StreamStats track={track} own={false}/>
         <Icon label={fullscreen===peer.identity?'Sair da tela cheia':'Tela cheia'} onClick={e=>toggleFullscreen(e.currentTarget.closest('.tile'))}>{fullscreen===peer.identity?<Minimize2/>:<Maximize2/>}</Icon>
         {peer.getTrackPublication('screen_share_audio')?.track && <div className="share-mixer">
           <Icon label={screenMute[peer.identity]?'Ouvir tela':'Mutar tela'} onClick={()=>setScreenMute(v=>({...v,[peer.identity]:!v[peer.identity]}))}>{screenMute[peer.identity]?<VolumeX/>:<Volume2/>}</Icon>
@@ -335,7 +495,7 @@ export function CallPanel({call, people, visible, onShow}) {
     </div>
   }
   return <section className={'call '+(visible?'call-view':'call-dock')} aria-label="Chamada">
-    {visible && room?.state!=='connected' && <div className="call-status" role="status"><LoaderCircle className="spin"/>{room?'Reconectando…':'Conectando…'}</div>}
+    {visible && room?.state!=='connected' && <div className="call-status" role="status"><LoaderCircle className="spin"/>{room || call.retrying?'Reconectando…':'Conectando…'}</div>}
     {room && <>
       {visible && <>
         <div className="share-stage" data-multiple={!focused && shares.length>1} data-focus={focused?focus.source:undefined}>
@@ -347,7 +507,7 @@ export function CallPanel({call, people, visible, onShow}) {
         {!hidePeople && <section className="participant-panel" aria-labelledby="call-participants">
           <h3 id="call-participants">Participantes</h3>
           <div className="participant-strip">
-            {peers.map(peer=><div className="participant-card" key={peer.identity}>
+            {participantTiles.map(peer=><div className="participant-card" key={peer.identity}>
               {tile(peer)}
               {peer!==local && <PeerAudio call={call} id={peer.identity} name={people[peer.identity]?.name || peer.name}/>}
             </div>)}

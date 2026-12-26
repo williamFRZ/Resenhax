@@ -90,6 +90,15 @@ for (let step=0;step<2;step++) {
       await page.locator('textarea').press('Enter')
       await page.locator('article').waitFor()
       if(!oldBuild){
+        await page.getByRole('button',{name:'música',exact:true}).click()
+        const music=page.getByRole('region',{name:'Fila do DJ Resenhax'})
+        await music.getByText('DJ Resenhax',{exact:true}).waitFor()
+        await page.getByRole('textbox',{name:'Enviar mensagem'}).fill('@DJ https://youtu.be/abcdefghijk')
+        await page.getByRole('textbox',{name:'Enviar mensagem'}).press('Enter')
+        await music.getByText('Fila · 1 item',{exact:true}).click()
+        assert.equal(await music.getByRole('link',{name:/Abrir no YouTube/}).getAttribute('href'),
+          'https://www.youtube.com/watch?v=abcdefghijk')
+        await page.getByRole('button',{name:'geral',exact:true}).click()
         await instance.evaluate(({app,BrowserWindow})=>{
           const session=BrowserWindow.getAllWindows()[0].webContents.session
           app.testAttachment=new Promise(resolve=>{
@@ -119,11 +128,24 @@ for (let step=0;step<2;step++) {
       if(!oldBuild)await page.getByRole('tab',{name:'Atalhos'}).click()
       const shortcut=page.getByRole('button',{name:oldBuild?'Gravar atalho do microfone':'Gravar atalho para ativar/desativar microfone'})
       await shortcut.click()
-      await shortcut.getByText('Pressione as teclas…').waitFor()
+      await shortcut.getByText(oldBuild?'Pressione as teclas…':'Pressione uma tecla ou botão…').waitFor()
       await page.keyboard.press('Control+Alt+K')
       await shortcut.getByText('Ctrl + Alt + K').waitFor()
       await page.getByRole('button',{name:'Salvar atalhos'}).click()
       await page.getByText('Atalhos salvos.',{exact:true}).waitFor()
+      if(!oldBuild){
+        await shortcut.click()
+        await shortcut.getByText('Pressione uma tecla ou botão…').waitFor()
+        await page.keyboard.press('K')
+        const output=page.getByRole('button',{name:'Gravar atalho para ativar/desativar áudio'})
+        await output.click()
+        await output.getByText('Pressione uma tecla ou botão…').waitFor()
+        await output.click({button:'middle'})
+        await output.getByText('Mouse 2',{exact:true}).waitFor()
+        await page.getByRole('button',{name:'Salvar atalhos'}).click()
+        await page.getByText('Atalhos salvos.',{exact:true}).waitFor()
+        assert.deepEqual(await page.evaluate(()=>window.brasa.shortcuts()),{mic:'K',deaf:'Mouse2'})
+      }
       await page.getByRole('dialog',{name:oldBuild?'Áudio e transmissão':'Configurações de áudio'}).getByRole('button',{name:'Fechar',exact:true}).click()
       // Only in the isolated test instance, with Chromium synthetic devices.
       await instance.evaluate(({dialog,app})=>{
@@ -135,6 +157,16 @@ for (let step=0;step<2;step++) {
         await page.getByRole('dialog',{name:'Permissão de mídia'}).getByRole('button',{name:'Permitir'}).click()
       }
       await page.getByLabel('Silenciar microfone').waitFor()
+      if(!oldBuild){
+        await page.keyboard.press('K')
+        await page.getByLabel('Ativar microfone').waitFor()
+        await page.keyboard.press('K')
+        await page.getByLabel('Silenciar microfone').waitFor()
+        await page.locator('.share-stage').click({button:'middle'})
+        await page.getByLabel('Ouvir chamada',{exact:true}).waitFor()
+        await page.locator('.share-stage').click({button:'middle'})
+        await page.getByLabel('Silenciar áudio',{exact:true}).waitFor()
+      }
       await page.getByLabel('Ativar câmera').click()
       await page.getByRole('dialog',{name:'Permissão de mídia'}).getByRole('button',{name:'Permitir'}).click()
       await page.getByLabel('Desligar câmera').waitFor()

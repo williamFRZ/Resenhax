@@ -71,6 +71,9 @@ export function openDatabase(file) {
       edited INTEGER DEFAULT 0, reply INTEGER REFERENCES messages(id) ON DELETE SET NULL
     );
     CREATE INDEX IF NOT EXISTS history ON messages(channel,id);
+    CREATE TABLE IF NOT EXISTS music_queue (
+      message INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE, url TEXT NOT NULL, kind TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS stickers (
       id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER NOT NULL REFERENCES users(id),
       slot INTEGER CHECK(slot BETWEEN 0 AND 23), image BLOB NOT NULL,
@@ -88,6 +91,10 @@ export function openDatabase(file) {
       message INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
       name TEXT NOT NULL, size INTEGER NOT NULL, bytes BLOB NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS message_voice_notes (
+      message INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+      bytes BLOB NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS polls (
       message INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE
     );
@@ -98,6 +105,28 @@ export function openDatabase(file) {
       poll INTEGER NOT NULL REFERENCES polls(message) ON DELETE CASCADE,
       user INTEGER NOT NULL REFERENCES users(id), option INTEGER NOT NULL REFERENCES poll_options(id) ON DELETE CASCADE,
       PRIMARY KEY(poll,user)
+    );
+    CREATE TABLE IF NOT EXISTS friendships (
+      first INTEGER NOT NULL REFERENCES users(id),
+      second INTEGER NOT NULL REFERENCES users(id),
+      requested_by INTEGER NOT NULL REFERENCES users(id),
+      accepted INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY(first,second), CHECK(first<second)
+    );
+    CREATE TABLE IF NOT EXISTS user_blocks (
+      blocker INTEGER NOT NULL REFERENCES users(id),
+      blocked INTEGER NOT NULL REFERENCES users(id),
+      PRIMARY KEY(blocker,blocked), CHECK(blocker<>blocked)
+    );
+    CREATE TABLE IF NOT EXISTS direct_threads (
+      channel INTEGER PRIMARY KEY REFERENCES channels(id) ON DELETE CASCADE,
+      first INTEGER NOT NULL REFERENCES users(id),
+      second INTEGER NOT NULL REFERENCES users(id),
+      UNIQUE(first,second), CHECK(first<second)
+    );
+    CREATE TABLE IF NOT EXISTS message_pins (
+      message INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+      pinned_at INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS reactions (
       message INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
@@ -114,6 +143,13 @@ export function openDatabase(file) {
     try { const result = fn(); db.exec('COMMIT'); return result }
     catch (err) { db.exec('ROLLBACK'); throw err }
   }
+  const musicChannel=tx(()=>{
+    const existing=get("SELECT id FROM channels WHERE kind='text' AND name IN ('música','musica') ORDER BY id LIMIT 1")
+    if(existing)return existing.id
+    const id=get('UPDATE channel_sequence SET last=last+1 WHERE id=1 RETURNING last').last
+    run("INSERT INTO channels(id,name,kind) VALUES(?,'música','text')",id)
+    return id
+  })
   db.exec("CREATE TABLE IF NOT EXISTS guest_devices (key TEXT PRIMARY KEY,user INTEGER NOT NULL REFERENCES users(id)); CREATE TABLE IF NOT EXISTS app_migrations (name TEXT PRIMARY KEY)")
   if(!get("SELECT name FROM app_migrations WHERE name='guest-entry'")) {
     if(!fresh && file && file!==':memory:') db.prepare('VACUUM INTO ?').run(file+'.before-guest-'+Date.now()+'.sqlite')
@@ -127,15 +163,50 @@ export function openDatabase(file) {
   const member = id => get('SELECT ' + publicFields + ' FROM users WHERE id=?', id)
   const members = () => all('SELECT ' + publicFields + ' FROM users ORDER BY id')
   const gallery = () => all('SELECT id+8 AS avatar,category,label FROM gallery ORDER BY id DESC')
-  const channels = () => all('SELECT * FROM channels ORDER BY id')
-  const messageSQL = `SELECT m.*, (SELECT sticker FROM message_stickers WHERE message=m.id) AS sticker, COALESCE((
+  const channels = user => {
+    const publicChannels=all("SELECT * FROM channels WHERE kind<>'direct' ORDER BY id")
+      .map(channel=>channel.id===musicChannel?{...channel,music:true}:channel)
+    if(!user)return publicChannels
+    const direct=all(`SELECT c.id,'text' AS kind,1 AS direct,u.id AS peer,u.name,
+      COALESCE(f.accepted,0) AS writable FROM direct_threads d
+      JOIN channels c ON c.id=d.channel
+      JOIN users u ON u.id=CASE WHEN d.first=? THEN d.second ELSE d.first END
+      LEFT JOIN friendships f ON f.first=d.first AND f.second=d.second
+      WHERE d.first=? OR d.second=? ORDER BY c.id DESC`,user,user,user)
+    return [...publicChannels,...direct]
+  }
+  function visibleChannel(user,id) {
+    return get(`SELECT c.* FROM channels c LEFT JOIN direct_threads d ON d.channel=c.id
+      WHERE c.id=? AND (c.kind<>'direct' OR d.first=? OR d.second=?)`,id,user,user)
+  }
+  function textChannel(user,id) {
+    const channel=visibleChannel(user,id)
+    ensure(channel && channel.kind!=='voice','Canal de texto não encontrado.')
+    if(channel.kind==='direct')ensure(get(`SELECT 1 FROM direct_threads d
+      JOIN friendships f USING(first,second) WHERE d.channel=? AND f.accepted=1`,id),
+      'A conversa está disponível somente para leitura.',403)
+    return channel
+  }
+  function visibleMessage(user,id) {
+    const row=get('SELECT * FROM messages WHERE id=?',id)
+    return row && visibleChannel(user,row.channel)?row:null
+  }
+  function visibleSticker(user,id) {
+    return get(`SELECT s.image FROM stickers s WHERE s.id=? AND (s.owner=? OR EXISTS(
+      SELECT 1 FROM message_stickers ms JOIN messages m ON m.id=ms.message JOIN channels c ON c.id=m.channel
+      LEFT JOIN direct_threads d ON d.channel=c.id
+      WHERE ms.sticker=s.id AND (c.kind<>'direct' OR d.first=? OR d.second=?)
+    ))`,id,user,user,user)
+  }
+  const messageSQL = `SELECT m.*, (SELECT sticker FROM message_stickers WHERE message=m.id) AS sticker, EXISTS(SELECT 1 FROM message_pins WHERE message=m.id) AS pinned, COALESCE((
     SELECT json_group_array(json_object('user',r.user,'emoji',r.emoji))
     FROM reactions r WHERE r.message=m.id),'[]') AS reacts FROM messages m`
   const unpack = row => {
     const poll = get('SELECT message FROM polls WHERE message=?',row.id)
     const image = !!get('SELECT message FROM message_images WHERE message=?',row.id)
+    const voiceNote=!!get('SELECT message FROM message_voice_notes WHERE message=?',row.id)
     const attachment = get('SELECT name,size FROM message_attachments WHERE message=?',row.id)
-    return { ...row, image, ...(attachment?{attachment}:{}), reacts:JSON.parse(row.reacts), ...(poll ? {poll:all(
+    return { ...row, image, ...(voiceNote?{voiceNote}:{}), ...(attachment?{attachment}:{}), reacts:JSON.parse(row.reacts), ...(poll ? {poll:all(
       "SELECT o.id,o.label,COALESCE((SELECT json_group_array(user) FROM poll_votes WHERE option=o.id),'[]') AS voters FROM poll_options o WHERE o.poll=? ORDER BY o.id",row.id
     ).map(option=>({...option,voters:JSON.parse(option.voters)}))} : {}) }
   }
@@ -143,11 +214,13 @@ export function openDatabase(file) {
   const history = (id, before, q) => all(messageSQL +
     ' WHERE m.channel=? AND m.id < ? AND instr(lower(m.text),lower(?))>0 ORDER BY m.id DESC LIMIT 60',
     id, before, q).map(unpack).reverse()
+  const pinned = channel => all(messageSQL +
+    ' JOIN message_pins p ON p.message=m.id WHERE m.channel=? ORDER BY p.pinned_at DESC LIMIT 50',channel).map(unpack)
   const clean = () => {
     const now = Date.now()
     run('DELETE FROM sessions WHERE expires<=?', now)
     run('DELETE FROM invites WHERE expires<=?', now)
   }
   clean()
-  return { get, all, run, tx, member, members, gallery, channels, message, history, clean, close: () => db.close() }
+  return { get, all, run, tx, member, members, gallery, channels, visibleChannel, textChannel, visibleMessage, visibleSticker, musicChannel, message, history, pinned, clean, close: () => db.close() }
 }

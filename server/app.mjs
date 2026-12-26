@@ -8,7 +8,9 @@ import { openDatabase, ensure, field, picture, random, serverName } from './db.m
 import { accounts } from './accounts.mjs'
 import { hostVpn } from './radmin.mjs'
 import { realtime } from './realtime.mjs'
-import { maxAttachmentBytes, validAttachmentName } from './attachments.mjs'
+import { musicCommand, musicQueue, respondToMusic } from './music.mjs'
+import { maxAttachmentBytes, maxVoiceBytes, validAttachmentName } from './attachments.mjs'
+import { socialRoutes } from './social.mjs'
 
 const types = { '.js':'text/javascript', '.css':'text/css', '.html':'text/html',
   '.woff2':'font/woff2', '.svg':'image/svg+xml', '.png':'image/png', '.jpg':'image/jpeg', '.wav':'audio/wav', '.wasm':'application/wasm' }
@@ -115,7 +117,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       if (!post && path === '/api/state') return json({ ...account.info(), title, media:!!call,
         vpn:!!vpn, vpnAdmission:guest && !!vpn, canHost:!!(local && radmin && !guest && s && db.member(s.user).owner),
         ...(local && !guest && vpn && s && db.member(s.user).owner ? {address:vpn.address} : {}),
-        ...(s ? { me:s.user, members:db.members(), channels:db.channels(), gallery:db.gallery() } : {}) })
+        ...(s ? { me:s.user, members:db.members(), channels:db.channels(s.user), gallery:db.gallery() } : {}) })
       if(post && path==='/api/enter') {
         rate('entry:'+req.socket.remoteAddress,40)
         const user=await account.enter(await payload(req),res,s,local && !guest,guest && vpn ? admit : undefined)
@@ -127,6 +129,16 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       if (path === '/api/login' || path === '/api/register') return json({error:'Use a entrada por apelido.'},410)
       ensure(s, 'Entre de novo para continuar.', 401)
       const user = db.member(s.user)
+      if(path==='/api/social') {
+        const social=socialRoutes(db)
+        if(!post)return json(social.list(user.id))
+        rate('social:'+user.id,35)
+        const {peer,action}=await payload(req)
+        const channel=social.update(user.id,number(peer),action)
+        hub.broadcast({type:'social'},[user.id,number(peer)])
+        hub.broadcast({type:'channels'},[user.id,number(peer)])
+        return json({channel, ...social.list(user.id)})
+      }
       if(path==='/api/vpn-requests') {
         ensure(local && !guest && vpn && user.owner,'Somente o anfitrião pode revisar pedidos.',403)
         cleanAdmissions()
@@ -145,21 +157,30 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       }
       if (!post && path.startsWith('/api/attachments/')) {
         const item=db.get('SELECT name,size,bytes FROM message_attachments WHERE message=?',number(path.slice('/api/attachments/'.length)))
-        ensure(item,'Arquivo não encontrado.',404)
+        ensure(item && db.visibleMessage(user.id,number(path.split('/').at(-1))),'Arquivo não encontrado.',404)
         const encoded=encodeURIComponent(item.name).replace(/'/g,'%27')
         res.setHeader('Content-Type','application/octet-stream')
         res.setHeader('Content-Length',item.size)
         res.setHeader('Content-Disposition',"attachment; filename*=UTF-8''"+encoded)
         return res.end(item.bytes)
       }
+      if(!post && path.startsWith('/api/voice-notes/')) {
+        const id=number(path.slice('/api/voice-notes/'.length))
+        ensure(db.visibleMessage(user.id,id),'Áudio não encontrado.',404)
+        const item=db.get('SELECT bytes FROM message_voice_notes WHERE message=?',id)
+        ensure(item,'Áudio não encontrado.',404)
+        res.setHeader('Content-Type','audio/webm')
+        res.setHeader('Content-Length',item.bytes.length)
+        return res.end(item.bytes)
+      }
       if (!post && path.startsWith('/api/images/')) {
         const image=db.get('SELECT mime,image FROM message_images WHERE message=?',number(path.slice('/api/images/'.length)))
-        ensure(image,'Imagem não encontrada.',404)
+        ensure(image && db.visibleMessage(user.id,number(path.split('/').at(-1))),'Imagem não encontrada.',404)
         res.setHeader('Content-Type',image.mime)
         return res.end(image.image)
       }
       if (!post && path.startsWith('/api/stickers/')) {
-        const sticker=db.get('SELECT image FROM stickers WHERE id=?',number(path.slice('/api/stickers/'.length)))
+        const sticker=db.visibleSticker(user.id,number(path.slice('/api/stickers/'.length)))
         ensure(sticker,'Figurinha não encontrada.',404)
         res.setHeader('Content-Type','image/png')
         return res.end(sticker.image)
@@ -177,14 +198,18 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         res.setHeader('Content-Type','image/jpeg')
         return res.end(photo.image)
       }
-      if (!post && path === '/api/messages') {
+      if (!post && path === '/api/music') return json(musicQueue(db))
+      if (!post && (path === '/api/messages' || path === '/api/pins')) {
         const p = url.searchParams
+        const channel=number(p.get('channel'))
+        if(!db.visibleChannel(user.id,channel))return json([])
+        if(path==='/api/pins')return json(db.pinned(channel))
         const q = field(p.get('q'), 0, 100, 'A busca')
-        return json(db.history(number(p.get('channel')), number(p.get('before')) || Number.MAX_SAFE_INTEGER, q))
+        return json(db.history(channel, number(p.get('before')) || Number.MAX_SAFE_INTEGER, q))
       }
       ensure(post, 'Não encontrado.', 404)
       rate('post:' + user.id, 150)
-      const body = await payload(req,path==='/api/attachment/send' ? Math.ceil(maxAttachmentBytes/3)*4+2048 : path==='/api/image/send' ? 5600000 : 220000)
+      const body = await payload(req,path==='/api/attachment/send' ? Math.ceil(maxAttachmentBytes/3)*4+2048 : path==='/api/image/send' ? 5600000 : path==='/api/voice-notes/send' ? Math.ceil(maxVoiceBytes/3)*4+2048 : 220000)
       if (path === '/api/stickers/save') {
         const slot=body.slot
         ensure(Number.isInteger(slot) && slot>=0 && slot<24,'Espaço inválido.')
@@ -205,7 +230,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         return json({id:Number(id),slot})
       }
       if (path === '/api/stickers/copy') {
-        const source=db.get('SELECT image FROM stickers WHERE id=?',number(body.id))
+        const source=db.visibleSticker(user.id,number(body.id))
         ensure(source,'Figurinha não encontrada.',404)
         const item=db.tx(()=>{
           const used=new Set(db.all('SELECT slot FROM stickers WHERE owner=? AND slot IS NOT NULL',user.id).map(row=>row.slot))
@@ -254,10 +279,11 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         ensure(user.owner,'Só o administrador pode excluir canais.',403)
         const id=number(body.id)
         const channel=db.get('SELECT id,kind FROM channels WHERE id=?',id)
-        ensure(channel,'Canal não encontrado.',404)
+        ensure(channel && channel.kind!=='direct','Canal não encontrado.',404)
+        ensure(id!==db.musicChannel,'O canal de música é fixo.',409)
         db.tx(()=>{
           if(channel.kind==='text') {
-            ensure(db.get("SELECT count(*) AS total FROM channels WHERE kind='text'").total>1,
+            ensure(db.get("SELECT count(*) AS total FROM channels WHERE kind='text' AND id<>?",db.musicChannel).total>1,
               'Mantenha pelo menos um canal de texto.',409)
             db.run('DELETE FROM messages WHERE channel=?',id)
             db.run('DELETE FROM stickers WHERE slot IS NULL AND NOT EXISTS(SELECT 1 FROM message_stickers WHERE sticker=stickers.id)')
@@ -265,7 +291,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
           db.run('DELETE FROM channels WHERE id=?',id)
         })
         hub.removeVoice(id)
-        hub.broadcast({type:'channels',channels:db.channels()})
+        hub.broadcast({type:'channels'})
         return json({})
       }
       if (path === '/api/invite' || path === '/api/channel') {
@@ -274,18 +300,21 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
           const invite = auth.invite()
           return json({ ...invite, ...(vpn ? {address:vpn.address} : {}) })
         }
-        const kind = body.kind
+        const editing=body.id===undefined?null:db.visibleChannel(user.id,number(body.id))
+        if(body.id!==undefined)ensure(editing && editing.kind!=='direct' && editing.id!==db.musicChannel,'Canal não encontrado.',404)
+        const kind=editing?.kind ?? body.kind
         ensure(['text','voice'].includes(kind), 'Escolha o tipo de canal.')
         let label = field(body.name,2,26,'O canal').replace(/\s+/g,' ')
         if (kind === 'text') label = label.toLowerCase().replaceAll(' ','-')
-        ensure(!db.get('SELECT id FROM channels WHERE kind=? AND name=? COLLATE NOCASE', kind,label),
+        ensure(!db.get('SELECT id FROM channels WHERE kind=? AND name=? COLLATE NOCASE AND id<>?',kind,label,editing?.id ?? 0),
           'Já existe um canal com esse nome.', 409)
         const id = db.tx(()=>{
+          if(editing){db.run('UPDATE channels SET name=? WHERE id=?',label,editing.id);return editing.id}
           const next=db.get('UPDATE channel_sequence SET last=last+1 WHERE id=1 RETURNING last').last
           db.run('INSERT INTO channels(id,kind,name) VALUES(?,?,?)',next,kind,label)
           return next
         })
-        hub.broadcast({ type:'channels', channels:db.channels() })
+        hub.broadcast({type:'channels'})
         return json({ id })
       }
       if (path === '/api/gallery' || path === '/api/gallery/remove') {
@@ -315,7 +344,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       if (path === '/api/attachment/send') {
         rate('attachment:'+user.id,15)
         const channel=number(body.channel)
-        ensure(db.get("SELECT id FROM channels WHERE id=? AND kind='text'",channel),'Escolha um canal de texto.',404)
+        db.textChannel(user.id,channel)
         const name=typeof body.name==='string'?body.name.trim().toWellFormed().normalize('NFC'):''
         ensure(validAttachmentName(name),'Escolha um documento ou arquivo compactado compatível.')
         ensure(typeof body.data==='string' && /^[A-Za-z0-9+/]+={0,2}$/.test(body.data) && body.data.length%4===0,'Arquivo inválido.')
@@ -330,9 +359,24 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         hub.broadcast({type:'message',message,fresh:true})
         return json(message)
       }
+      if(path==='/api/voice-notes/send') {
+        rate('voice-note:'+user.id,12)
+        const channel=db.textChannel(user.id,number(body.channel))
+        ensure(typeof body.data==='string' && /^(?:[A-Za-z0-9+/]+)={0,2}$/.test(body.data) && body.data.length%4===0,'Áudio inválido.')
+        const bytes=Buffer.from(body.data,'base64')
+        ensure(bytes.length<=maxVoiceBytes && bytes.length>64 && bytes.readUInt32BE(0)===0x1a45dfa3 &&
+          bytes.subarray(0,128).includes('webm') && bytes.subarray(0,4096).includes('A_OPUS'),'Envie uma gravação WebM Opus válida.')
+        const id=db.tx(()=>{
+          const row=db.run('INSERT INTO messages(channel,author,text,sent) VALUES(?,?,?,?)',channel.id,user.id,'Mensagem de voz',Date.now())
+          db.run('INSERT INTO message_voice_notes VALUES(?,?)',row.lastInsertRowid,bytes)
+          return row.lastInsertRowid
+        })
+        const message=db.message(id)
+        hub.broadcast({type:'message',message,fresh:true})
+        return json(message)
+      }
       if (path === '/api/image/send') {
-        const channel=db.get("SELECT id FROM channels WHERE id=? AND kind='text'",number(body.channel))
-        ensure(channel,'Canal inválido.')
+        const channel=db.textChannel(user.id,number(body.channel))
         ensure(typeof body.image==='string' && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(body.image),'Imagem inválida.')
         const bytes=Buffer.from(body.image.slice(body.image.indexOf(',')+1),'base64')
         ensure(bytes.length<=4*1024*1024,'A imagem deve ter no máximo 4 MB.')
@@ -346,6 +390,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
           ensure(decoded.length<=4*1024*1024,'A imagem processada é muito grande.')
         } catch(e) {if(e.status)throw e;ensure(false,'Não foi possível ler a imagem.')}
         const id=db.tx(()=>{
+          db.textChannel(user.id,channel.id)
           const id=db.run('INSERT INTO messages(author,channel,text,sent) VALUES(?,?,?,?)',user.id,channel.id,'Imagem',Date.now()).lastInsertRowid
           db.run('INSERT INTO message_images(message,mime,image) VALUES(?,?,?)',id,mime,decoded)
           return id
@@ -355,8 +400,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         return json(message)
       }
       if (path === '/api/poll/create') {
-        const channel=db.get("SELECT id FROM channels WHERE id=? AND kind='text'",number(body.channel))
-        ensure(channel,'Canal inválido.')
+        const channel=db.textChannel(user.id,number(body.channel))
         const title=field(body.title,1,200,'A pergunta')
         ensure(Array.isArray(body.options) && body.options.length>=2 && body.options.length<=6,'Informe de 2 a 6 opções.')
         const labels=body.options.map(label=>field(label,1,80,'A opção'))
@@ -373,6 +417,9 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       }
       if (path === '/api/poll/vote') {
         const id=number(body.id), option=number(body.option)
+        const msg=db.visibleMessage(user.id,id)
+        ensure(msg,'Mensagem não encontrada.',404)
+        db.textChannel(user.id,msg.channel)
         ensure(db.get('SELECT id FROM poll_options WHERE id=? AND poll=?',option,id),'Opção não encontrada.',404)
         db.run('INSERT INTO poll_votes(poll,user,option) VALUES(?,?,?) ON CONFLICT(poll,user) DO UPDATE SET option=excluded.option',id,user.id,option)
         const message=db.message(id)
@@ -386,8 +433,9 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         return json(updated)
       }
       if (path === '/api/call' || path === '/api/message') {
-        const channel = db.get('SELECT * FROM channels WHERE id=?',number(body.channel))
-        ensure(channel && channel.kind === (path === '/api/call'?'voice':'text'), 'Canal inválido.')
+        const channelId=number(body.channel)
+        const channel=path==='/api/call'?db.visibleChannel(user.id,channelId):db.textChannel(user.id,channelId)
+        if(path==='/api/call')ensure(channel?.kind==='voice','Canal inválido.')
         if (channel.kind === 'voice') {
           ensure(call, 'Configure o LiveKit para ativar as chamadas.', 503)
           const token = new AccessToken(call.key, call.secret, { identity:String(user.id), name:user.name, ttl:180 })
@@ -397,29 +445,44 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         const sticker=body.sticker === undefined ? null : number(body.sticker)
         if (body.sticker !== undefined) ensure(sticker && db.get('SELECT id FROM stickers WHERE id=? AND owner=? AND slot IS NOT NULL',sticker,user.id),'Figurinha não encontrada.',404)
         const text = sticker ? 'Figurinha' : field(body.text,1,2000,'A mensagem')
+        const command=!sticker && channel.id===db.musicChannel?musicCommand(text):null
+        if(command)rate('music:'+user.id,20)
         const reply = number(body.reply) || null
         if (reply) ensure(db.get('SELECT id FROM messages WHERE id=? AND channel=?',reply,channel.id),'Resposta inválida.')
-        const id = db.tx(()=>{
+        const {id,bot} = db.tx(()=>{
           const messageId=db.run('INSERT INTO messages(author,channel,text,sent,reply) VALUES(?,?,?,?,?)',
             user.id,channel.id,text,Date.now(),reply).lastInsertRowid
           if(sticker) db.run('INSERT INTO message_stickers(message,sticker) VALUES(?,?)',messageId,sticker)
-          return messageId
+          return {id:messageId,bot:respondToMusic(db,channel.id,messageId,command)}
         })
         const message = db.message(id)
         hub.broadcast({ type:'message', message, fresh:true })
+        if(bot){
+          hub.broadcast({type:'member',user:bot.user})
+          hub.broadcast({type:'message',message:bot.message,fresh:true})
+          hub.broadcast({type:'music',queue:musicQueue(db)})
+        }
         return json(message)
       }
-      if (['/api/edit','/api/delete','/api/react'].includes(path)) {
+      if (['/api/edit','/api/delete','/api/react','/api/pins'].includes(path)) {
         const id = number(body.id)
-        const msg = db.get('SELECT * FROM messages WHERE id=?',id)
-        ensure(msg, 'Mensagem não encontrada.', 404)
-        if (path === '/api/react') {
+        const msg=db.visibleMessage(user.id,id)
+        ensure(msg,'Mensagem não encontrada.',404)
+        const channel=path==='/api/delete'?db.visibleChannel(user.id,msg.channel):db.textChannel(user.id,msg.channel)
+        if(path==='/api/pins') {
+          ensure(channel.kind==='direct' || user.owner,'Só o anfitrião pode fixar mensagens neste canal.',403)
+          ensure(typeof body.pinned==='boolean','Informe se a mensagem deve ser fixada.')
+          if(body.pinned) {
+            ensure(db.get('SELECT COUNT(*) AS total FROM message_pins p JOIN messages m ON m.id=p.message WHERE m.channel=? AND p.message<>?',msg.channel,id).total<50,'O canal já tem 50 mensagens fixadas.',409)
+            db.run('INSERT OR IGNORE INTO message_pins VALUES(?,?)',id,Date.now())
+          } else db.run('DELETE FROM message_pins WHERE message=?',id)
+        } else if (path === '/api/react') {
           const emoji = body.emoji
           ensure(['🔥','😂','❤️','👍','🎮','👀','🐐','💀'].includes(emoji), 'Reação inválida.')
           const del = db.run('DELETE FROM reactions WHERE message=? AND user=? AND emoji=?',id,user.id,emoji)
           if (!del.changes) db.run('INSERT INTO reactions VALUES(?,?,?)',id,user.id,emoji)
         } else {
-          ensure(msg.author === user.id || (user.owner && path === '/api/delete'), 'Sem permissão.', 403)
+          ensure(msg.author === user.id || (user.owner && channel.kind!=='direct' && path === '/api/delete'), 'Sem permissão.', 403)
           if (path === '/api/delete') {
             db.tx(()=>{
               const sticker=db.get('SELECT sticker FROM message_stickers WHERE message=?',id)?.sticker
@@ -427,9 +490,10 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
               if(sticker) db.run('DELETE FROM stickers WHERE id=? AND slot IS NULL AND NOT EXISTS(SELECT 1 FROM message_stickers WHERE sticker=?)',sticker,sticker)
             })
             hub.broadcast({ type:'remove', id, channel:msg.channel })
+            if(msg.channel===db.musicChannel)hub.broadcast({type:'music',queue:musicQueue(db)})
             return json({})
           }
-          ensure(!db.get('SELECT message FROM message_stickers WHERE message=?',id) && !db.get('SELECT message FROM polls WHERE message=?',id) && !db.get('SELECT message FROM message_images WHERE message=?',id) && !db.get('SELECT message FROM message_attachments WHERE message=?',id),'Esta mensagem não pode ser editada.')
+          ensure(!db.get('SELECT message FROM message_stickers WHERE message=?',id) && !db.get('SELECT message FROM polls WHERE message=?',id) && !db.get('SELECT message FROM message_images WHERE message=?',id) && !db.get('SELECT message FROM message_attachments WHERE message=?',id) && !db.get('SELECT message FROM message_voice_notes WHERE message=?',id),'Esta mensagem não pode ser editada.')
           db.run('UPDATE messages SET text=?,edited=1 WHERE id=?',field(body.text,1,2000,'A mensagem'),id)
         }
         const message = db.message(id)

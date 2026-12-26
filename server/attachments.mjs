@@ -1,3 +1,4 @@
+export const maxVoiceBytes=768*1024
 export const maxAttachmentBytes=10*1024*1024
 export const attachmentExtensions=['pdf','doc','docx','odt','xls','xlsx','ods','ppt','pptx','odp','txt','csv','md','json','zip','rar','7z','tar','gz']
 export function validAttachmentName(name) {

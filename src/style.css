@@ -699,6 +699,11 @@ dialog.picker { width: min(554px, 94vw); }
 
 .screen-options { display: grid; grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); gap: 10px; margin-bottom: 14px; }
 .screen-options .btn { min-height: 76px; flex-direction: column; }
+.stream-stats{position:relative}
+.stream-stats output{position:absolute;top:calc(100% + 5px);right:0;z-index:3;white-space:nowrap;padding:5px 8px;font-size:12px;border-radius:8px;background:#102233;color:#e9f8ff}
+.screen-thumb { aspect-ratio: 16/9; width: 100%; object-fit: contain; background: #06101b; border-radius: 6px; }
+.call-ptt { display: flex; gap: 8px; align-items: center; margin: 14px 0 4px; }
+.call-ptt input { width: auto; }
 .screen-options .btn svg { width: 26px; height: 26px; }
 .screen-options .btn { overflow-wrap: anywhere; }
 .source-group { margin-block: 14px; }

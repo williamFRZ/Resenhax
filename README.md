@@ -1,6 +1,14 @@
 # Resenhax
 
-## Prévia 0.4.0-beta.12 para Windows
+## Resenhax 0.4.1 para Windows
+
+Abra **Amigos** na barra lateral para adicionar alguém pelo apelido. Quando a pessoa aceitar, clique em **Conversar**. As conversas diretas ficam na barra lateral e são visíveis aos dois participantes. Bloquear interrompe mensagens novas e pedidos de amizade dessa pessoa.
+
+No chat, use `@` para sugerir um apelido, passe o cursor sobre uma mensagem para fixá-la e use **Fixadas** para consultá-la. Arraste imagens e documentos para enviar ou abra **+ → Gravar áudio** para gravar até 60 segundos. O anfitrião pode renomear os canais pelo ícone de lápis.
+
+Em **Configurações de áudio → Transmissão**, defina a qualidade da próxima transmissão. A aba **Áudio** oferece **Pressionar para falar**. Com a opção ligada, segure Espaço enquanto o Resenhax está em foco. No Windows, o ícone da bandeja permite ocultar o aplicativo com a chamada aberta.
+
+No canal **#música**, envie `@DJ` seguido de um link de vídeo ou playlist do YouTube. O DJ Resenhax mantém a fila e oferece links para abrir no player oficial. `@DJ próxima` avança a fila. Nas configurações da chamada, letras simples e botões do mouse podem acionar atalhos dentro do aplicativo.
 
 Em **Configurações de áudio**, selecione o microfone e a saída da chamada. As escolhas ficam salvas no dispositivo. A saída selecionada recebe tanto o áudio dos participantes quanto o das transmissões.
 
@@ -10,7 +18,7 @@ O Resenhax encontra o anfitrião pelo Radmin e mostra quem está online para dis
 
 A entrada pede apenas o apelido. O dispositivo mantém sua identidade para recuperar perfil e figurinhas. A lista lateral mostra somente pessoas online. Na migração de dados antigos, o aplicativo cria uma cópia do banco com sufixo before-guest, desativa as senhas e solicita um novo apelido. Os autores anteriores são preservados no histórico.
 
-O convite aceita vários amigos por 30 dias. A chamada tem volume e mute individual e volume separado por transmissão. Use o botão da transmissão para entrar em tela cheia ou dê dois cliques em uma câmera ou transmissão para colocá-la em foco. Em **Configurações de áudio**, escolha redução de ruído, efeito de voz e atalhos de microfone e áudio.
+O convite aceita vários amigos por 30 dias. A chamada tem volume e mute individual e volume separado por transmissão. Use o botão da transmissão para entrar em tela cheia ou dê dois cliques em uma câmera ou transmissão para colocá-la em foco. A redução de ruído fica no perfil. Os efeitos de voz e os atalhos estão em **Configurações de áudio**.
 
 A captura pode incluir o áudio geral do computador. O áudio isolado de jogo ou navegador ainda está pendente. A sincronização do YouTube foi retirada desta prévia.
 
@@ -19,7 +27,7 @@ Use **Salvar figurinha** na mensagem para guardar uma figurinha de outra pessoa.
 O checklist de implementação e os pontos que exigem teste real estão em [Prévia 0.4](docs/PREVIA-0.4.md).
 
 
-**Prévia de desenvolvimento para Windows x64, após a versão 0.3.4.** O antigo WE: Call ERA agora é Resenhax. A pasta de dados continua a mesma para preservar histórico e convites.
+**Versão para Windows x64.** O antigo WE: Call ERA agora é Resenhax. A pasta de dados continua a mesma para preservar histórico e convites.
 
 Aplicativo privado de mensagens, voz e vídeo em português. O pacote é para Windows x64 e foi pensado para um grupo de até dez amigos no Brasil. O aplicativo e o navegador compartilham a mesma interface. Cada instalação administra uma comunidade.
 
@@ -35,7 +43,7 @@ Leia o [guia do Radmin](docs/RADMIN.md) antes de convidar pessoas. Ele explica c
 
 ## Abrir o aplicativo
 
-1. Extraia **Resenhax-0.4.0-beta.12-Windows-x64.zip** por inteiro. Abra **Resenhax.exe** dentro da pasta extraída. Não é necessário instalar Node.js, Docker ou LiveKit para testar o pacote.
+1. Extraia **Resenhax-0.4.1-Windows-x64.zip** por inteiro. Abra **Resenhax.exe** dentro da pasta extraída. Não é necessário instalar Node.js, Docker ou LiveKit para testar o pacote.
 2. Para testar no próprio PC, entre com seu apelido. O primeiro dispositivo local administra esse servidor. Não existe cadastro com senha. A identidade é guardada neste dispositivo.
 3. Para trocar a foto, clique no seu nome no canto inferior esquerdo, escolha **Alterar foto** e selecione um avatar da coleção. Clique em **Usar esta foto** e finalize em **Salvar alterações**.
 4. Abra **#geral** e envie com Enter. Use Shift+Enter para pular linha. Passe o mouse sobre uma mensagem para responder, reagir ou editar. A busca filtra o canal atual.

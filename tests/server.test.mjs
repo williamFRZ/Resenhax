@@ -205,6 +205,27 @@ test('Arquivos do chat exigem sessão e somem quando a mensagem é excluída',as
   assert.equal((await fetch(url,{headers:{cookie:owner.cookie}})).status,404)
 })
 
+test('DJ aceita links do YouTube no canal fixo e mantém a fila em ordem',async t=>{
+  const {admin,call}=await start(t)
+  const channel=(await admin('state')).body.channels.find(c=>c.music)
+  assert.ok(channel)
+  const video='https://youtu.be/abcdefghijk'
+  const playlist='https://www.youtube.com/playlist?list=PL123456'
+  await admin('message',{channel:1,text:'@DJ '+video})
+  assert.deepEqual((await admin('music')).body,[])
+  await admin('message',{channel:channel.id,text:'@DJ '+video})
+  await admin('message',{channel:channel.id,text:'@DJ '+playlist})
+  await admin('message',{channel:channel.id,text:'@DJ https://example.test/watch?v=abcdefghijk'})
+  const queue=(await admin('music')).body
+  assert.deepEqual(queue.map(row=>row.url),['https://www.youtube.com/watch?v=abcdefghijk',playlist])
+  const bot=(await admin('state')).body.members.find(user=>user.username==='resenhax-music-bot')
+  assert.ok((await admin('messages?channel='+channel.id)).body.some(message=>message.author===bot.id))
+  assert.equal((await call('music')).status,401)
+  assert.equal((await admin('channel/remove',{id:channel.id})).status,409)
+  await admin('message',{channel:channel.id,text:'@DJ próxima'})
+  assert.deepEqual((await admin('music')).body.map(row=>row.url),[playlist])
+})
+
 test('Entrada com apelido, convite reutilizável e dispositivo persistente',async t=>{
   const s=await serve({port:0,file:':memory:',dist:'dist'})
   t.after(()=>s.close())
@@ -246,4 +267,64 @@ test('Migração desativa credenciais antigas, guarda backup e preserva autores'
   assert.equal((await readdir(folder)).filter(name=>name.includes('.before-guest-')).length,1)
   db=openDatabase(file);db.close()
   assert.equal((await readdir(folder)).filter(name=>name.includes('.before-guest-')).length,1)
+})
+
+test('Conversas diretas, mídia, digitação e fixadas só chegam aos participantes autorizados',async t=>{
+  const {s,call,admin,owner}=await start(t)
+  const invite=(await admin('invite',{})).body.code
+  const alice=await call('enter',{name:'Alice',device:guestDevice(),invite})
+  const bob=await call('enter',{name:'Bob',device:guestDevice(),invite})
+  const a=(path,data)=>call(path,data,alice.cookie)
+  const b=(path,data)=>call(path,data,bob.cookie)
+  const action=(peer,action)=>({peer:peer.body.id,action})
+  const events=[]
+  const third=new WebSocket(s.origin.replace('http','ws')+'/events',{headers:{Cookie:owner.cookie,Origin:s.origin}})
+  const participant=new WebSocket(s.origin.replace('http','ws')+'/events',{headers:{Cookie:bob.cookie,Origin:s.origin}})
+  t.after(()=>{third.terminate();participant.terminate()})
+  third.on('message',message=>events.push(JSON.parse(message)))
+  const received=[]
+  participant.on('message',message=>received.push(JSON.parse(message)))
+  await Promise.all([once(third,'open'),once(participant,'open')])
+  assert.equal((await a('social',action(bob,'direct'))).status,403)
+  assert.equal((await a('social',action(bob,'request'))).status,200)
+  assert.equal((await a('social',action(bob,'accept'))).status,404)
+  assert.deepEqual((await b('social')).body.friends,[{id:alice.body.id,status:'incoming'}])
+  assert.equal((await b('social',action(alice,'accept'))).status,200)
+  const {body:{channel}}=await a('social',action(bob,'direct'))
+  assert.ok(Number.isInteger(channel))
+  assert.equal((await b('social',action(alice,'direct'))).body.channel,channel)
+  assert.equal((await b('state')).body.channels.find(c=>c.id===channel).peer,alice.body.id)
+  assert.equal((await admin('state')).body.channels.some(c=>c.id===channel),false)
+  const txt=(await a('message',{channel,text:'mensagem privada'})).body
+  assert.equal((await b('pins',{id:txt.id,pinned:true})).status,200)
+  assert.equal((await a('pins?channel='+channel)).body[0].id,txt.id)
+  const file=(await a('attachment/send',{channel,name:'privado.txt',data:Buffer.from('texto').toString('base64')})).body
+  const privateFile=cookie=>fetch(s.origin+'/api/attachments/'+file.id,{headers:{cookie}})
+  assert.equal(await (await privateFile(bob.cookie)).text(),'texto')
+  assert.equal((await privateFile(owner.cookie)).status,404)
+  assert.deepEqual((await admin('messages?channel='+channel)).body,[])
+  assert.deepEqual((await admin('pins?channel='+channel)).body,[])
+  assert.equal((await admin('delete',{id:txt.id})).status,404)
+  assert.equal((await admin('react',{id:txt.id,emoji:'👍'})).status,404)
+  assert.equal((await admin('channel/remove',{id:channel})).status,404)
+  participant.send(JSON.stringify({type:'typing',channel}))
+  const observed=new Promise(resolve=>third.on('message',raw=>{
+    if(JSON.parse(raw).message?.text==='marcador público')resolve()
+  }))
+  await b('message',{channel:1,text:'marcador público'})
+  await observed
+  assert.equal(received.some(event=>event.message?.id===txt.id),true)
+  assert.equal(events.some(e=>e.message?.channel===channel || e.channel===channel || e.channels?.some(c=>c.id===channel)),false)
+  assert.equal(events.some(e=>e.type==='social'),false)
+  assert.equal((await b('social',action(alice,'block'))).status,200)
+  assert.equal((await a('message',{channel,text:'bloqueada'})).status,403)
+  assert.equal((await a('pins',{id:txt.id,pinned:false})).status,403)
+  assert.equal((await a('social',action(bob,'request'))).status,403)
+  assert.equal((await b('social',action(alice,'unblock'))).status,200)
+  assert.equal((await a('message',{channel,text:'requer nova amizade'})).status,403)
+  assert.equal((await a('messages?channel='+channel)).body[0].text,'mensagem privada')
+  assert.equal((await b('channel',{id:1,name:'sem permissão'})).status,403)
+  assert.equal((await admin('channel',{id:1,name:'Sala Geral'})).status,200)
+  assert.equal((await a('state')).body.channels.find(c=>c.id===1).name,'sala-geral')
+  assert.equal((await b('messages?channel=1')).body.length,1)
 })

@@ -1,8 +1,14 @@
-# Prévia 0.4.0-beta.12
+# Resenhax 0.4.1
+
+A versão reúne amizades, conversas diretas, menções, mensagens fixadas, formatação de texto e gravações de voz com até 60 segundos. Arraste imagens e documentos para o chat. O anfitrião pode renomear canais e salas pelo lápis na barra lateral.
+
+A seleção de monitores e janelas ganhou miniaturas. Em **Configurações de áudio → Transmissão**, escolha o perfil para o próximo compartilhamento. A aba **Áudio** oferece **Pressionar para falar** com Espaço e a janela em foco. A faixa de participantes prioriza as câmeras ligadas. O ícone da bandeja permite ocultar a janela enquanto o app continua aberto.
+
+No canal **#música**, o **DJ Resenhax** organiza links de vídeos e playlists do YouTube. Use `@DJ <link>` para incluir um item e `@DJ próxima` para avançar. Abra os itens da fila no player oficial. Os atalhos aceitam letras simples e botões do mouse com o Resenhax em foco.
 
 A transmissão e a faixa de participantes têm painéis separados. O controle de volume individual fica abaixo do cartão, com o percentual indicado acima da barra.
 
-As configurações da chamada têm abas **Áudio**, **Atalhos** e **Efeitos de voz**. A supressão de ruído fica em **Meu perfil**.
+As configurações da chamada têm abas **Áudio**, **Atalhos**, **Efeitos de voz** e **Transmissão**. A supressão de ruído fica em **Meu perfil**.
 
 O volume individual da voz chega a 200%. O seletor de compartilhamento abre em **Monitores** e oferece **Janelas** em outra aba. O aplicativo libera o microfone ao entrar na sala quando o Windows já permite o acesso. A câmera mantém a confirmação.
 
@@ -14,7 +20,7 @@ No chat, passe o cursor sobre **+** ou clique para abrir a gaveta de emoji, imag
 
 Em **Configurações de áudio**, escolha o microfone e a saída da chamada. Use **Padrão do sistema** para deixar o Windows escolher. Os atalhos aparecem como **Ativar/desativar microfone** e **Ativar/desativar áudio**.
 
-Ao entrar numa sala de voz, o aplicativo liga o microfone automaticamente depois da permissão. Usa o microfone principal do sistema ou o dispositivo escolhido nas configurações.
+Ao entrar numa sala de voz, o aplicativo liga o microfone automaticamente depois da permissão quando **Pressionar para falar** está desativado. Usa o microfone principal do sistema ou o dispositivo escolhido nas configurações.
 
 Dê dois cliques numa câmera ou transmissão para colocá-la em primeiro plano. Dê dois cliques de novo ou use **Voltar à grade** para sair do foco.
 

@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from 'react'
+import {mouseShortcut} from './local-shortcuts'
 
 const defaults={mic:'Ctrl+Shift+M',deaf:'Ctrl+Shift+D'}
 const names={mic:'Ativar/desativar microfone',deaf:'Ativar/desativar áudio'}
@@ -14,7 +15,7 @@ function accelerator(event) {
   const {code}=event
   const functionKey=/^F(?:[1-9]|1[0-9]|2[0-4])$/.test(code)
   const key=extraKeys[code] || (/^Key[A-Z]$/.test(code)?code.slice(3) : /^Digit[0-9]$/.test(code)?code.slice(5) : functionKey?code:null)
-  if(!key || (!modifiers.length && !functionKey))return null
+  if(!key || (!modifiers.length && !functionKey && !/^[A-Z0-9]$/.test(key)))return null
   return [...modifiers,key].join('+')
 }
 
@@ -54,14 +55,21 @@ export function ShortcutRecorder() {
     if(event.repeat || ['Shift','Control','Alt','Meta'].includes(event.key))return
     if(event.key==='Escape'){setRecording('');return}
     const result=accelerator(event)
-    if(!result){setStatus('Use Ctrl, Alt, Shift ou uma tecla F. Esc cancela.');return}
+    if(!result){setStatus('Pressione uma tecla ou clique com um botão do mouse. Esc cancela.');return}
+    record(key,result)
+  }
+  function record(key,result) {
     setKeys(previous=>({...previous,[key]:result}))
     setStatus('')
     setRecording('')
   }
   async function save() {
     setBusy(true)
-    try{setKeys(await window.brasa.shortcuts(keys));setStatus('Atalhos salvos.')}
+    try{
+      setKeys(await window.brasa.shortcuts(keys))
+      window.dispatchEvent(new Event('shortcuts-changed'))
+      setStatus('Atalhos salvos.')
+    }
     catch(error){setStatus(error.message.replace(/^.*?Error: /,'').replace(/^Error: /,''))}
     finally{setBusy(false)}
   }
@@ -69,12 +77,22 @@ export function ShortcutRecorder() {
     {Object.entries(names).map(([key,label])=><div className="shortcut-row" key={key}>
       <span>{label}</span>
       <button type="button" className="btn secondary" aria-label={'Gravar atalho para '+label.toLowerCase()} aria-pressed={recording===key}
-        aria-disabled={busy || (!!recording && recording!==key)} onClick={e=>{e.currentTarget.focus();start(key)}}
+        aria-disabled={busy || (!!recording && recording!==key)} onClick={e=>{
+          if(recording===key && e.detail){record(key,'Mouse1');return}
+          e.currentTarget.focus();start(key)
+        }}
+        onPointerDown={e=>{
+          if(recording!==key || e.pointerType!=='mouse' || e.button===0)return
+          const button=mouseShortcut(e)
+          if(button){e.preventDefault();record(key,button)}
+        }}
+        onAuxClick={e=>e.preventDefault()} onContextMenu={e=>e.preventDefault()}
         onBlur={()=>{if(recording===key)setRecording('')}} onKeyDown={e=>capture(e,key)}>
-        {recording===key?'Pressione as teclas…':keys[key].replace('CommandOrControl','Ctrl').replaceAll('+',' + ')}
+        {recording===key?'Pressione uma tecla ou botão…':keys[key].replace(/^Mouse([1-5])$/,'Mouse $1').replace('CommandOrControl','Ctrl').replaceAll('+',' + ')}
       </button>
     </div>)}
     <button type="button" className="btn secondary" disabled={busy || !!recording} onClick={save}>Salvar atalhos</button>
+    <small>Teclas simples e botões do mouse funcionam com o Resenhax em foco, fora de campos e controles.</small>
     {status && <output role="status">{status}</output>}
   </div>
 }

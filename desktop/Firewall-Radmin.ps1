@@ -5,6 +5,8 @@ param(
     [Parameter(Mandatory,ParameterSetName='Permitir')]
     [ValidateCount(1,9)]
     [string[]] $Amigos,
+    [Parameter(ParameterSetName='Permitir')]
+    [switch] $PortasFixas,
     [Parameter(Mandatory,ParameterSetName='Remover')]
     [switch] $Remover
 )
@@ -46,14 +48,20 @@ $scope = @{
     RemoteAddress = $Amigos
     EdgeTraversalPolicy = 'Block'
 }
+$appScope = $scope.Clone()
+$mediaScope = $scope.Clone()
+if (!$PortasFixas) {
+    $appScope.Program = $app
+    $mediaScope.Program = $media
+}
 if ($PSCmdlet.ShouldProcess(($Amigos -join ', '), 'Substituir as regras do Resenhax para Radmin')) {
     Remove-WeCallRules
     try {
-        New-NetFirewallRule @scope -Name $names[0] -DisplayName 'Resenhax - Radmin (chat e sinalizacao)' -Program $app -Protocol TCP -LocalPort 4391,4392 | Out-Null
-        New-NetFirewallRule @scope -Name $names[1] -DisplayName 'Resenhax - Radmin (voz e tela)' -Program $media -Protocol UDP -LocalPort 7882 | Out-Null
-        $discoveryScope = $scope.Clone()
+        New-NetFirewallRule @appScope -Name $names[0] -DisplayName 'Resenhax - Radmin (chat e sinalizacao)' -Protocol TCP -LocalPort 4391,4392 | Out-Null
+        New-NetFirewallRule @mediaScope -Name $names[1] -DisplayName 'Resenhax - Radmin (voz e tela)' -Protocol UDP -LocalPort 7882 | Out-Null
+        $discoveryScope = $appScope.Clone()
         $discoveryScope.LocalAddress = @($nic[0].IPAddress,'26.255.255.255','239.255.43.93')
-        New-NetFirewallRule @discoveryScope -Name $names[2] -DisplayName 'Resenhax - Radmin (descoberta)' -Program $app -Protocol UDP -LocalPort 4393 | Out-Null
+        New-NetFirewallRule @discoveryScope -Name $names[2] -DisplayName 'Resenhax - Radmin (descoberta)' -Protocol UDP -LocalPort 4393 | Out-Null
     } catch {
         Remove-WeCallRules
         throw
