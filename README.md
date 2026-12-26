@@ -1,6 +1,6 @@
 # Resenhax
 
-## Prévia 0.4.0-beta.11 para Windows
+## Prévia 0.4.0-beta.12 para Windows
 
 Em **Configurações de áudio**, selecione o microfone e a saída da chamada. As escolhas ficam salvas no dispositivo. A saída selecionada recebe tanto o áudio dos participantes quanto o das transmissões.
 
@@ -35,7 +35,7 @@ Leia o [guia do Radmin](docs/RADMIN.md) antes de convidar pessoas. Ele explica c
 
 ## Abrir o aplicativo
 
-1. Extraia **Resenhax-0.4.0-beta.11-Windows-x64.zip** por inteiro. Abra **Resenhax.exe** dentro da pasta extraída. Não é necessário instalar Node.js, Docker ou LiveKit para testar o pacote.
+1. Extraia **Resenhax-0.4.0-beta.12-Windows-x64.zip** por inteiro. Abra **Resenhax.exe** dentro da pasta extraída. Não é necessário instalar Node.js, Docker ou LiveKit para testar o pacote.
 2. Para testar no próprio PC, entre com seu apelido. O primeiro dispositivo local administra esse servidor. Não existe cadastro com senha. A identidade é guardada neste dispositivo.
 3. Para trocar a foto, clique no seu nome no canto inferior esquerdo, escolha **Alterar foto** e selecione um avatar da coleção. Clique em **Usar esta foto** e finalize em **Salvar alterações**.
 4. Abra **#geral** e envie com Enter. Use Shift+Enter para pular linha. Passe o mouse sobre uma mensagem para responder, reagir ou editar. A busca filtra o canal atual.

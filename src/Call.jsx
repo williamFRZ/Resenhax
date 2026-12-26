@@ -219,9 +219,9 @@ export function PeerAudio({call,id,name}) {
   const muted=!!call.muted[id]
   const label=muted?'Ouvir usuário':'Mutar usuário'
   const percent=Math.round((call.volumes[id] ?? 1)*100)
-  return <>
+  return <div className="peer-audio-controls">
     <label className="peer-volume">
-      <span>Volume {name}</span>
+      <span>Volume</span>
       <input type="range" min="0" max="200" value={percent} aria-valuetext={percent+'%'}
         aria-label={'Volume de '+name} onChange={e=>call.setVolume(id,Number(e.target.value)/100)}/>
       <output>{percent}%</output>
@@ -229,7 +229,7 @@ export function PeerAudio({call,id,name}) {
     <button className="peer-mute btn secondary" aria-label={label} title={label} aria-pressed={muted} onClick={()=>call.toggleMute(id)}>
       {muted?<VolumeX/>:<Volume2/>}<span>{label}</span>
     </button>
-  </>
+  </div>
 }
 
 function CallSettings({call}) {
@@ -329,7 +329,6 @@ export function CallPanel({call, people, visible, onShow}) {
         </div>}
         <Icon label="Ocultar tela" onClick={()=>setHidden(v=>({...v,[peer.identity]:true}))}><ScreenShareOff/></Icon>
       </div>}
-      {!inStage && peer!==local && <PeerAudio call={call} id={peer.identity} name={person?.name || peer.name}/>}
       {peer.isScreenShareEnabled && !sharing && <b className="live-badge">Ao vivo</b>}
       <span>{sharing?<MonitorUp/>:!peer.isMicrophoneEnabled?<MicOff/>:talking?<AudioLines/>:null}
         {person?.name || peer.name}{peer===local?' (você)':''}</span>
@@ -345,7 +344,15 @@ export function CallPanel({call, people, visible, onShow}) {
             : shares.map(peer=><div className="share-slot" key={peer.identity}>{tile(peer,true)}</div>)}
         </div>
         {peers.filter(peer=>hidden[peer.identity] && peer.getTrackPublication('screen_share')?.track).map(peer=><button key={peer.identity} className="btn secondary" onClick={()=>setHidden(v=>({...v,[peer.identity]:false}))}>Mostrar tela de {people[peer.identity]?.name || peer.name}</button>)}
-        {!hidePeople && <div className="participant-strip" aria-label="Participantes da chamada">{peers.map(peer=>tile(peer))}</div>}
+        {!hidePeople && <section className="participant-panel" aria-labelledby="call-participants">
+          <h3 id="call-participants">Participantes</h3>
+          <div className="participant-strip">
+            {peers.map(peer=><div className="participant-card" key={peer.identity}>
+              {tile(peer)}
+              {peer!==local && <PeerAudio call={call} id={peer.identity} name={people[peer.identity]?.name || peer.name}/>}
+            </div>)}
+          </div>
+        </section>}
       </>}
       {peers.slice(1).flatMap(peer=>[...peer.audioTrackPublications.values()].filter(t=>t.track)
         .map(t=><Stream key={t.trackSid} track={t.track} audio silent={deaf || (t.source==='screen_share_audio'?!!screenMute[peer.identity]:!!muted[peer.identity])}

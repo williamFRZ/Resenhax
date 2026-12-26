@@ -1,4 +1,6 @@
-# Prévia 0.4.0-beta.11
+# Prévia 0.4.0-beta.12
+
+A transmissão e a faixa de participantes têm painéis separados. O controle de volume individual fica abaixo do cartão, com o percentual indicado acima da barra.
 
 As configurações da chamada têm abas **Áudio**, **Atalhos** e **Efeitos de voz**. A supressão de ruído fica em **Meu perfil**.
 
