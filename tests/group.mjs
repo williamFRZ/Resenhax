@@ -31,7 +31,7 @@ const sample = p=>p.evaluate(async()=>{
       if(r.type==='inbound-rtp' && r.kind==='audio' && r.packetsReceived>0)tracks.set(r.ssrc,r.packetsReceived)
     })
   }
-  return { streams:tracks.size, playing:[...document.querySelectorAll('audio')].filter(a=>!a.paused && a.currentTime>0 && !a.muted).length,
+  return { streams:tracks.size, playing:[...document.querySelectorAll('audio')].filter(a=>!a.paused && a.currentTime>0).length,
     packets:[...tracks.values()].reduce((a,b)=>a+b,0), users:document.querySelectorAll('.tile').length }
 })
 try{

@@ -12,6 +12,7 @@ app.setPath('userData',preview ? path.resolve(preview) : path.join(app.getPath('
 app.setName('Resenhax')
 const data = app.getPath('userData')
 const preference = path.join(data,'servidor.txt')
+const screenSources=new WeakMap()
 const icon = path.join(__dirname,'..','dist','resenhax.png')
 let win, proc, local, origin, radmin, closing = false, choosing=false
 const version=require('../package.json').version
@@ -159,7 +160,6 @@ async function load(address) {
   } finally {clearTimeout(timer)}
   if (!preview) {
     win.show()
-    win.on('focus',()=>updater.check())
     win.webContents.on('before-input-event',(_event,input)=>{
       if(input.type==='keyDown' && input.control && input.shift && input.code==='KeyL' && remote)change('')
     })
@@ -196,6 +196,7 @@ function setupSecurity(){
     if(!owned(web) || !sameOrigin(info.requestingUrl) || !info.isMainFrame) return allow(false)
     if(['clipboard-sanitized-write','display-capture','fullscreen','speaker-selection'].includes(perm))return allow(true)
     if(perm!=='media' || !info.mediaTypes?.length) return allow(false)
+    if(info.mediaTypes.every(type=>type==='audio'))return allow(true)
     const source=origin
     const key=source+'/'+info.mediaTypes.join(',')
     if(consent.has(key))return allow(true)
@@ -210,8 +211,15 @@ function setupSecurity(){
     try {
       const source=origin
       const web=win.webContents
+      const capture=screenSources.get(web)
+      const reuse=request.audioRequested && capture?.reuseUntil>=Date.now()
+      if(capture)capture.reuseUntil=0
       const screens=await desktopCapturer.getSources({ types:['screen','window'],thumbnailSize:{width:0,height:0} })
       if(!screens.length || source!==origin || !owned(web) || request.frame!==web.mainFrame)return respond(null)
+      if(reuse){
+        const video=screens.find(screen=>screen.id===capture.id)
+        return respond(video && screenSources.get(web)===capture?{video,audio:'loopback'}:null)
+      }
       const chosen=await new Promise(resolve=>{
         let done=false
         const finish=value=>{
@@ -237,7 +245,9 @@ function setupSecurity(){
         web.send('screen-choice',screens.map(screen=>({id:screen.id,
           label:screen.id.startsWith('screen:')?'Monitor '+(++monitor):screen.name,canAudio:request.audioRequested})))
       })
-      respond(chosen && source===origin && owned(web)?chosen:null)
+      if(!chosen || source!==origin || !owned(web))return respond(null)
+      screenSources.set(web,{id:chosen.video.id,reuseUntil:0})
+      respond(chosen)
     } catch {respond(null)}
   })
   if(!ses.listenerCount('will-download')) ses.on('will-download',(event,item,web)=>{
@@ -291,6 +301,15 @@ function bindShortcuts(keys) {
 }
 function registerSwitch(){
   const primary=event=>owned(event.sender) && event.senderFrame===win.webContents.mainFrame
+  ipcMain.handle('screen-audio', (event,reuse)=>{
+    if(!primary(event))return false
+    if(reuse===false){screenSources.delete(event.sender);return true}
+    const capture=screenSources.get(event.sender)
+    if(reuse==='cancel' && capture){capture.reuseUntil=0;return true}
+    if(reuse!==true || !capture)return false
+    capture.reuseUntil=Date.now()+5000
+    return true
+  })
   ipcMain.handle('audio-devices',(event,value)=>{
     if(!primary(event))throw Error('Origem inválida.')
     const file=path.join(data,'dispositivos-audio.json')
@@ -396,7 +415,7 @@ else {
     registerSwitch()
     await load('')
     updater.check()
-    updateTimer=setInterval(()=>updater.check(),5*60*1000)
+    updateTimer=setInterval(()=>updater.check(),60_000)
     let keys
     try{keys=JSON.parse(fs.readFileSync(path.join(data,'atalhos.json'),'utf8'))}catch{}
     try{bindShortcuts(keys)}catch{}

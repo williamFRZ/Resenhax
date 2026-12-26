@@ -1,4 +1,12 @@
-# Prévia 0.4.0-beta.9
+# Prévia 0.4.0-beta.11
+
+As configurações da chamada têm abas **Áudio**, **Atalhos** e **Efeitos de voz**. A supressão de ruído fica em **Meu perfil**.
+
+O volume individual da voz chega a 200%. O seletor de compartilhamento abre em **Monitores** e oferece **Janelas** em outra aba. O aplicativo libera o microfone ao entrar na sala quando o Windows já permite o acesso. A câmera mantém a confirmação.
+
+Quem compartilha a própria tela vê um cartão de status no lugar do vídeo local. Os espectadores continuam com a opção de tela cheia.
+
+No aplicativo Windows, o botão no cartão de transmissão liga ou desliga o áudio do computador depois que o compartilhamento já começou.
 
 No chat, passe o cursor sobre **+** ou clique para abrir a gaveta de emoji, imagem, enquete, documentos e figurinhas. Documentos e arquivos compactados podem ter até 10 MB. A barra lateral mostra quem está **Ao vivo** e usa o mesmo indicador de voz dos cartões da chamada.
 
@@ -14,7 +22,7 @@ As salas de voz mostram avatar e apelido dos participantes. **Ver hosts** abre a
 
 Ao hospedar, escolha o nome da comunidade. A tela inicial mostra quem está hospedando pelo Radmin, e os clientes podem selecionar o servidor pelo nome. A barra lateral exibe o nome na nova capa com a traíra.
 
-O [atualizador](ATUALIZACOES.md) consulta o GitHub ao abrir e a cada cinco minutos. Pelo [Radmin](RADMIN.md), o aplicativo encontra o anfitrião. Depois da aprovação inicial, mostra quem está online na tela inicial e reconecta automaticamente.
+O [atualizador](ATUALIZACOES.md) consulta o GitHub ao abrir e a cada minuto. Pelo [Radmin](RADMIN.md), o aplicativo encontra o anfitrião. Depois da aprovação inicial, mostra quem está online na tela inicial e reconecta automaticamente.
 
 Os [avisos de entrada e saída da call](SONS.md) têm volume e preferências locais. O seletor traz a correção dos nomes de Pete Magrela e Damiani.
 
@@ -24,7 +32,7 @@ Nesta prévia, o Windows abre com a escolha entre hospedar neste PC e entrar com
 
 | Pedido | Comportamento |
 |---|---|
-| Volume por pessoa | Controle de 0 a 100% em cada participante remoto da chamada. Afeta apenas quem ajustou. |
+| Volume por pessoa | Controle de 0 a 200% em cada participante remoto da chamada. Afeta apenas quem ajustou. |
 | Mutar uma pessoa | Botão em cada participante. O áudio da transmissão tem controle separado. |
 | Redução de ruído | Habilitada por padrão. Pode ser alterada em Configurações de áudio. Usa RNNoise no dispositivo, com redução nativa como alternativa se o filtro não carregar. |
 | Transmissão adaptável | O quadro acompanha a proporção do vídeo recebido. O vídeo inteiro permanece visível. |

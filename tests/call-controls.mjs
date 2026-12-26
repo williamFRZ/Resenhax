@@ -16,6 +16,12 @@ try{
     window.pitch={nodes:0,errors:0}
     window.audioSinks=[]
     HTMLMediaElement.prototype.setSinkId=async function(id){window.audioSinks.push(id)}
+    window.audioGains=[]
+    const setTarget=AudioParam.prototype.setTargetAtTime
+    AudioParam.prototype.setTargetAtTime=function(value,...args){
+      window.audioGains.push(value)
+      return setTarget.call(this,value,...args)
+    }
     const Original=AudioWorkletNode
     window.AudioWorkletNode=class extends Original {
       constructor(context,name,options){
@@ -94,17 +100,17 @@ try{
  assert.ok(await a.locator('.call-dock').evaluate(node=>node.offsetHeight<100))
  await a.waitForFunction(()=>[...document.querySelectorAll('audio')].some(el=>!el.paused && el.currentTime>0))
  await a.locator('.return-call').click()
- await a.getByLabel('Volume de Amigo B',{exact:true}).fill('35')
- await a.waitForFunction(()=>[...document.querySelectorAll('audio')].some(el=>Math.abs(el.volume-.35)<.01))
+ await a.getByLabel('Volume de Amigo B',{exact:true}).fill('200')
+ await a.waitForFunction(()=>window.audioGains.at(-1)===2)
  await a.getByRole('button',{name:'Mutar usuário'}).click()
- await a.waitForFunction(()=>[...document.querySelectorAll('audio')].some(el=>el.muted))
+ await a.waitForFunction(()=>window.audioGains.at(-1)===0)
  await a.getByRole('list',{name:'Participantes de Fogueira'}).getByRole('button',{name:/Amigo B$/}).click()
  const peerSettings=a.getByRole('dialog',{name:'Áudio de Amigo B'})
- assert.equal(await peerSettings.getByLabel('Volume de Amigo B').inputValue(),'35')
+ assert.equal(await peerSettings.getByLabel('Volume de Amigo B').inputValue(),'200')
  await peerSettings.getByLabel('Volume de Amigo B').fill('48')
  await peerSettings.getByRole('button',{name:'Ouvir usuário'}).click()
  await peerSettings.getByRole('button',{name:'Fechar',exact:true}).click()
- await a.waitForFunction(()=>[...document.querySelectorAll('audio')].some(el=>!el.muted && Math.abs(el.volume-.48)<.01))
+ await a.waitForFunction(()=>window.audioGains.at(-1)===.48)
  await a.getByLabel('Configurações de áudio').click()
  const audioSettings=a.getByRole('dialog',{name:'Configurações de áudio'})
  const microphone=audioSettings.getByLabel('Microfone',{exact:true})
@@ -115,10 +121,16 @@ try{
  await output.selectOption(outputId)
  await a.waitForFunction(id=>window.audioSinks.includes(id),outputId)
  assert.equal(await microphone.inputValue(),micId)
- const reduction=a.getByLabel('Supressão avançada de ruído',{exact:true})
+ await audioSettings.getByRole('button',{name:'Fechar',exact:true}).click()
+ await a.getByRole('button',{name:'Editar perfil',exact:true}).click()
+ const profile=a.getByRole('dialog',{name:'Meu perfil'})
+ const reduction=profile.getByLabel('Supressão avançada de ruído',{exact:true})
  await reduction.uncheck()
  await reduction.check()
  await a.waitForFunction(()=>window.denoise.nodes>=2)
+ await profile.getByRole('button',{name:'Fechar',exact:true}).click()
+ await a.getByLabel('Configurações de áudio').click()
+ await audioSettings.getByRole('tab',{name:'Efeitos de voz'}).click()
  await a.getByLabel('Efeito de voz').selectOption('robot')
  assert.equal(await a.getByLabel('Efeito de voz').inputValue(),'robot')
  await a.getByLabel('Efeito de voz').selectOption({label:'Voz de esquilo'})
@@ -134,22 +146,31 @@ try{
  await b.getByRole('button',{name:'Voltar à grade'}).click()
  await b.getByLabel('Desligar câmera',{exact:true}).click()
  await a.evaluate(()=>{
+  window.brasa={screenAudioChoice:true,screenAudio:async()=>true,onMute:()=>()=>{}}
   const canvas=document.createElement('canvas');canvas.width=960;canvas.height=540
   const ctx=canvas.getContext('2d');let count=0
   const timer=setInterval(()=>{ctx.fillStyle=count++%2?'#1c829a':'#62aa73';ctx.fillRect(0,0,960,540)},100)
+  let captures=0
   navigator.mediaDevices.getDisplayMedia=async()=>{
     const stream=canvas.captureStream(10)
+    if(++captures===1){
+      stream.getVideoTracks()[0].addEventListener('ended',()=>clearInterval(timer))
+      return stream
+    }
     const audio=new AudioContext(), destination=audio.createMediaStreamDestination()
     const oscillator=audio.createOscillator()
     oscillator.connect(destination)
     oscillator.start()
     stream.addTrack(destination.stream.getAudioTracks()[0])
-    stream.getVideoTracks()[0].addEventListener('ended',()=>{clearInterval(timer);audio.close()})
+    destination.stream.getAudioTracks()[0].addEventListener('ended',()=>audio.close())
     return stream
   }
  })
  await a.getByLabel('Compartilhar tela',{exact:true}).click()
  await a.getByLabel('Parar de compartilhar',{exact:true}).waitFor()
+ await a.getByText('Você está compartilhando',{exact:true}).waitFor()
+ assert.equal(await a.locator('.share video').count(),0)
+ assert.equal(await a.getByLabel('Tela cheia',{exact:true}).count(),0)
  console.log('Tela sintética publicada.')
  await b.locator('.share video').waitFor()
  await b.getByRole('list',{name:'Participantes de Fogueira'}).getByText('Ao vivo',{exact:true}).waitFor()
@@ -157,6 +178,16 @@ try{
  await b.locator('.voice-member.talking').filter({hasText:'Amigo A'}).waitFor()
  await b.locator('.participant-strip .tile.talking').filter({hasText:'Amigo A'}).waitFor()
  await b.waitForFunction(()=>document.querySelector('.share video')?.videoWidth>0)
+ await b.locator('.share video').evaluate(video=>{window.sharedVideo=video})
+ const mixer=b.getByLabel('Volume da transmissão de Amigo A')
+ assert.equal(await mixer.count(),0)
+ await a.getByRole('button',{name:'Ligar áudio do computador'}).click()
+ await mixer.waitFor()
+ await a.getByRole('button',{name:'Desligar áudio do computador'}).click()
+ await mixer.waitFor({state:'detached'})
+ await a.getByRole('button',{name:'Ligar áudio do computador'}).click()
+ await mixer.waitFor()
+ assert.equal(await b.locator('.share video').evaluate(video=>video===window.sharedVideo),true)
  await b.locator('.share video').dblclick()
  await b.locator('.share-stage[data-focus="screen_share"]').waitFor()
  await b.locator('.share video').dblclick()
@@ -171,10 +202,9 @@ try{
  const expandedAspect=await b.locator('.share').evaluate(el=>{const r=el.getBoundingClientRect();return r.width/r.height})
  assert.ok(Math.abs(expandedAspect-16/9)<.03,'Proporção na chamada ampliada: '+expandedAspect)
  await b.getByLabel('Volume da transmissão de Amigo A').fill('27')
- await b.waitForFunction(()=>[...document.querySelectorAll('audio')].some(el=>Math.abs(el.volume-.27)<.01) &&
-   [...document.querySelectorAll('audio')].some(el=>el.volume===1))
+ await b.waitForFunction(()=>window.audioGains.at(-1)===.27)
  await b.getByLabel('Mutar tela',{exact:true}).click()
- await b.waitForFunction(()=>[...document.querySelectorAll('audio')].some(el=>el.muted && Math.abs(el.volume-.27)<.01))
+ await b.waitForFunction(()=>window.audioGains.at(-1)===0)
  await b.getByLabel('Mostrar participantes da chamada',{exact:true}).click()
  await b.getByLabel('Tela cheia',{exact:true}).click()
  await b.waitForFunction(()=>!!document.fullscreenElement)

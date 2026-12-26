@@ -702,10 +702,25 @@ dialog.picker { width: min(554px, 94vw); }
 .screen-options .btn svg { width: 26px; height: 26px; }
 .screen-options .btn { overflow-wrap: anywhere; }
 .source-group { margin-block: 14px; }
-.source-group h3 { margin: 0 0 8px; font-size: 14px; }
+.source-tabs { display: flex; gap: 8px; margin-top: 14px; }
+.source-tabs .btn { flex: 1; }
+.source-tabs .btn[aria-selected='true'] { background: var(--glass-active); border-color: var(--accent); }
 .screen-audio-choice { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 5px 8px; }
 .screen-audio-choice small { grid-column: 2; }
 .update-progress progress { display: block; width: 100%; accent-color: var(--accent); }
+dialog.call-settings { width: min(580px,94vw); }
+.call-settings-layout { display: grid; grid-template-columns: minmax(125px,auto) minmax(0,1fr); min-height: 190px; gap: 16px; }
+.call-settings-nav { display: grid; align-content: start; gap: 6px; padding-right: 12px; border-right: 1px solid var(--border); }
+.call-settings-nav .btn { justify-content: flex-start; }
+.call-settings-nav .btn[aria-selected='true'] { background: var(--glass-active); border-color: var(--accent); }
+.call-settings-content .audio-devices { margin: 0; }
+dialog .profile-noise { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+dialog .profile-noise input { width: 17px; height: 17px; margin: 0; flex: none; accent-color: var(--accent); }
+@media(max-width: 460px) {
+  .call-settings-layout { grid-template-columns: 1fr; min-height: 0; gap: 12px; }
+  .call-settings-nav { display: flex; padding: 0 0 9px; border-right: 0; border-bottom: 1px solid var(--border); }
+  .call-settings-nav .btn { flex: 1; justify-content: center; text-align: center; }
+}
 
 .channel-row { display: flex; align-items: center; min-width: 0; }
 .channel-row .channel { flex: 1; min-width: 0; }

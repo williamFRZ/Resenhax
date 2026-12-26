@@ -8,7 +8,6 @@ const yauzl=require('yauzl')
 
 const repo='williamFRZ/Resenhax'
 const endpoint='https://api.github.com/repos/'+repo+'/releases?per_page=24'
-const interval=5*60*1000
 const limit=512*1024*1024
 const archiveHosts=new Set(['github.com','release-assets.githubusercontent.com','objects.githubusercontent.com'])
 const versionPattern=/^(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?:-(alpha|beta|rc)\.(\d{1,6}))?$/
@@ -136,16 +135,15 @@ async function newerInstalled(data,current) {
 }
 
 function createUpdater({version,enabled,data,onChange,fetcher=fetch}) {
-  let asset=null,lastCheck=0,etag,checking,busy=false
+  let asset=null,etag,checking,busy=false
   let state={phase:enabled?'checking':'disabled',version}
   const publish=(phase,extra={})=>{
     state={phase,version,available:asset?.version,...extra}
     onChange(state)
   }
   async function check() {
-    if(!enabled || busy || checking || Date.now()-lastCheck<interval)return
+    if(!enabled || busy || checking)return
     checking=true
-    lastCheck=Date.now()
     try {
       const response=await fetcher(endpoint,{
         redirect:'error',headers:{Accept:'application/vnd.github+json','User-Agent':'Resenhax-Desktop',

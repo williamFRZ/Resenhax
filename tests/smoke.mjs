@@ -107,7 +107,7 @@ try {
     await btn(p,'Desligar câmera').waitFor()
   }
   await Promise.all([videoFrames(a),videoFrames(b)])
-  for(const p of [a,b]) await p.waitForFunction(()=>[...document.querySelectorAll('video')].filter(v=>v.currentTime>0.25 && v.videoWidth>10).length===2 && [...document.querySelectorAll('audio')].some(t=>!t.paused && !t.muted && t.currentTime>0.25))
+  for(const p of [a,b]) await p.waitForFunction(()=>[...document.querySelectorAll('video')].filter(v=>v.currentTime>0.25 && v.videoWidth>10).length===2 && [...document.querySelectorAll('audio')].some(t=>!t.paused && t.currentTime>0.25))
   await shot(a,'chamada')
   for(const p of [a,b]) await click(p,'Desligar câmera')
   await a.waitForFunction(()=>document.querySelectorAll('.tile video').length===0)

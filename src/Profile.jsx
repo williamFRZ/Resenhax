@@ -53,7 +53,7 @@ function Photo({user,photo,save,disabled=false}) {
   </>
 }
 
-export function Profile({ user, close, updated, logout, report }) {
+export function Profile({ user, call, close, updated, logout, report }) {
   const [photo,setPhoto] = useState(undefined)
   const [error,setError] = useState('')
   const [busy,setBusy] = useState(false)
@@ -89,6 +89,8 @@ export function Profile({ user, close, updated, logout, report }) {
       <label>Nome de exibição<input name="name" required minLength={2} maxLength={28} defaultValue={user.name}/></label>
       <label>Status<input name="bio" placeholder="O que está jogando?" maxLength={80} defaultValue={user.bio}/></label>
       <small>Seu apelido aparece para quem está na resenha.</small>
+      <label className="profile-noise"><input type="checkbox" disabled={call.pending} checked={call.noise}
+        onChange={event=>call.configureMic(call.effect,event.target.checked)}/> Supressão avançada de ruído</label>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary" disabled={busy}>Salvar alterações</button>
       <button className="btn danger ghost" type="button" onClick={logout} disabled={busy}><LogOut/>Sair</button>

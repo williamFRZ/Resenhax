@@ -1,6 +1,6 @@
 # Atualizar o Resenhax no Windows
 
-O botão de atualização fica no canto superior direito. O aplicativo consulta as releases públicas do repositório ao abrir e a cada cinco minutos. Uma versão mais nova habilita o botão. A lista inclui prévias publicadas.
+O botão de atualização fica no canto superior direito. O aplicativo consulta as releases públicas do repositório ao abrir e a cada minuto. Uma versão mais nova habilita o botão. A lista inclui prévias publicadas.
 
 A confirmação mostra a versão e acompanha o tema claro ou escuro do aplicativo. Depois de confirmar, a barra de progresso mostra o download e a preparação da nova versão.
 
