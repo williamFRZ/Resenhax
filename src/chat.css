@@ -236,7 +236,16 @@ time, .msg-text small { color: var(--dim); font-size: 11px; }
 .call-status { display: flex; gap: 8px; align-items: center; }
 .call-status svg { width: 17px; }
 
+.call-dj { flex: none; padding: 6px 10px; border-radius: 12px; border: 1px solid var(--border-water); background: var(--glass-tile); }
+.call-dj[hidden] { display: none; }
+.call-dj-controls,.call-dj-time { display: flex; align-items: center; gap: 8px; }
+.call-dj-controls b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.call-dj-controls > svg { flex: none; color: var(--accent); }
+.call-dj-controls .btn,.call-dj-controls .icon { min-height: 30px; height: 30px; padding-block: 3px; }
+.call-dj-time { font-size: 12px; }
+.call-dj-time input { flex: 1; min-width: 0; accent-color: var(--accent); }
 .share-stage { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0,1fr); gap: 8px; }
+.share-stage[hidden] { display: none; }
 .share-stage:not(:empty) { background: var(--glass-tile); border: 1px solid var(--border-water); border-radius: 16px; padding: 8px; }
 .share-stage[data-multiple='true'] { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .share-slot { container-type: size; display: grid; place-items: center; min-width: 0; min-height: 0; }
@@ -247,6 +256,17 @@ time, .msg-text small { color: var(--dim); font-size: 11px; }
 .participant-card:first-child { margin-inline-start: auto; }
 .participant-card:last-child { margin-inline-end: auto; }
 .participant-card .tile { flex: none; height: clamp(86px,14vh,122px); }
+.participant-grid { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.participant-grid .participant-strip {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,210px),300px));
+  justify-content: center; align-content: start; min-height: 0; overflow: auto;
+}
+.participant-grid .participant-card { margin: 0; min-width: 0; }
+.participant-grid .participant-card .tile { height: clamp(150px,28vh,260px); }
+.emoji-catalog input[type='search'] { width: 100%; margin-bottom: 10px; }
+.emoji-catalog .emojis { max-height: min(52vh,360px); overflow: auto; }
+.emoji-catalog output { flex: none; align-self: center; font-size: 12px; }
+.paste-preview > div { min-width: 0; overflow-wrap: anywhere; }
 .tile {
   border: 2px solid var(--border-glass);
   display: flex;
@@ -367,6 +387,7 @@ dialog.sticker-dialog { width: min(500px,94vw); }
 .tile.share:fullscreen { width: 100vw; height: 100vh; aspect-ratio: auto; background: #040d18; border: 0; border-radius: 0; }
 .own-share-status { display: grid; justify-items: center; gap: 8px; padding: 12px; color: var(--muted); text-align: center; }
 .own-share-status svg { width: 25px; height: 25px; color: var(--accent-ink); }
+.own-share-status.previewing { position: absolute; inset: auto 6px 34px; width: auto; height: auto; padding: 6px; background: var(--glass-drawer); border-radius: 10px; }
 .share-actions { position: absolute; top: 6px; right: 6px; display: flex; z-index: 2; background: var(--glass-bar); border-radius: 10px; }
 .share-mixer { display: flex; align-items: center; gap: 5px; padding-inline-end: 8px; color: var(--ink); font-size: 11px; }
 .share-mixer input { width: clamp(44px,7vw,106px); accent-color: var(--accent); }

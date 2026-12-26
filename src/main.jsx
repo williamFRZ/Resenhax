@@ -179,6 +179,7 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
         if(data.type==='channels')setChannels(data.channels)
         if(data.type==='member'){setMembers(prev=>upsert(prev,data.user));refreshSocial()}
         if(data.type==='social')refreshSocial()
+        if(data.type==='call-dj')window.dispatchEvent(new CustomEvent('resenhax-dj',{detail:data}))
         if(data.type==='community')refresh()
         if(data.type==='presence')presence(data.online)
         if(data.type==='message' && data.fresh && data.message.author!==state.me && (data.message.channel!==selected.current || voiceVisible.current)) {
@@ -358,13 +359,7 @@ function ScreenChoice() {
     window.brasa.chooseScreen(id,withAudio)
     setScreens(null)
   }
-  return <Modal title="Compartilhar tela" close={()=>choose(null)} cls="screen-choice">
-    {screens.some(screen=>screen.canAudio) && <label className="screen-audio-choice">
-      <input type="checkbox" checked={withAudio} onChange={event=>setWithAudio(event.target.checked)}/>
-      Incluir áudio do computador
-      <small>Inclui o som geral do PC, mesmo ao escolher uma janela.</small>
-    </label>}
-    <div className="source-tabs" role="tablist" aria-label="Fonte da transmissão">
+  const tabs=<div className="source-tabs" role="tablist" aria-label="Fonte da transmissão">
       {[['screen','Monitores'],['window','Janelas']].map(([kind,label])=><button key={kind} type="button"
         className="btn secondary" role="tab" id={'source-tab-'+kind} aria-selected={tab===kind}
         aria-controls={'source-panel-'+kind} tabIndex={tab===kind?0:-1} onClick={()=>setTab(kind)}
@@ -376,6 +371,12 @@ function ScreenChoice() {
           document.getElementById('source-tab-'+next)?.focus()
         }}>{label}</button>)}
     </div>
+  return <Modal title="Compartilhar tela" close={()=>choose(null)} cls="screen-choice" header={tabs}>
+    {screens.some(screen=>screen.canAudio) && <label className="screen-audio-choice">
+      <input type="checkbox" role="switch" aria-label="Incluir áudio do computador" checked={withAudio} onChange={event=>setWithAudio(event.target.checked)}/>
+      <span><b>Incluir áudio do computador</b><small>Compartilha o som geral do PC.</small></span>
+    </label>}
+    {tab==='screen' && <small className="screen-monitor-hint">Ao transmitir um monitor, o Resenhax fica silencioso neste PC.</small>}
     {['screen','window'].map(kind=>{
       const options=screens.filter(screen=>screen.id.startsWith(kind+':'))
       const SourceIcon=kind==='screen'?Monitor:AppWindow

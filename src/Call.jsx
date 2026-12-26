@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Mic, MicOff, Headphones, HeadphoneOff, Video, VideoOff, PhoneOff, MonitorUp, ScreenShareOff, AudioLines, Maximize2, Minimize2, LoaderCircle, Settings2, Volume2, VolumeX, Users, Activity } from 'lucide-react'
+import {CallDj} from './CallDj'
 import {ShortcutRecorder} from './ShortcutRecorder'
 import {AudioDeviceSettings,useAudioDevices} from './AudioDevices'
 import {voiceEffect} from './voice-effect'
@@ -14,6 +15,7 @@ export function useCall(report, send, connected) {
   const [room,setRoom] = useState(null)
   const [deaf,setDeaf] = useState(false)
   const [pending,setPending] = useState(false)
+  const [screenInfo,setScreenInfo]=useState(null)
   const [settings,setSettings]=useState(false)
   const [volumes,setVolumes]=useState({})
   const [muted,setMuted]=useState({})
@@ -45,6 +47,7 @@ export function useCall(report, send, connected) {
     ready.current=false
     resetCallSounds()
     live.current = null
+    setScreenInfo(null)
     window.brasa?.screenAudio?.(false).catch(()=>{})
     if (prev) { prev.removeAllListeners(); prev.disconnect() }
     if(notify)playSound('leave')
@@ -107,7 +110,10 @@ export function useCall(report, send, connected) {
         client.on(RoomEvent[event],()=>render(x=>x+1))
       }
       client.on(RoomEvent.LocalTrackUnpublished,publication=>{
-        if(publication.source==='screen_share' && live.current===client)window.brasa?.screenAudio?.(false).catch(()=>{})
+        if(publication.source==='screen_share' && live.current===client){
+          setScreenInfo(null)
+          window.brasa?.screenAudio?.(false).catch(()=>{})
+        }
       })
       let joined=false
       client.on(RoomEvent.Disconnected,reason=>{
@@ -125,6 +131,7 @@ export function useCall(report, send, connected) {
         resetCallSounds()
         live.current=null
         setRoom(null)
+        setScreenInfo(null)
         setPending(false)
         window.brasa?.screenAudio?.(false).catch(()=>{})
         client.removeAllListeners()
@@ -266,13 +273,19 @@ export function useCall(report, send, connected) {
       if (type==='cam') await local.setCameraEnabled(!local.isCameraEnabled)
       if (type==='screen') {
         const {width,height,frameRate,maxBitrate}=sharePresets[quality] ?? sharePresets[defaultShareQuality]
-        await local.setScreenShareEnabled(!local.isScreenShareEnabled,{
-          audio:!window.brasa || window.brasa.screenAudioChoice===true,
+        const enabled=!local.isScreenShareEnabled
+        await local.setScreenShareEnabled(enabled,{
+          audio:!window.brasa || window.brasa.screenAudioChoice===true?{restrictOwnAudio:true}:false,
           resolution:{width,height,frameRate},contentHint:frameRate>30?'motion':'detail'
         },{screenShareEncoding:{maxBitrate,maxFramerate:frameRate}})
+        const info=enabled?await window.brasa?.screenShareInfo?.().catch(()=>null):null
+        if(live.current===room)setScreenInfo(info ?? null)
       }
     } catch(e) {
-      if (type==='screen') report('A tela não foi compartilhada.')
+      if (type==='screen') {
+        if(!local.isScreenShareEnabled)window.brasa?.screenAudio?.(false).catch(()=>{})
+        report('A tela não foi compartilhada.')
+      }
       else report(e.name === 'NotFoundError'?'Dispositivo não encontrado. Confira o que está conectado.':'Verifique as permissões do microfone e da câmera.')
     } finally { setPending(false) }
   }
@@ -285,7 +298,7 @@ export function useCall(report, send, connected) {
       const publication=local.getTrackPublication('screen_share_audio')
       if(publication?.track){await local.unpublishTrack(publication.track,true);return}
       if(!await window.brasa?.screenAudio?.(true))throw Error('Fonte indisponível')
-      const stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:1}},audio:true})
+      const stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:1}},audio:{restrictOwnAudio:true}})
         .finally(()=>window.brasa.screenAudio('cancel').catch(()=>{}))
       stream.getVideoTracks().forEach(track=>track.stop())
       audioTrack=stream.getAudioTracks()[0]
@@ -303,7 +316,7 @@ export function useCall(report, send, connected) {
   },[room,mic,deaf,pending,noise,effect])
   useLocalShortcuts(room,action=>toggle(action==='deaf'?'deaf':'mic'))
   return { room, channel, join, leave, toggle, toggleScreenAudio, mic, deaf, pending, noise, configureMic, effect, report,
-    settings,setSettings,volumes,muted,audio,speaking,quality,changeQuality,pushToTalk,changePushToTalk,
+    settings,setSettings,volumes,muted,audio,speaking,screenInfo,quality,changeQuality,pushToTalk,changePushToTalk,
     retrying:!!retryState.current,
     setVolume:(id,value)=>setVolumes(previous=>({...previous,[id]:value})),
     toggleMute:id=>setMuted(previous=>({...previous,[id]:!previous[id]})) }
@@ -425,6 +438,8 @@ function CallSettings({call}) {
 
 export function CallPanel({call, people, visible, onShow}) {
   const { channel,room,leave,toggle,mic,deaf,pending,volumes,muted,settings,setSettings } = call
+  const [ownPreview,setOwnPreview]=useState(false)
+  useEffect(()=>{if(!call.screenInfo?.preview)setOwnPreview(false)},[call.screenInfo])
   const [hidden,setHidden]=useState({})
   const [screenVolumes,setScreenVolumes]=useState({})
   const [screenMute,setScreenMute]=useState({})
@@ -447,6 +462,7 @@ export function CallPanel({call, people, visible, onShow}) {
     document.addEventListener('fullscreenchange',update)
     return ()=>document.removeEventListener('fullscreenchange',update)
   },[])
+  const largeTiles=!focused && !peers.some(peer=>peer.isScreenShareEnabled)
   function toggleFullscreen(element) {
     const task=document.fullscreenElement ? document.exitFullscreen() : element.requestFullscreen()
     task.catch(()=>call.report('Não foi possível mudar o modo de tela cheia.'))
@@ -468,15 +484,20 @@ export function CallPanel({call, people, visible, onShow}) {
         if(e.target.closest('button,input,label,.share-actions'))return
         setFocus(previous=>previous?.id===peer.identity && previous.source===source?null:{id:peer.identity,source})
       }:undefined}>
-      {ownShare ? <div className="own-share-status"><MonitorUp/><b role="status">Você está compartilhando</b>
+      {ownShare && ownPreview && call.screenInfo?.preview && <Stream track={track}/>}
+      {ownShare ? <div className={'own-share-status '+(ownPreview?'previewing':'')}><MonitorUp/><b role="status">Você está compartilhando</b>
+        {call.screenInfo?.preview && <button className="btn secondary" onClick={()=>setOwnPreview(value=>!value)}>{ownPreview?'Ocultar minha prévia':'Ver minha prévia'}</button>}
         {(withAudio || window.brasa?.screenAudio) && <button className={'btn '+(withAudio?'primary':'secondary')}
           aria-pressed={withAudio} disabled={pending} onClick={call.toggleScreenAudio}>
           {withAudio?<Volume2/>:<VolumeX/>}{withAudio?'Desligar áudio do computador':'Ligar áudio do computador'}
         </button>}
       </div> :
         active ? <Stream track={track} mirror={!sharing && peer === local}/> :
-        <Avatar user={person} size={44}/>}
-      {ownShare && <div className="share-actions"><StreamStats track={track} own/></div>}
+        <Avatar user={person} size={largeTiles?88:44}/>}
+      {ownShare && <div className="share-actions"><StreamStats track={track} own/>
+        {ownPreview && <Icon label={fullscreen===peer.identity?'Sair da tela cheia':'Tela cheia'}
+          onClick={e=>toggleFullscreen(e.currentTarget.closest('.tile'))}>{fullscreen===peer.identity?<Minimize2/>:<Maximize2/>}</Icon>}
+      </div>}
       {sharing && !ownShare && <div className="share-actions">
         <StreamStats track={track} own={false}/>
         <Icon label={fullscreen===peer.identity?'Sair da tela cheia':'Tela cheia'} onClick={e=>toggleFullscreen(e.currentTarget.closest('.tile'))}>{fullscreen===peer.identity?<Minimize2/>:<Maximize2/>}</Icon>
@@ -498,13 +519,13 @@ export function CallPanel({call, people, visible, onShow}) {
     {visible && room?.state!=='connected' && <div className="call-status" role="status"><LoaderCircle className="spin"/>{room || call.retrying?'Reconectando…':'Conectando…'}</div>}
     {room && <>
       {visible && <>
-        <div className="share-stage" data-multiple={!focused && shares.length>1} data-focus={focused?focus.source:undefined}>
+        <div className="share-stage" hidden={largeTiles && !hidePeople} data-multiple={!focused && shares.length>1} data-focus={focused?focus.source:undefined}>
           {focused
             ? <div className="share-slot" key={focused.identity}>{tile(focused,focus.source==='screen_share',true)}</div>
             : shares.map(peer=><div className="share-slot" key={peer.identity}>{tile(peer,true)}</div>)}
         </div>
         {peers.filter(peer=>hidden[peer.identity] && peer.getTrackPublication('screen_share')?.track).map(peer=><button key={peer.identity} className="btn secondary" onClick={()=>setHidden(v=>({...v,[peer.identity]:false}))}>Mostrar tela de {people[peer.identity]?.name || peer.name}</button>)}
-        {!hidePeople && <section className="participant-panel" aria-labelledby="call-participants">
+        {!hidePeople && <section className={'participant-panel'+(largeTiles?' participant-grid':'')} aria-labelledby="call-participants">
           <h3 id="call-participants">Participantes</h3>
           <div className="participant-strip">
             {participantTiles.map(peer=><div className="participant-card" key={peer.identity}>
@@ -519,6 +540,7 @@ export function CallPanel({call, people, visible, onShow}) {
           volume={(t.source==='screen_share_audio'?screenVolumes:volumes)[peer.identity] ?? 1}/>))}
       {!room.canPlaybackAudio && <button className="listen" onClick={()=>room.startAudio()}>Ativar som da chamada</button>}
     </>}
+    {room && <CallDj key={channel.id} room={channel.id} visible={visible} deaf={deaf} output={call.audio.output} report={call.report}/>}
     <div className="controls">
       {!visible && <button className="return-call btn secondary" onClick={onShow}><AudioLines/><span>{channel.name}</span></button>}
       {room && <>

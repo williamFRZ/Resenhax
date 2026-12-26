@@ -158,7 +158,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.channel span { flex: 1; }
+.channel > span:not(.avatar) { flex: 1; min-width: 0; }
+.channel > .avatar { flex: none; }
 .channel i {
   background: radial-gradient(circle at 35% 30%, #bae6fd 0%, var(--accent) 70%);
   box-shadow: 0 0 8px var(--shadow-glow);

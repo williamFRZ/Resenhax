@@ -60,7 +60,7 @@ export function ThemeToggle({theme, onToggle, labeled=false}) {
 export function Icon({label,children,className='',...props}) {
   return <button className={'icon ' + className} title={label} aria-label={label} type="button" {...props}>{children}</button>
 }
-export function Modal({title, close, children, cls=''}) {
+export function Modal({title, close, children, header, cls=''}) {
   const ref = useRef()
   useEffect(() => {
     const dialog = ref.current
@@ -70,7 +70,7 @@ export function Modal({title, close, children, cls=''}) {
   return <dialog aria-label={title} className={cls} ref={ref} onCancel={close}
     onClick={e => { if(e.target === ref.current) close() }}>
     <section>
-      <div className="modal-title"><h2>{title}</h2><Icon label="Fechar" onClick={close}><X/></Icon></div>
+      <div className="modal-header"><div className="modal-title"><h2>{title}</h2><Icon label="Fechar" onClick={close}><X/></Icon></div>{header}</div>
       {children}
     </section>
   </dialog>
@@ -90,4 +90,3 @@ export function upsert(arr, item) {
   const i = arr.findIndex(x => x.id === item.id)
   return i < 0 ? [...arr,item] : arr.map(x => x.id === item.id ? item : x)
 }
-export const reactions = ['🔥','😂','❤️','👍','🎮','👀','🐐','💀']

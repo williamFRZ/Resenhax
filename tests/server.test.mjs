@@ -328,3 +328,37 @@ test('Conversas diretas, mídia, digitação e fixadas só chegam aos participan
   assert.equal((await a('state')).body.channels.find(c=>c.id===1).name,'sala-geral')
   assert.equal((await b('messages?channel=1')).body.length,1)
 })
+
+test('O DJ entrega áudio e intervalos de bytes somente aos participantes da sala',async t=>{
+  const {s,call,admin,owner}=await start(t)
+  const invite=(await admin('invite',{})).body.code
+  const guest=await call('enter',{name:'Convidado',device:guestDevice(),invite})
+  const speaker=new WebSocket(s.origin.replace('http','ws')+'/events',{headers:{Cookie:owner.cookie,Origin:s.origin}})
+  t.after(()=>speaker.terminate())
+  await once(speaker,'open')
+  const ready=new Promise(resolve=>speaker.on('message',raw=>{
+    const event=JSON.parse(raw)
+    if(event.type==='presence' && event.online.some(peer=>peer.id===owner.body.id && peer.voice===4))resolve()
+  }))
+  speaker.send(JSON.stringify({type:'voice',channel:4}))
+  await ready
+  assert.equal((await admin('call-dj?room=4')).status,200)
+  assert.equal((await call('call-dj?room=4',undefined,guest.cookie)).status,403)
+  assert.equal((await admin('call-dj?room=4',{action:'stop'})).status,409)
+  const buffer=Buffer.alloc(50)
+  buffer.write('RIFF')
+  buffer.write('WAVE',8)
+  const upload=await fetch(s.origin+'/api/call-dj/upload?room=4&name=Teste.wav',{
+    method:'POST',headers:{Cookie:owner.cookie,Origin:s.origin},body:buffer
+  })
+  assert.equal(upload.status,200)
+  const {track}=await upload.json()
+  const audio=s.origin+'/api/call-dj/audio?room=4&id='+track.id
+  const slice=await fetch(audio,{headers:{Cookie:owner.cookie,Range:'bytes=8-11'}})
+  assert.equal(slice.status,206)
+  assert.equal(await slice.text(),'WAVE')
+  assert.equal((await fetch(audio,{headers:{Cookie:guest.cookie}})).status,403)
+  assert.equal((await fetch(audio,{headers:{Cookie:owner.cookie,Range:'bytes=300-400'}})).status,416)
+  assert.equal((await admin('call-dj?room=4',{id:track.id,action:'stop'})).body.track,null)
+  assert.equal((await fetch(audio,{headers:{Cookie:owner.cookie}})).status,404)
+})

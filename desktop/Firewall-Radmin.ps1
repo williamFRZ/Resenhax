@@ -6,7 +6,10 @@ param(
     [ValidateCount(1,9)]
     [string[]] $Amigos,
     [Parameter(ParameterSetName='Permitir')]
+    [Parameter(ParameterSetName='RedeRadmin')]
     [switch] $PortasFixas,
+    [Parameter(Mandatory,ParameterSetName='RedeRadmin')]
+    [switch] $RedeRadmin,
     [Parameter(Mandatory,ParameterSetName='Remover')]
     [switch] $Remover
 )
@@ -45,7 +48,7 @@ $scope = @{
     Profile = 'Any'
     InterfaceAlias = $nic[0].InterfaceAlias
     LocalAddress = $nic[0].IPAddress
-    RemoteAddress = $Amigos
+    RemoteAddress = if ($RedeRadmin) { '26.0.0.0/8' } else { $Amigos }
     EdgeTraversalPolicy = 'Block'
 }
 $appScope = $scope.Clone()
@@ -54,7 +57,7 @@ if (!$PortasFixas) {
     $appScope.Program = $app
     $mediaScope.Program = $media
 }
-if ($PSCmdlet.ShouldProcess(($Amigos -join ', '), 'Substituir as regras do Resenhax para Radmin')) {
+if ($PSCmdlet.ShouldProcess(($scope.RemoteAddress -join ', '), 'Substituir as regras do Resenhax para Radmin')) {
     Remove-WeCallRules
     try {
         New-NetFirewallRule @appScope -Name $names[0] -DisplayName 'Resenhax - Radmin (chat e sinalizacao)' -Protocol TCP -LocalPort 4391,4392 | Out-Null

@@ -1,11 +1,12 @@
-import React, { useEffect, useState, useRef, useLayoutEffect, useMemo } from 'react'
+import React, { useEffect, useState, useRef, useLayoutEffect, useMemo, lazy, Suspense } from 'react'
 import { X, SendHorizontal, SmilePlus, Reply, Pencil, Trash2, UserRoundPlus, Volume2, Check, Smile, Sticker, ChevronDown, ImagePlus, ChartColumn, Copy, Plus, FileText, Download, Music2, ExternalLink, Pin, Mic } from 'lucide-react'
-import { Avatar, api, Icon, Modal, reactions, upsert } from './common'
+import { Avatar, api, Icon, Modal, upsert } from './common'
 import { Stickers } from './Stickers'
 import { VoiceNote } from './VoiceNote'
 import {messageTokens} from './message-text'
 import { attachmentExtensions,maxAttachmentBytes,validAttachmentName } from '../server/attachments.mjs'
 
+const EmojiPicker=lazy(()=>import('./EmojiPicker'))
 const fileSize=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1})
 const imageTypes='image/png,image/jpeg,image/webp,image/gif'
 const documentTypes=attachmentExtensions.map(extension=>'.'+extension).join(',')
@@ -109,9 +110,7 @@ function Message({msg,me,person,people,answer,short,reply,report,onUser,channel}
       {(!channel.direct || !!channel.writable) && mine && !msg.sticker && !msg.image && !msg.poll && !msg.attachment && !msg.voiceNote && <Icon label="Editar" onClick={()=>{write(msg.text);setMode('edit')}}><Pencil/></Icon>}
       {(mine || (!channel.direct && !!me.owner)) && <Icon label="Excluir" className="danger" onClick={()=>setMode('delete')}><Trash2/></Icon>}
     </div>}
-    {mode==='react' && <Modal title="Reagir à mensagem" close={close}>
-      <div className="emojis">{reactions.map(e=><button key={e} onClick={()=>change('react',{emoji:e})}>{e}</button>)}</div>
-    </Modal>}
+    {mode==='react' && <Suspense fallback={null}><EmojiPicker title="Reagir à mensagem" close={close} choose={emoji=>change('react',{emoji})}/></Suspense>}
     {mode==='delete' && <Modal title="Excluir mensagem?" close={close}>
       <p className="sample">{msg.text}</p>
       <div className="row"><button className="btn secondary" onClick={close}>Cancelar</button>
@@ -198,7 +197,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
   const [typing,setTyping] = useState(null)
   const [below,newBelow] = useState(false)
   const [busy,setBusy] = useState(false)
-  const [pasted,setPasted] = useState(null)
+  const [attachment,setAttachment] = useState(null)
   const [preview,setPreview] = useState('')
   const [music,setMusic]=useState([])
   const [pinList,showPins]=useState(false)
@@ -288,7 +287,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
   async function submit(e) {
     e?.preventDefault()
     if (busy || !online || !canWrite) return
-    if (pasted) return sendFile(pasted,'image')
+    if (attachment) return sendFile(attachment.file,attachment.kind)
     if (!draft.trim()) return
     setBusy(true)
     try {
@@ -307,16 +306,16 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
     return true
   }
   useEffect(()=>{
-    if(!pasted){setPreview('');return}
-    const url=URL.createObjectURL(pasted)
+    if(attachment?.kind!=='image'){setPreview('');return}
+    const url=URL.createObjectURL(attachment.file)
     setPreview(url)
     return ()=>URL.revokeObjectURL(url)
-  },[pasted])
+  },[attachment])
   function pasteImage(event) {
     const file=Array.from(event.clipboardData.files).find(item=>item.type.startsWith('image/'))
     if(!file)return
     event.preventDefault()
-    if(!busy && validImage(file))setPasted(file)
+    stageFile(file,'image')
   }
   function updateMention(input) {
     const until=input.value.slice(0,input.selectionStart)
@@ -340,7 +339,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
     upload.current.accept=kind==='image'?imageTypes:documentTypes
     upload.current.click()
   }
-  async function sendFile(file,kind) {
+  function stageFile(file,kind) {
     if(!file || busy || !online || !canWrite)return
     const image=kind==='image'
     if(image && !validImage(file))return
@@ -348,6 +347,12 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
       report('Escolha um documento ou arquivo compactado de até 10 MB.')
       return
     }
+    setAttachment({file,kind})
+    area.current?.focus()
+  }
+  async function sendFile(file,kind) {
+    if(busy || !online || !canWrite)return
+    const image=kind==='image'
     setBusy(true)
     try {
       const data=await new Promise((resolve,reject)=>{
@@ -361,7 +366,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
         :{channel:channel.id,name:file.name,data:data.slice(data.indexOf(',')+1)})
       scroll.current='end'
       show(previous=>upsert(previous,message))
-      if(file===pasted)setPasted(null)
+      setAttachment(null)
       area.current?.focus()
     } catch(e) {report(e.message)} finally {setBusy(false)}
   }
@@ -415,9 +420,9 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
       if(q || !event.dataTransfer.files.length)return
       if(event.dataTransfer.files.length>1){report('Arraste um arquivo por vez.');return}
       const file=event.dataTransfer.files[0]
-      sendFile(file,file.type.startsWith('image/')?'image':'document')
+      stageFile(file,file.type.startsWith('image/')?'image':'document')
     }}>
-    {dragging && <div className="chat-drop" role="status">Solte a imagem ou documento para enviar</div>}
+    {dragging && <div className="chat-drop" role="status">Solte a imagem ou documento para revisar</div>}
     <div className="chat-actions"><button type="button" className="btn secondary" onClick={()=>showPins(true)}><Pin/>Fixadas</button></div>
     {pinList && <Modal title="Mensagens fixadas" close={()=>showPins(false)} cls="friends-dialog">
       {pins.length===0 && <p className="quiet">Nenhuma mensagem fixada.</p>}
@@ -455,10 +460,11 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
     {below && <button className="jump" onClick={last}>Novas mensagens <ChevronDown/></button>}
     {!q && !canWrite && <p className="quiet">Conversa disponível para leitura. Uma amizade ativa permite enviar novas mensagens.</p>}
     {!q && canWrite && <div className="write">
-      {pasted && <div className="paste-preview">
-        {preview && <img src={preview} alt="Imagem colada"/>}
-        <div><b>Imagem colada</b> <small>Enter para enviar</small><div className="row">
-          <button className="btn secondary" disabled={busy} onClick={()=>setPasted(null)}>Remover anexo</button>
+      {attachment && <div className="paste-preview" role="group" aria-label="Confirmar anexo">
+        {preview?<img src={preview} alt="Prévia da imagem"/>:attachment.kind==='document' && <FileText aria-hidden="true"/>}
+        <div><b title={attachment.file.name}>{attachment.file.name}</b> <small>Enter para confirmar</small><div className="row">
+          <button className="btn secondary" disabled={busy} onClick={()=>setAttachment(null)}>Remover anexo</button>
+          <button className="btn primary" disabled={busy || !online} onClick={()=>submit()}>Confirmar envio</button>
         </div></div>
       </div>}
       {target && <div className="replying">Respondendo a {people[target.author]?.name}<span>{target.text}</span><Icon label="Cancelar resposta" onClick={()=>reply(null)}><X/></Icon></div>}
@@ -478,7 +484,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
         <input ref={upload} className="sticker-file" type="file" aria-label="Arquivo da mensagem" tabIndex={-1} onChange={e=>{
           const file=e.target.files?.[0]
           e.target.value=''
-          sendFile(file,uploadKind.current)
+          stageFile(file,uploadKind.current)
         }}/>
         <textarea name="mensagem" aria-label="Enviar mensagem" ref={area} rows={1} maxLength={2000} placeholder={channel.direct?'Conversar com '+channel.name:'Conversar em #'+channel.name}
           value={draft} readOnly={busy}
@@ -490,7 +496,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
             if(e.key==='Enter' && !e.shiftKey && !e.nativeEvent.isComposing)submit(e)
             if(e.key==='Escape'){reply(null);pick(false);setMention(null)}
           }}/>
-        <Icon type="submit" className="send" disabled={(!draft.trim() && !pasted) || !online || busy} label="Enviar"><SendHorizontal/></Icon>
+        <Icon type="submit" className="send" disabled={(!draft.trim() && !attachment) || !online || busy} label="Enviar"><SendHorizontal/></Icon>
       </form>
       <small>{typing?people[typing]?.name+' está digitando…':draft.length>1800?draft.length+'/2000':''}</small>
       {poll && <Modal title="Criar enquete" close={()=>{if(!busy)showPoll(false)}}>
@@ -503,10 +509,10 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
       </Modal>}
       {voiceNote && <VoiceNote send={sendVoiceNote} close={()=>showVoiceNote(false)}/>}
       {stickers && <Stickers close={()=>showStickers(false)} send={sendSticker} online={online}/>}
-      {picker && <Modal title="Escolha um emoji" close={()=>pick(false)}>
-        <div className="emojis">{[...reactions,'😎','🥳','🤝','🫡','🙂','🤣','😅','🤔','👋','🙌','💜','🧡','🗡️','🏆','✅','🎯'].map(e=>
-          <button key={e} onClick={()=>{write((draft+e).slice(0,2000));pick(false);area.current?.focus()}}>{e}</button>)}</div>
-      </Modal>}
+      {picker && <Suspense fallback={null}><EmojiPicker title="Escolha um emoji" close={()=>pick(false)} choose={emoji=>{
+        if(draft.length+emoji.length<=2000)write(draft+emoji)
+        pick(false);area.current?.focus()
+      }}/></Suspense>}
     </div>}
   </div>
 }

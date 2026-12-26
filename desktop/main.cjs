@@ -187,6 +187,19 @@ async function change(address,automatic=false) {
     return true
   } finally {choosing=false}
 }
+function clearScreenCapture(web) {
+  const capture=screenSources.get(web)
+  if(!capture)return
+  screenSources.delete(web)
+  if(web.isDestroyed())return
+  web.removeListener('did-start-navigation',capture.clear)
+  if(capture.monitor) {
+    web.setAudioMuted(capture.wasMuted)
+    const window=BrowserWindow.fromWebContents(web)
+    if(window && !window.isDestroyed())window.setContentProtection(capture.wasProtected)
+  }
+}
+
 function setupSecurity(){
   const ses=win.webContents.session
   const consent=new Set()
@@ -246,7 +259,18 @@ function setupSecurity(){
           label:screen.id.startsWith('screen:')?'Monitor '+(++monitor):screen.name,canAudio:request.audioRequested,thumbnail:screen.thumbnail.isEmpty()?'':screen.thumbnail.toDataURL()})))
       })
       if(!chosen || source!==origin || !owned(web))return respond(null)
-      screenSources.set(web,{id:chosen.video.id,reuseUntil:0})
+      clearScreenCapture(web)
+      const window=BrowserWindow.fromWebContents(web)
+      const monitor=chosen.video.id.startsWith('screen:')
+      const captureState={id:chosen.video.id,reuseUntil:0,monitor,wasMuted:web.isAudioMuted(),
+        wasProtected:window.isContentProtected(), preview:monitor || chosen.video.id!==window.getMediaSourceId(),
+        clear:()=>clearScreenCapture(web)}
+      screenSources.set(web,captureState)
+      web.once('did-start-navigation',captureState.clear)
+      if(monitor) {
+        web.setAudioMuted(true)
+        window.setContentProtection(true)
+      }
       respond(chosen)
     } catch {respond(null)}
   })
@@ -303,12 +327,17 @@ function registerSwitch(){
   const primary=event=>owned(event.sender) && event.senderFrame===win.webContents.mainFrame
   ipcMain.handle('screen-audio', (event,reuse)=>{
     if(!primary(event))return false
-    if(reuse===false){screenSources.delete(event.sender);return true}
+    if(reuse===false){clearScreenCapture(event.sender);return true}
     const capture=screenSources.get(event.sender)
     if(reuse==='cancel' && capture){capture.reuseUntil=0;return true}
     if(reuse!==true || !capture)return false
     capture.reuseUntil=Date.now()+5000
     return true
+  })
+  ipcMain.handle('screen-share-info',event=>{
+    if(!primary(event))return null
+    const capture=screenSources.get(event.sender)
+    return capture?{preview:capture.preview,monitor:capture.monitor}:null
   })
   ipcMain.handle('audio-devices',(event,value)=>{
     if(!primary(event))throw Error('Origem inválida.')

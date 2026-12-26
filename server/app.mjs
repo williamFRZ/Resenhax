@@ -10,6 +10,8 @@ import { hostVpn } from './radmin.mjs'
 import { realtime } from './realtime.mjs'
 import { musicCommand, musicQueue, respondToMusic } from './music.mjs'
 import { maxAttachmentBytes, maxVoiceBytes, validAttachmentName } from './attachments.mjs'
+import { validEmoji } from './emoji.mjs'
+import { callDj } from './call-dj.mjs'
 import { socialRoutes } from './social.mjs'
 
 const types = { '.js':'text/javascript', '.css':'text/css', '.html':'text/html',
@@ -47,6 +49,8 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
   let vpn, changing=false, closing=false
   const guestAuth = local && radmin ? accounts(db,{local:false,bootstrap:''}) : null
   const admissions=new Map()
+  const dj=callDj()
+  let djUploads=0
   function cleanAdmissions() {
     const now=Date.now()
     for(const [key,request] of admissions)if(request.expires<=now)admissions.delete(key)
@@ -129,6 +133,29 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       if (path === '/api/login' || path === '/api/register') return json({error:'Use a entrada por apelido.'},410)
       ensure(s, 'Entre de novo para continuar.', 401)
       const user = db.member(s.user)
+      if(['/api/call-dj','/api/call-dj/upload','/api/call-dj/audio'].includes(path)) {
+        const room=number(url.searchParams.get('room'))
+        const currentRoom=()=>hub.onlineMembers().some(peer=>peer.id===user.id && peer.voice===room)
+        const check=()=>ensure(currentRoom() && db.visibleChannel(user.id,room)?.kind==='voice','Entre na sala de voz para usar o DJ.',403)
+        check()
+        if(!post && path==='/api/call-dj')return json(dj.snapshot(room))
+        if(!post && path==='/api/call-dj/audio')return dj.stream(room,url.searchParams.get('id'),req,res)
+        ensure(post && path!=='/api/call-dj/audio','Método inválido.',405)
+        let state
+        if(path==='/api/call-dj/upload'){
+          rate('dj-upload:'+user.id,6)
+          ensure(djUploads<3,'Aguarde os outros envios terminarem.',429)
+          djUploads++
+          try{state=await dj.upload(room,req,url.searchParams.get('name'),check)}finally{djUploads--}
+        } else {
+          rate('dj-control:'+user.id,60)
+          const command=await payload(req)
+          check()
+          state=dj.control(room,command)
+        }
+        hub.broadcastVoice(room,{type:'call-dj',room,state})
+        return json(state)
+      }
       if(path==='/api/social') {
         const social=socialRoutes(db)
         if(!post)return json(social.list(user.id))
@@ -290,6 +317,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
           }
           db.run('DELETE FROM channels WHERE id=?',id)
         })
+        dj.remove(id)
         hub.removeVoice(id)
         hub.broadcast({type:'channels'})
         return json({})
@@ -478,7 +506,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
           } else db.run('DELETE FROM message_pins WHERE message=?',id)
         } else if (path === '/api/react') {
           const emoji = body.emoji
-          ensure(['🔥','😂','❤️','👍','🎮','👀','🐐','💀'].includes(emoji), 'Reação inválida.')
+          ensure(validEmoji(emoji), 'Reação inválida.')
           const del = db.run('DELETE FROM reactions WHERE message=? AND user=? AND emoji=?',id,user.id,emoji)
           if (!del.changes) db.run('INSERT INTO reactions VALUES(?,?,?)',id,user.id,emoji)
         } else {

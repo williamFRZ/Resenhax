@@ -69,6 +69,9 @@ export function realtime(http, db, validOrigin, session) {
   return {
     broadcast,
     onlineMembers,
+    broadcastVoice(room,data) {
+      for(const client of hub.clients)if(client.voice===room)send(client,data)
+    },
     removeVoice(id) {
       for(const client of hub.clients) if(client.voice===id) client.voice=null
       presence()

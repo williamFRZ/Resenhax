@@ -1,6 +1,6 @@
 {
   "name": "resenhax",
-  "version": "0.4.1",
+  "version": "0.4.3",
   "private": true,
   "description": "Voz, vídeo e conversa em grupo para jogar entre amigos",
   "type": "module",
@@ -20,6 +20,7 @@
     "node": ">=24.14.0"
   },
   "dependencies": {
+    "emojibase-data": "18.0.0",
     "jpeg-js": "0.4.4",
     "livekit-server-sdk": "2.21.0",
     "pngjs": "7.0.0",
