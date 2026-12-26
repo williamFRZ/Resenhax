@@ -1,4 +1,6 @@
-# Resenhax 0.4.1
+# Resenhax 0.4.4
+
+O DJ da chamada fica no topo. Envie arquivos MP3 ou WAV para tocar em sequência com o grupo. O player compartilha pausa, posição e troca de faixa. Abra **Fila do DJ** para embaralhar, repetir, remover faixas ou ajustar seu volume. Digite `/dj ajuda` para ver os comandos de chat.
 
 A versão reúne amizades, conversas diretas, menções, mensagens fixadas, formatação de texto e gravações de voz com até 60 segundos. Arraste imagens e documentos para o chat. O anfitrião pode renomear canais e salas pelo lápis na barra lateral.
 

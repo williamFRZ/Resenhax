@@ -291,6 +291,16 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
     if (!draft.trim()) return
     setBusy(true)
     try {
+      if(/^\/dj(?:\s|$)/iu.test(draft.trim())) {
+        const room=opts.call?.channel?.id
+        if(!room || !opts.call.room)throw Error('Entre em uma sala de voz para usar o DJ.')
+        const word=draft.trim().toLocaleLowerCase()
+        if(word==='/dj' || word==='/dj ajuda' || word==='/dj fila') {
+          window.dispatchEvent(new CustomEvent('resenhax-dj-panel',{detail:{room,panel:word==='/dj fila'?'queue':'help'}}))
+        } else await api('call-dj?room='+room,{command:draft.trim()})
+        write('');pick(false);setMention(null)
+        return
+      }
       const message=await api('message',{channel:channel.id,text:draft,reply:target?.id})
       scroll.current='end'
       show(prev=>upsert(prev,message))

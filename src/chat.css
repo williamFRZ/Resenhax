@@ -236,7 +236,25 @@ time, .msg-text small { color: var(--dim); font-size: 11px; }
 .call-status { display: flex; gap: 8px; align-items: center; }
 .call-status svg { width: 17px; }
 
-.call-dj { flex: none; padding: 6px 10px; border-radius: 12px; border: 1px solid var(--border-water); background: var(--glass-tile); }
+.call-dj {
+  display: flex; align-items: center; gap: 12px; flex: none; padding: 5px 9px;
+  border-radius: 12px; border: 1px solid var(--border-water); background: var(--glass-tile);
+}
+.call-dj-controls { flex: 1.4; min-width: 0; }
+.call-dj-time { flex: 1; min-width: 100px; }
+@media(max-width: 1050px) {
+  .call-dj { flex-wrap: wrap; gap: 3px 8px; }
+  .call-dj-controls { flex-basis: 100%; }
+}
+.dj-queue-list { padding-inline-start: 24px; margin-bottom: 14px; max-height: 35vh; overflow-y: auto; }
+.dj-queue-list li { display: list-item; margin-bottom: 6px; padding-inline-end: 4px; }
+.dj-queue-list .btn { display: inline-flex; width: calc(100% - 42px); justify-content: space-between; gap: 6px; vertical-align: middle; }
+.dj-queue-list .btn span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dj-queue-list .btn small,.dj-queue-list .icon { flex: none; }
+.dj-queue-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; }
+.dj-queue-actions .btn { width: auto; }
+.dj-local-volume { margin-block: 12px; }
+.dj-command-list { display: grid; gap: 9px; padding-inline-start: 20px; }
 .call-dj[hidden] { display: none; }
 .call-dj-controls,.call-dj-time { display: flex; align-items: center; gap: 8px; }
 .call-dj-controls b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

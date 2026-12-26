@@ -516,6 +516,7 @@ export function CallPanel({call, people, visible, onShow}) {
     </div>
   }
   return <section className={'call '+(visible?'call-view':'call-dock')} aria-label="Chamada">
+    {room && <CallDj key={channel.id} room={channel.id} visible={visible} deaf={deaf} output={call.audio.output} report={call.report}/>}
     {visible && room?.state!=='connected' && <div className="call-status" role="status"><LoaderCircle className="spin"/>{room || call.retrying?'Reconectando…':'Conectando…'}</div>}
     {room && <>
       {visible && <>
@@ -540,7 +541,6 @@ export function CallPanel({call, people, visible, onShow}) {
           volume={(t.source==='screen_share_audio'?screenVolumes:volumes)[peer.identity] ?? 1}/>))}
       {!room.canPlaybackAudio && <button className="listen" onClick={()=>room.startAudio()}>Ativar som da chamada</button>}
     </>}
-    {room && <CallDj key={channel.id} room={channel.id} visible={visible} deaf={deaf} output={call.audio.output} report={call.report}/>}
     <div className="controls">
       {!visible && <button className="return-call btn secondary" onClick={onShow}><AudioLines/><span>{channel.name}</span></button>}
       {room && <>

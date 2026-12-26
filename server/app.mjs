@@ -49,7 +49,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
   let vpn, changing=false, closing=false
   const guestAuth = local && radmin ? accounts(db,{local:false,bootstrap:''}) : null
   const admissions=new Map()
-  const dj=callDj()
+  const dj=callDj((room,state)=>hub.broadcastVoice(room,{type:'call-dj',room,state}))
   let djUploads=0
   function cleanAdmissions() {
     const now=Date.now()
@@ -143,17 +143,17 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         ensure(post && path!=='/api/call-dj/audio','Método inválido.',405)
         let state
         if(path==='/api/call-dj/upload'){
-          rate('dj-upload:'+user.id,6)
+          rate('dj-upload:'+user.id,12)
           ensure(djUploads<3,'Aguarde os outros envios terminarem.',429)
           djUploads++
-          try{state=await dj.upload(room,req,url.searchParams.get('name'),check)}finally{djUploads--}
+          const duration=url.searchParams.get('duration')
+          try{state=await dj.upload(room,req,url.searchParams.get('name'),check,duration===null?null:Number(duration))}finally{djUploads--}
         } else {
           rate('dj-control:'+user.id,60)
           const command=await payload(req)
           check()
           state=dj.control(room,command)
         }
-        hub.broadcastVoice(room,{type:'call-dj',room,state})
         return json(state)
       }
       if(path==='/api/social') {
@@ -549,6 +549,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
     return title
   }, async close() {
     closing=true
+    dj.close()
     vpn?.stop()
     hub.stop()
     await new Promise(resolve => { http.close(resolve); http.closeAllConnections() })

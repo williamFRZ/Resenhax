@@ -1,12 +1,14 @@
 # Resenhax
 
-## Resenhax 0.4.1 para Windows
+## Resenhax 0.4.4 para Windows
 
 Abra **Amigos** na barra lateral para adicionar alguém pelo apelido. Quando a pessoa aceitar, clique em **Conversar**. As conversas diretas ficam na barra lateral e são visíveis aos dois participantes. Bloquear interrompe mensagens novas e pedidos de amizade dessa pessoa.
 
 No chat, use `@` para sugerir um apelido, passe o cursor sobre uma mensagem para fixá-la e use **Fixadas** para consultá-la. Arraste imagens e documentos para enviar ou abra **+ → Gravar áudio** para gravar até 60 segundos. O anfitrião pode renomear os canais pelo ícone de lápis.
 
 Em **Configurações de áudio → Transmissão**, defina a qualidade da próxima transmissão. A aba **Áudio** oferece **Pressionar para falar**. Com a opção ligada, segure Espaço enquanto o Resenhax está em foco. No Windows, o ícone da bandeja permite ocultar o aplicativo com a chamada aberta.
+
+Na chamada, abra **DJ da chamada** no topo e clique em **Tocar arquivo**. Envie até 10 MP3 ou WAV de até 12 MB cada. A primeira faixa inicia a reprodução compartilhada e as outras entram na fila. Use os botões do player para mudar a posição, pausar ou pular. Digite `/dj ajuda` no chat para ver os comandos.
 
 No canal **#música**, envie `@DJ` seguido de um link de vídeo ou playlist do YouTube. O DJ Resenhax mantém a fila e oferece links para abrir no player oficial. `@DJ próxima` avança a fila. Nas configurações da chamada, letras simples e botões do mouse podem acionar atalhos dentro do aplicativo.
 
@@ -43,7 +45,7 @@ Leia o [guia do Radmin](docs/RADMIN.md) antes de convidar pessoas. Ele explica c
 
 ## Abrir o aplicativo
 
-1. Extraia **Resenhax-0.4.1-Windows-x64.zip** por inteiro. Abra **Resenhax.exe** dentro da pasta extraída. Não é necessário instalar Node.js, Docker ou LiveKit para testar o pacote.
+1. Extraia **Resenhax-0.4.4-Windows-x64.zip** por inteiro. Abra **Resenhax.exe** dentro da pasta extraída. Não é necessário instalar Node.js, Docker ou LiveKit para testar o pacote.
 2. Para testar no próprio PC, entre com seu apelido. O primeiro dispositivo local administra esse servidor. Não existe cadastro com senha. A identidade é guardada neste dispositivo.
 3. Para trocar a foto, clique no seu nome no canto inferior esquerdo, escolha **Alterar foto** e selecione um avatar da coleção. Clique em **Usar esta foto** e finalize em **Salvar alterações**.
 4. Abra **#geral** e envie com Enter. Use Shift+Enter para pular linha. Passe o mouse sobre uma mensagem para responder, reagir ou editar. A busca filtra o canal atual.
