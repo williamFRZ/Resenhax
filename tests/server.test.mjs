@@ -186,6 +186,25 @@ test('Enquetes e imagens são sincronizados e validados',async t=>{
   assert.equal((await fetch(s.origin+'/api/images/'+sent.body.id,{headers:{cookie}})).status,404)
 })
 
+test('Arquivos do chat exigem sessão e somem quando a mensagem é excluída',async t=>{
+  const {s,admin,owner}=await start(t)
+  const payload={channel:1,name:'Guia da resenha.txt',data:Buffer.from('Arquivo de teste').toString('base64')}
+  assert.equal((await admin('attachment/send',{...payload,name:'instalar.exe'})).status,400)
+  assert.equal((await admin('attachment/send',{...payload,name:'../guia.pdf'})).status,400)
+  const {status,body}=await admin('attachment/send',payload)
+  assert.equal(status,200)
+  assert.deepEqual(body.attachment,{name:payload.name,size:16})
+  const url=s.origin+'/api/attachments/'+body.id
+  assert.equal((await fetch(url)).status,401)
+  const response=await fetch(url,{headers:{cookie:owner.cookie}})
+  assert.match(response.headers.get('content-disposition'),/^attachment;/)
+  assert.equal(response.headers.get('content-type'),'application/octet-stream')
+  assert.equal(await response.text(),'Arquivo de teste')
+  assert.equal((await admin('messages?channel=1&q=guia')).body[0].attachment.name,payload.name)
+  assert.equal((await admin('delete',{id:body.id})).status,200)
+  assert.equal((await fetch(url,{headers:{cookie:owner.cookie}})).status,404)
+})
+
 test('Entrada com apelido, convite reutilizável e dispositivo persistente',async t=>{
   const s=await serve({port:0,file:':memory:',dist:'dist'})
   t.after(()=>s.close())

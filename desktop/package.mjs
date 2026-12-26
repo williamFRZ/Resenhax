@@ -25,7 +25,7 @@ Resource.IconGroupEntry.replaceIconsForResource(resources.entries,group.id,group
 resources.outputResource(exe)
 writeFileSync(join(out,'Resenhax.exe'),Buffer.from(exe.generate()))
 
-for(const file of ['package.json','package-lock.json','dist','server','bin','desktop/main.cjs','desktop/preload.cjs','desktop/updater.cjs']){
+for(const file of ['package.json','package-lock.json','dist','server','bin','desktop/main.cjs','desktop/preload.cjs','desktop/updater.cjs','desktop/update-dialog.cjs']){
   cpSync(file,join(src,file),{recursive:true})
 }
 const lock = JSON.parse(readFileSync('package-lock.json'))
@@ -55,7 +55,7 @@ writeFileSync(join(out,'LEIA-ME.txt'),[
   'Radmin VPN: todos entram na mesma rede privada. O anfitrião mantém o PC e o app ligados.',
   'Anfitrião: escolha Hospedar neste PC, defina o nome do servidor e entre com seu apelido. Abra Convidar amigos > Hospedar via Radmin. Aprove os novos dispositivos.',
   'Convidado: escolha Entrar como cliente e selecione o servidor. Depois de aprovado, o mesmo dispositivo volta sozinho.',
-  'Entrem em Fogueira e ativem o microfone. Em Áudio e transmissão, ative o áudio do PC antes de compartilhar, se desejar.',
+  'Entrem em Fogueira e ativem o microfone. Em Compartilhar tela, escolha um monitor ou uma janela e marque Incluir áudio do computador se desejar.',
   'Galeria: clique na engrenagem > Alterar foto. Escolha um dos avatares da coleção.',
   'No perfil, o botão “to triste” aplica o avatar especial na hora. Ctrl+Shift+L volta ao servidor local.',
   'Veja RADMIN.md para mais detalhes, inclusive as regras de firewall opcionais e como removê-las.',

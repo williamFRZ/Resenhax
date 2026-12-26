@@ -84,6 +84,10 @@ export function openDatabase(file) {
       message INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
       mime TEXT NOT NULL, image BLOB NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS message_attachments (
+      message INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+      name TEXT NOT NULL, size INTEGER NOT NULL, bytes BLOB NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS polls (
       message INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE
     );
@@ -130,7 +134,8 @@ export function openDatabase(file) {
   const unpack = row => {
     const poll = get('SELECT message FROM polls WHERE message=?',row.id)
     const image = !!get('SELECT message FROM message_images WHERE message=?',row.id)
-    return { ...row, image, reacts:JSON.parse(row.reacts), ...(poll ? {poll:all(
+    const attachment = get('SELECT name,size FROM message_attachments WHERE message=?',row.id)
+    return { ...row, image, ...(attachment?{attachment}:{}), reacts:JSON.parse(row.reacts), ...(poll ? {poll:all(
       "SELECT o.id,o.label,COALESCE((SELECT json_group_array(user) FROM poll_votes WHERE option=o.id),'[]') AS voters FROM poll_options o WHERE o.poll=? ORDER BY o.id",row.id
     ).map(option=>({...option,voters:JSON.parse(option.voters)}))} : {}) }
   }

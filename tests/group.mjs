@@ -53,12 +53,10 @@ try{
     p.setDefaultTimeout(18000)
     await p.goto(url)
     await p.locator('.channel').filter({hasText:'Fogueira'}).click()
-    await p.getByLabel('Ativar microfone').click()
     await p.getByLabel('Silenciar microfone').waitFor()
     console.log('Conectados',i+1)
   }
   const first=pages[0]
-  await first.getByLabel('Ampliar chamada').click()
   let samples
   for(let i=0;i<15;i++){
     await first.waitForTimeout(1000)
@@ -70,9 +68,7 @@ try{
   assert.ok(samples.every(x=>x.playing===9 && x.streams===9 && x.users===10))
   await first.getByLabel('Ativar câmera').click()
   await first.getByLabel('Desligar câmera').waitFor()
-  await first.getByLabel('Desligar câmera').waitFor()
-  const visible=await first.locator('.tiles').evaluate(x=>x.scrollHeight<=x.clientHeight+2)
-  assert.equal(visible,true,'A grade tem rolagem inesperada')
+  assert.equal(await first.locator('.participant-strip .tile').count(),10)
   const watches=await Promise.allSettled(pages.slice(1).map(p=>p.waitForFunction(()=>document.querySelector('video')?.currentTime>0.2)))
   for (const [i,result] of watches.entries()) {
     if (result.status==='fulfilled')continue

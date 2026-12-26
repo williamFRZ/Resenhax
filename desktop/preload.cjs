@@ -2,6 +2,7 @@ const {contextBridge,ipcRenderer}=require('electron')
 contextBridge.exposeInMainWorld('brasa',{
   deviceKey: () => ipcRenderer.invoke('device-key'),
   soundSettings: (value) => ipcRenderer.invoke('sound-settings',value),
+  audioDevices: (value) => ipcRenderer.invoke('audio-devices',value),
   shortcuts: (keys) => ipcRenderer.invoke('shortcuts',keys),
   captureShortcuts: (active) => ipcRenderer.invoke('capture-shortcuts',active),
   recentServer: () => ipcRenderer.invoke('recent-server'),
@@ -10,7 +11,7 @@ contextBridge.exposeInMainWorld('brasa',{
   vpnLobby: () => ipcRenderer.invoke('vpn-lobby'),
   returnToVpn: () => ipcRenderer.invoke('vpn-return'),
   updateStatus: () => ipcRenderer.invoke('update-status'),
-  installUpdate: () => ipcRenderer.invoke('install-update'),
+  installUpdate: (dark) => ipcRenderer.invoke('install-update',dark),
   onUpdateStatus: (fn) => {
     const listener=(_event,state)=>fn(state)
     ipcRenderer.on('update-status',listener)
@@ -32,7 +33,8 @@ contextBridge.exposeInMainWorld('brasa',{
     ipcRenderer.on('screen-choice-dismiss',dismiss)
     return () => { ipcRenderer.removeListener('screen-choice',listener); ipcRenderer.removeListener('screen-choice-dismiss',dismiss) }
   },
-  chooseScreen: (id) => ipcRenderer.send('screen-choice-result',id),
+  screenAudioChoice: true,
+  chooseScreen: (id,withAudio) => ipcRenderer.send('screen-choice-result',id,withAudio),
   onMute: (fn) => {
     const listener = (_event,action) => fn(action)
     ipcRenderer.on('mute',listener)

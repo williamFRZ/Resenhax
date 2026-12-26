@@ -700,6 +700,12 @@ dialog.picker { width: min(554px, 94vw); }
 .screen-options { display: grid; grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); gap: 10px; margin-bottom: 14px; }
 .screen-options .btn { min-height: 76px; flex-direction: column; }
 .screen-options .btn svg { width: 26px; height: 26px; }
+.screen-options .btn { overflow-wrap: anywhere; }
+.source-group { margin-block: 14px; }
+.source-group h3 { margin: 0 0 8px; font-size: 14px; }
+.screen-audio-choice { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 5px 8px; }
+.screen-audio-choice small { grid-column: 2; }
+.update-progress progress { display: block; width: 100%; accent-color: var(--accent); }
 
 .channel-row { display: flex; align-items: center; min-width: 0; }
 .channel-row .channel { flex: 1; min-width: 0; }

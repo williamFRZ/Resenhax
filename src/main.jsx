@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Users, UserRoundPlus, Plus, Volume2, Hash, X, Copy, Check, Crown,
-  Search, Menu, Settings, WifiOff, Network, Power, Monitor, Trash2 } from 'lucide-react'
+  Search, Menu, WifiOff, Network, Power, Monitor, AppWindow, Trash2 } from 'lucide-react'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/plus-jakarta-sans'
 import './style.css'
@@ -9,7 +9,7 @@ import { api, AeroBackdrop, Avatar, Brand, Icon, Modal, ThemeToggle, upsert } fr
 import { useTheme } from './theme'
 import { ChooseMode, Login, Profile, SwitchServer } from './Profile'
 import { Chat } from './Chat'
-import { useCall, CallPanel } from './Call'
+import { useCall, CallPanel, PeerAudio } from './Call'
 import {SoundSettings} from './SoundSettings'
 import {installUiSounds} from './sounds'
 import {UpdateButton} from './UpdateButton'
@@ -224,8 +224,12 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
                 {!!participants.length && <small>{participants.length}</small>}
               </button>{!!me.owner && <Icon className="delete-channel" label={'Excluir '+c.name} onClick={()=>{setDeleteError('');setDeleting(c)}}><Trash2/></Icon>}</div>
               {!!participants.length && <ul className="voice-members" aria-label={'Participantes de '+c.name}>
-                {participants.map(user=><li key={user.id}><button className="voice-member" onClick={()=>onUser(user)}>
+                {participants.map(user=><li key={user.id}><button className={'voice-member '+(call.speaking.has(String(user.id))?'talking':'')} onClick={()=>{
+                  if(user.id===me.id){call.setSettings(true);return}
+                  person(user.id);open('member-audio')
+                }}>
                   <Avatar user={user} size={24}/><span title={user.name}>{user.name}</span>
+                  {status[user.id]?.sharing && <b className="live-badge">Ao vivo</b>}
                 </button></li>)}
               </ul>}
             </React.Fragment>
@@ -235,9 +239,8 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
       {!!me.owner && <button className="invite btn secondary" onClick={invite}><UserRoundPlus/>
         {requests.length?('Pedidos de entrada ('+requests.length+')'):'Convidar amigos'}</button>}
       <div className="account">
-        <button className="person" onClick={()=>open('profile')}><Avatar user={me} online={connected} size={38}/>
+        <button className="person" aria-label="Editar perfil" onClick={()=>open('profile')}><Avatar user={me} online={connected} size={38}/>
           <span className="names"><b>{me.name}</b><small>{me.bio || 'Na resenha'}</small></span></button>
-        <Icon label="Editar perfil" onClick={()=>open('profile')}><Settings/></Icon>
       </div>
     </aside>
     <div className="content">
@@ -282,6 +285,9 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
       <Avatar user={details} size={128} online={!!status[detail]}/>
       <h2>{details.name}</h2><p>{details.bio || (status[detail]?'Online':'Offline')}</p>
     </Modal>}
+    {modal==='member-audio' && details && <Modal title={'Áudio de '+details.name} close={close} cls="member-audio">
+      <PeerAudio call={call} id={details.id} name={details.name}/>
+    </Modal>}
     {['text','voice'].includes(modal) && <NewChannel close={close} kind={modal} change={change}/>}
     {notice && <div className="toast" role="status">{notice}<Icon label="Fechar aviso" onClick={()=>tell('')}><X/></Icon></div>}
   </main>
@@ -304,17 +310,29 @@ function Confirmation() {
 
 function ScreenChoice() {
   const [screens,setScreens]=useState(null)
-  useEffect(()=>window.brasa?.onScreenChoice(options=>setScreens(options)),[])
+  const [withAudio,setWithAudio]=useState(false)
+  useEffect(()=>window.brasa?.onScreenChoice(options=>{setWithAudio(false);setScreens(options)}),[])
   if(!screens)return null
   function choose(id) {
-    window.brasa.chooseScreen(id)
+    window.brasa.chooseScreen(id,withAudio)
     setScreens(null)
   }
   return <Modal title="Compartilhar tela" close={()=>choose(null)} cls="screen-choice">
-    <p>Escolha uma tela ou janela. O áudio do computador será incluído quando essa opção estiver ativada na chamada.</p>
-    <div className="screen-options">
-      {screens.map(screen=><button className="btn secondary" key={screen.id} onClick={()=>choose(screen.id)}><Monitor/>{screen.label}</button>)}
-    </div>
+    {screens.some(screen=>screen.canAudio) && <label className="screen-audio-choice">
+      <input type="checkbox" checked={withAudio} onChange={event=>setWithAudio(event.target.checked)}/>
+      Incluir áudio do computador
+      <small>Inclui o som geral do PC, mesmo ao escolher uma janela.</small>
+    </label>}
+    {['screen','window'].map(kind=>{
+      const options=screens.filter(screen=>screen.id.startsWith(kind+':'))
+      const SourceIcon=kind==='screen'?Monitor:AppWindow
+      return <section className="source-group" key={kind}>
+        <h3>{kind==='screen'?'Monitores':'Janelas'}</h3>
+        {options.length ? <div className="screen-options">
+          {options.map(screen=><button className="btn secondary" key={screen.id} onClick={()=>choose(screen.id)}><SourceIcon/>{screen.label}</button>)}
+        </div> : <small>{kind==='screen'?'Nenhum monitor disponível.':'Nenhuma janela disponível.'}</small>}
+      </section>
+    })}
     <button className="btn ghost" onClick={()=>choose(null)}>Cancelar</button>
   </Modal>
 }

@@ -13,7 +13,7 @@ export function realtime(http, db, validOrigin, session) {
     const online = new Map()
     for (const c of hub.clients) {
       if (c.readyState===WebSocket.OPEN && c.until>Date.now() && (!online.has(c.user) || c.voice))
-        online.set(c.user, { id:c.user, voice:c.voice, muted:c.muted })
+        online.set(c.user, { id:c.user, voice:c.voice, muted:c.muted, sharing:!!c.voice && !!c.sharing })
     }
     return [...online.values()]
   }
@@ -43,6 +43,7 @@ export function realtime(http, db, validOrigin, session) {
           client.voice = Number.isSafeInteger(data.channel) &&
             db.get("SELECT id FROM channels WHERE kind='voice' AND id=?", data.channel)?.id || null
           client.muted = !!data.muted
+          client.sharing = data.sharing===true
           presence()
         }
       })

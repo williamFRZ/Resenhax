@@ -102,9 +102,7 @@ try {
   await register(a); await register(b)
   for (const p of [a,b]) {
     await p.locator('.channel').filter({hasText:'Fogueira'}).click()
-    await btn(p,'Ativar microfone').waitFor({timeout:18000})
-    await click(p,'Ativar microfone')
-    await btn(p,'Silenciar microfone').waitFor()
+    await btn(p,'Silenciar microfone').waitFor({timeout:18000})
     await click(p,'Ativar câmera')
     await btn(p,'Desligar câmera').waitFor()
   }

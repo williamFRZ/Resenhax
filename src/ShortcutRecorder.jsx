@@ -1,7 +1,7 @@
 import React,{useEffect,useState} from 'react'
 
 const defaults={mic:'Ctrl+Shift+M',deaf:'Ctrl+Shift+D'}
-const names={mic:'Atalho do microfone',deaf:'Atalho do áudio'}
+const names={mic:'Ativar/desativar microfone',deaf:'Ativar/desativar áudio'}
 const extraKeys={Space:'Space',ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',
   Home:'Home',End:'End',PageUp:'PageUp',PageDown:'PageDown',Insert:'Insert',Delete:'Delete'}
 
@@ -68,7 +68,7 @@ export function ShortcutRecorder() {
   return <div className="stack shortcut-recorder">
     {Object.entries(names).map(([key,label])=><div className="shortcut-row" key={key}>
       <span>{label}</span>
-      <button type="button" className="btn secondary" aria-label={'Gravar '+label.toLowerCase()} aria-pressed={recording===key}
+      <button type="button" className="btn secondary" aria-label={'Gravar atalho para '+label.toLowerCase()} aria-pressed={recording===key}
         aria-disabled={busy || (!!recording && recording!==key)} onClick={e=>{e.currentTarget.focus();start(key)}}
         onBlur={()=>{if(recording===key)setRecording('')}} onKeyDown={e=>capture(e,key)}>
         {recording===key?'Pressione as teclas…':keys[key].replace('CommandOrControl','Ctrl').replaceAll('+',' + ')}

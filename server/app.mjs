@@ -8,6 +8,7 @@ import { openDatabase, ensure, field, picture, random, serverName } from './db.m
 import { accounts } from './accounts.mjs'
 import { hostVpn } from './radmin.mjs'
 import { realtime } from './realtime.mjs'
+import { maxAttachmentBytes, validAttachmentName } from './attachments.mjs'
 
 const types = { '.js':'text/javascript', '.css':'text/css', '.html':'text/html',
   '.woff2':'font/woff2', '.svg':'image/svg+xml', '.png':'image/png', '.jpg':'image/jpeg', '.wav':'audio/wav', '.wasm':'application/wasm' }
@@ -142,6 +143,15 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       if (!post && path === '/api/stickers') {
         return json(db.all('SELECT id,slot FROM stickers WHERE owner=? AND slot IS NOT NULL ORDER BY slot',user.id))
       }
+      if (!post && path.startsWith('/api/attachments/')) {
+        const item=db.get('SELECT name,size,bytes FROM message_attachments WHERE message=?',number(path.slice('/api/attachments/'.length)))
+        ensure(item,'Arquivo não encontrado.',404)
+        const encoded=encodeURIComponent(item.name).replace(/'/g,'%27')
+        res.setHeader('Content-Type','application/octet-stream')
+        res.setHeader('Content-Length',item.size)
+        res.setHeader('Content-Disposition',"attachment; filename*=UTF-8''"+encoded)
+        return res.end(item.bytes)
+      }
       if (!post && path.startsWith('/api/images/')) {
         const image=db.get('SELECT mime,image FROM message_images WHERE message=?',number(path.slice('/api/images/'.length)))
         ensure(image,'Imagem não encontrada.',404)
@@ -174,7 +184,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       }
       ensure(post, 'Não encontrado.', 404)
       rate('post:' + user.id, 150)
-      const body = await payload(req,path==='/api/image/send' ? 5600000 : 220000)
+      const body = await payload(req,path==='/api/attachment/send' ? Math.ceil(maxAttachmentBytes/3)*4+2048 : path==='/api/image/send' ? 5600000 : 220000)
       if (path === '/api/stickers/save') {
         const slot=body.slot
         ensure(Number.isInteger(slot) && slot>=0 && slot<24,'Espaço inválido.')
@@ -302,6 +312,24 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         hub.broadcast({type:'gallery', gallery:db.gallery()})
         return json({})
       }
+      if (path === '/api/attachment/send') {
+        rate('attachment:'+user.id,15)
+        const channel=number(body.channel)
+        ensure(db.get("SELECT id FROM channels WHERE id=? AND kind='text'",channel),'Escolha um canal de texto.',404)
+        const name=typeof body.name==='string'?body.name.trim().toWellFormed().normalize('NFC'):''
+        ensure(validAttachmentName(name),'Escolha um documento ou arquivo compactado compatível.')
+        ensure(typeof body.data==='string' && /^[A-Za-z0-9+/]+={0,2}$/.test(body.data) && body.data.length%4===0,'Arquivo inválido.')
+        const bytes=Buffer.from(body.data,'base64')
+        ensure(bytes.length && bytes.length<=maxAttachmentBytes,'O arquivo deve ter até 10 MB.')
+        const id=db.tx(()=>{
+          const id=db.run('INSERT INTO messages(channel,author,text,sent) VALUES(?,?,?,?)',channel,user.id,name,Date.now()).lastInsertRowid
+          db.run('INSERT INTO message_attachments(message,name,size,bytes) VALUES(?,?,?,?)',id,name,bytes.length,bytes)
+          return id
+        })
+        const message=db.message(id)
+        hub.broadcast({type:'message',message,fresh:true})
+        return json(message)
+      }
       if (path === '/api/image/send') {
         const channel=db.get("SELECT id FROM channels WHERE id=? AND kind='text'",number(body.channel))
         ensure(channel,'Canal inválido.')
@@ -401,7 +429,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
             hub.broadcast({ type:'remove', id, channel:msg.channel })
             return json({})
           }
-          ensure(!db.get('SELECT message FROM message_stickers WHERE message=?',id) && !db.get('SELECT message FROM polls WHERE message=?',id) && !db.get('SELECT message FROM message_images WHERE message=?',id),'Esta mensagem não pode ser editada.')
+          ensure(!db.get('SELECT message FROM message_stickers WHERE message=?',id) && !db.get('SELECT message FROM polls WHERE message=?',id) && !db.get('SELECT message FROM message_images WHERE message=?',id) && !db.get('SELECT message FROM message_attachments WHERE message=?',id),'Esta mensagem não pode ser editada.')
           db.run('UPDATE messages SET text=?,edited=1 WHERE id=?',field(body.text,1,2000,'A mensagem'),id)
         }
         const message = db.message(id)

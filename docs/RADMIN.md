@@ -29,13 +29,13 @@ A hospedagem disponibiliza a comunidade local existente. Os convidados cadastrad
 | Ação | Resultado esperado |
 |---|---|
 | Escrevam em **#geral** | Os dois veem a mensagem e aparecem online. |
-| Cliquem em **Fogueira** | A chamada mostra duas pessoas. Microfone e câmera começam desligados. |
-| Cliquem em **Ativar microfone** e autorizem | Cada um escuta o outro. Usem fones. **Ctrl+Shift+M** alterna o microfone se o atalho estiver livre. |
-| Um participante clica em **Compartilhar tela** | Escolha um monitor na confirmação. O outro pode abrir a transmissão em tela cheia pelo botão ou duplo clique no vídeo. |
+| Cliquem em **Fogueira** | A chamada mostra duas pessoas e ativa o microfone assim que for autorizado. A câmera começa desligada. |
+| Falem no microfone | Cada um escuta o outro. Usem fones. **Ctrl+Shift+M** alterna o microfone se o atalho estiver livre. |
+| Um participante clica em **Compartilhar tela** | Escolha um monitor ou uma janela. O espectador pode usar o botão de tela cheia ou dar dois cliques para focar a transmissão na chamada. |
 | Cliquem em **Parar de compartilhar** e troquem de papel | A transmissão anterior desaparece e a conversa continua. |
 | O anfitrião para e reativa a hospedagem | O amigo reconecta com a identidade do mesmo dispositivo. Se necessário, use o endereço para voltar. |
 
-A transmissão mostra o monitor inteiro, incluindo notificações. Feche dados sensíveis antes de começar. Em **Áudio e transmissão**, marque o áudio do PC antes de iniciar a captura para enviar o som geral do computador. A escolha de áudio por aplicativo ainda está pendente. A meta máxima de transmissão é 3840 × 2160 a 30 quadros/s, com até 6 Mb/s de vídeo por destinatário. A qualidade real se adapta à fonte e à rede. Com nove espectadores, planeje até 54 Mb/s de upload do anfitrião para uma tela nessa taxa, além de voz, câmeras e tráfego da VPN. Comecem com uma tela por vez.
+O seletor separa **Monitores** e **Janelas**. Ao compartilhar um monitor, notificações na tela também podem aparecer. A opção **Incluir áudio do computador** envia o som geral do PC. Cada espectador pode ajustar o volume da transmissão. A meta máxima de transmissão é 3840 × 2160 a 30 quadros/s, com até 6 Mb/s de vídeo por destinatário. A qualidade real se adapta à fonte e à rede. Com nove espectadores, planeje até 54 Mb/s de upload do anfitrião para uma tela nessa taxa, além de voz, câmeras e tráfego da VPN. Comecem com uma tela por vez.
 
 ## 5. Se algo falhar
 

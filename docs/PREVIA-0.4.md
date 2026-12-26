@@ -1,4 +1,14 @@
-# Prévia 0.4.0-beta.6
+# Prévia 0.4.0-beta.9
+
+No chat, passe o cursor sobre **+** ou clique para abrir a gaveta de emoji, imagem, enquete, documentos e figurinhas. Documentos e arquivos compactados podem ter até 10 MB. A barra lateral mostra quem está **Ao vivo** e usa o mesmo indicador de voz dos cartões da chamada.
+
+Em **Configurações de áudio**, escolha o microfone e a saída da chamada. Use **Padrão do sistema** para deixar o Windows escolher. Os atalhos aparecem como **Ativar/desativar microfone** e **Ativar/desativar áudio**.
+
+Ao entrar numa sala de voz, o aplicativo liga o microfone automaticamente depois da permissão. Usa o microfone principal do sistema ou o dispositivo escolhido nas configurações.
+
+Dê dois cliques numa câmera ou transmissão para colocá-la em primeiro plano. Dê dois cliques de novo ou use **Voltar à grade** para sair do foco.
+
+O seletor de transmissão separa **Monitores** e **Janelas** e permite incluir o áudio do computador. Os participantes ficam numa faixa inferior que pode ser ocultada. O volume da transmissão é independente da voz. No chat, use **Copiar imagem** para guardar uma imagem na área de transferência. O botão **Atualizar** ganha destaque quando há uma versão disponível.
 
 As salas de voz mostram avatar e apelido dos participantes. **Ver hosts** abre a seleção de servidores para clientes do Radmin. As imagens coladas podem ser enviadas com Enter. Os avisos sonoros são de entrada e saída da chamada.
 
@@ -20,7 +30,7 @@ Nesta prévia, o Windows abre com a escolha entre hospedar neste PC e entrar com
 | Transmissão adaptável | O quadro acompanha a proporção do vídeo recebido. O vídeo inteiro permanece visível. |
 | Tela cheia | Botão na transmissão ou duplo clique. Use o botão de saída ou Esc para voltar. |
 | Ocultar transmissão | Botão Ocultar tela, com opção de mostrar novamente. |
-| Tela com áudio | Marcar Compartilhar áudio do computador antes de iniciar a transmissão. Captura o áudio geral do PC no aplicativo Windows. |
+| Tela com áudio | Marque **Incluir áudio do computador** antes de escolher a fonte. A opção captura o áudio geral do PC no aplicativo Windows. |
 | Atalhos | Configurações de áudio permite gravar as teclas e mudar os atalhos globais do microfone e do áudio. Padrões Ctrl+Shift+M e Ctrl+Shift+D. As escolhas ficam salvas. |
 | Efeitos de voz | Natural, Rádio, Robô e Voz de esquilo em Configurações de áudio. Voz de esquilo deixa a fala mais aguda e funciona junto com a supressão de ruído. |
 | Convite reutilizável | Um mesmo convite aceita vários dispositivos por 30 dias. |

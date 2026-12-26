@@ -18,7 +18,7 @@ const settings=page=>page.getByRole('button',{name:'Sons do aplicativo',exact:tr
 const close=page=>page.getByRole('dialog',{name:'Sons do aplicativo'}).getByRole('button',{name:'Fechar',exact:true}).click()
 const join=async page=>{
   await page.locator('.channel').filter({hasText:'Fogueira'}).click()
-  await page.getByLabel('Ativar microfone',{exact:true}).waitFor()
+  await page.getByLabel('Silenciar microfone',{exact:true}).waitFor()
 }
 try {
   const a=await browser.newPage({viewport:{width:1280,height:820}}), b=await browser.newPage()

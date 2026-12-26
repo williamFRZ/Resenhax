@@ -1,7 +1,12 @@
 import React, { useEffect, useState, useRef, useLayoutEffect, useMemo } from 'react'
-import { X, SendHorizontal, SmilePlus, Reply, Pencil, Trash2, UserRoundPlus, Volume2, Check, Smile, Sticker, ChevronDown, ImagePlus, ChartColumn } from 'lucide-react'
+import { X, SendHorizontal, SmilePlus, Reply, Pencil, Trash2, UserRoundPlus, Volume2, Check, Smile, Sticker, ChevronDown, ImagePlus, ChartColumn, Copy, Plus, FileText, Download } from 'lucide-react'
 import { Avatar, api, Icon, Modal, reactions, upsert } from './common'
 import { Stickers } from './Stickers'
+import { attachmentExtensions,maxAttachmentBytes,validAttachmentName } from '../server/attachments.mjs'
+
+const fileSize=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1})
+const imageTypes='image/png,image/jpeg,image/webp,image/gif'
+const documentTypes=attachmentExtensions.map(extension=>'.'+extension).join(',')
 
 const dateTime = new Intl.DateTimeFormat('pt-BR',{year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'})
 const time = new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit'})
@@ -17,6 +22,21 @@ function textParts(text) {
   return text.split(/(https?:\/\/[^\s<>]+)/ig).map((piece,i)=>i%2?
     <a href={piece} target="_blank" rel="noopener noreferrer" key={i}>{piece}</a> : piece)
 }
+async function clipboardPng(id) {
+  const response=await fetch('/api/images/'+id)
+  if(!response.ok)throw Error('Imagem indisponível')
+  const bitmap=await createImageBitmap(await response.blob())
+  try {
+    const canvas=document.createElement('canvas')
+    canvas.width=bitmap.width
+    canvas.height=bitmap.height
+    canvas.getContext('2d').drawImage(bitmap,0,0)
+    return await new Promise((resolve,reject)=>canvas.toBlob(blob=>{
+      if(blob)resolve(blob)
+      else reject(Error('Imagem inválida'))
+    },'image/png'))
+  } finally {bitmap.close()}
+}
 function Message({msg,me,person,people,answer,short,reply,report,onUser}) {
   const [mode,setMode] = useState(null)
   const [draft,write] = useState(msg.text)
@@ -25,6 +45,13 @@ function Message({msg,me,person,people,answer,short,reply,report,onUser}) {
   async function change(path,opts={}) {
     try { await api(path,{id:msg.id,...opts}); close() } catch(e) { report(e.message) }
   }
+  async function copyImage() {
+    try {
+      if(!navigator.clipboard?.write || !window.ClipboardItem)throw Error('Área de transferência indisponível')
+      await navigator.clipboard.write([new ClipboardItem({'image/png':clipboardPng(msg.id)})])
+      report('Imagem copiada.')
+    } catch {report('Não foi possível copiar a imagem.')}
+  }
   const groups = Object.groupBy(msg.reacts, r=>r.emoji)
   return <article className={'message ' + (short?'short ':'') + (mode?'selected':'')}>
     {answer && <div className="quote"><Reply/><b>@{people[answer.author]?.name}</b><span>{answer.text}</span></div>}
@@ -32,7 +59,12 @@ function Message({msg,me,person,people,answer,short,reply,report,onUser}) {
       {short ? <Clock ts={msg.sent}/> : <button className="face" onClick={()=>onUser(person)}><Avatar user={person}/></button>}
       <div className="bubble">
         {!short && <div className="meta"><button onClick={()=>onUser(person)}>{person?.name}</button><Clock ts={msg.sent}/></div>}
-        {msg.image ? <img className="chat-image" src={'/api/images/'+msg.id} alt="Imagem enviada" loading="lazy"/> : msg.poll ? <div className="poll">
+        {msg.attachment ? <a className="chat-attachment" href={'/api/attachments/'+msg.id} download={msg.attachment.name}>
+          <FileText/><span><b>{msg.attachment.name}</b><small>{msg.attachment.size<1024
+            ?msg.attachment.size+' B':msg.attachment.size<1024*1024
+              ?fileSize.format(msg.attachment.size/1024)+' KB':fileSize.format(msg.attachment.size/1024/1024)+' MB'}</small></span>
+          <Download aria-hidden="true"/>
+        </a> : msg.image ? <img className="chat-image" src={'/api/images/'+msg.id} alt="Imagem enviada" loading="lazy"/> : msg.poll ? <div className="poll">
           <b>{msg.text}</b>
           {msg.poll.map(option=><button key={option.id} className={option.voters.includes(me.id)?'voted':''} onClick={()=>change('poll/vote',{option:option.id})}>
             <span>{option.label}</span><small>{option.voters.length} {option.voters.length===1?'voto':'votos'}</small>
@@ -47,9 +79,10 @@ function Message({msg,me,person,people,answer,short,reply,report,onUser}) {
       </div>
     </div>
     {mode!=='edit' && <div className="tools">
+      {msg.image && <Icon label="Copiar imagem" onClick={copyImage}><Copy/></Icon>}
       <>{msg.sticker && <Icon label="Salvar figurinha" onClick={async()=>{try{await api('stickers/copy',{id:msg.sticker});report('Figurinha salva.')}catch(e){report(e.message)}}}><Sticker/></Icon>}</><Icon label="Reagir" onClick={()=>setMode('react')}><SmilePlus/></Icon>
       <Icon label="Responder" onClick={()=>reply(msg)}><Reply/></Icon>
-      {mine && !msg.sticker && !msg.image && !msg.poll && <Icon label="Editar" onClick={()=>{write(msg.text);setMode('edit')}}><Pencil/></Icon>}
+      {mine && !msg.sticker && !msg.image && !msg.poll && !msg.attachment && <Icon label="Editar" onClick={()=>{write(msg.text);setMode('edit')}}><Pencil/></Icon>}
       {(mine || !!me.owner) && <Icon label="Excluir" className="danger" onClick={()=>setMode('delete')}><Trash2/></Icon>}
     </div>}
     {mode==='react' && <Modal title="Reagir à mensagem" close={close}>
@@ -81,6 +114,37 @@ function dateLabel(ts) {
   return longDate.format(ts)
 }
 
+function ComposerDrawer({actions}) {
+  const [hover,setHover]=useState(false)
+  const [pinned,setPinned]=useState(false)
+  const root=useRef(null), trigger=useRef(null)
+  const visible=hover || pinned
+  function close(){
+    setHover(false)
+    setPinned(false)
+  }
+  useEffect(()=>{
+    if(!visible)return
+    const outside=event=>{if(!root.current?.contains(event.target))close()}
+    document.addEventListener('pointerdown',outside)
+    return ()=>document.removeEventListener('pointerdown',outside)
+  },[visible])
+  return <div ref={root} className="composer-drawer"
+    onPointerEnter={event=>{if(event.pointerType==='mouse')setHover(true)}}
+    onPointerLeave={()=>setHover(false)}
+    onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))close()}}
+    onKeyDown={event=>{
+      if(event.key==='Escape' && visible){event.stopPropagation();close();trigger.current?.focus()}
+    }}>
+    <button ref={trigger} type="button" className="icon" aria-label="Opções da mensagem" title="Opções da mensagem"
+      aria-expanded={visible} onClick={()=>{if(pinned)close();else setPinned(true)}}><Plus/></button>
+    {visible && <div className="composer-options" aria-label="Opções da mensagem">
+      {actions.map(({label,icon:Option,action,disabled})=><button key={label} type="button" className="btn secondary"
+        disabled={disabled} onClick={()=>{close();action()}}><Option/><span>{label}</span></button>)}
+    </div>}
+  </div>
+}
+
 export function Chat({channel, me, people, search, reset, online, send, receive, report, onUser, ...opts}) {
   const [messages,show] = useState([])
   const [loading,wait] = useState(true)
@@ -96,7 +160,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
   const [busy,setBusy] = useState(false)
   const [pasted,setPasted] = useState(null)
   const [preview,setPreview] = useState('')
-  const upload = useRef()
+  const upload = useRef(), uploadKind=useRef('image')
   const scroller = useRef(), area = useRef(), lastType = useRef(0), scroll = useRef('end')
   const q = search.trim()
   const path = 'messages?channel=' + channel.id + '&q=' + encodeURIComponent(q)
@@ -160,7 +224,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
   async function submit(e) {
     e?.preventDefault()
     if (busy || !online) return
-    if (pasted) return sendImage(pasted)
+    if (pasted) return sendFile(pasted,'image')
     if (!draft.trim()) return
     setBusy(true)
     try {
@@ -172,7 +236,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
     } catch(e) {report(e.message)} finally {setBusy(false)}
   }
   function validImage(file) {
-    if(!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type) || file.size>4*1024*1024) {
+    if(!imageTypes.split(',').includes(file.type) || file.size>4*1024*1024) {
       report('Escolha uma imagem ou GIF de até 4 MB.')
       return false
     }
@@ -190,17 +254,30 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
     event.preventDefault()
     if(!busy && validImage(file))setPasted(file)
   }
-  async function sendImage(file) {
-    if(!file || busy || !online || !validImage(file))return
+  function chooseFile(kind) {
+    uploadKind.current=kind
+    upload.current.accept=kind==='image'?imageTypes:documentTypes
+    upload.current.click()
+  }
+  async function sendFile(file,kind) {
+    if(!file || busy || !online)return
+    const image=kind==='image'
+    if(image && !validImage(file))return
+    if(!image && (!file.size || file.size>maxAttachmentBytes || !validAttachmentName(file.name))){
+      report('Escolha um documento ou arquivo compactado de até 10 MB.')
+      return
+    }
     setBusy(true)
     try {
-      const image=await new Promise((resolve,reject)=>{
+      const data=await new Promise((resolve,reject)=>{
         const reader=new FileReader()
         reader.onload=()=>resolve(reader.result)
-        reader.onerror=()=>reject(new Error('Não foi possível abrir a imagem.'))
+        reader.onerror=()=>reject(new Error('Não foi possível ler o arquivo.'))
         reader.readAsDataURL(file)
       })
-      const message=await api('image/send',{channel:channel.id,image})
+      const message=await api(image?'image/send':'attachment/send',image
+        ?{channel:channel.id,image:data}
+        :{channel:channel.id,name:file.name,data:data.slice(data.indexOf(',')+1)})
       scroll.current='end'
       show(previous=>upsert(previous,message))
       if(file===pasted)setPasted(null)
@@ -259,15 +336,18 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
       </div>}
       {target && <div className="replying">Respondendo a {people[target.author]?.name}<span>{target.text}</span><Icon label="Cancelar resposta" onClick={()=>reply(null)}><X/></Icon></div>}
       <form className="composer" onSubmit={submit}>
-        <Icon label="Enviar imagem ou GIF" disabled={!online || busy} onClick={()=>upload.current?.click()}><ImagePlus/></Icon>
-        <input ref={upload} className="sticker-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>{
+        <ComposerDrawer actions={[
+          {label:'Inserir emoji',icon:Smile,action:()=>pick(true)},
+          {label:'Enviar imagem ou GIF',icon:ImagePlus,action:()=>chooseFile('image'),disabled:!online || busy},
+          {label:'Criar enquete',icon:ChartColumn,action:()=>{setPollError('');showPoll(true)},disabled:!online || busy},
+          {label:'Enviar documento',icon:FileText,action:()=>chooseFile('document'),disabled:!online || busy},
+          {label:'Figurinhas',icon:Sticker,action:()=>showStickers(true)}
+        ]}/>
+        <input ref={upload} className="sticker-file" type="file" aria-label="Arquivo da mensagem" tabIndex={-1} onChange={e=>{
           const file=e.target.files?.[0]
           e.target.value=''
-          sendImage(file)
+          sendFile(file,uploadKind.current)
         }}/>
-        <Icon label="Criar enquete" disabled={!online || busy} onClick={()=>{setPollError('');showPoll(true)}}><ChartColumn/></Icon>
-        <Icon label="Figurinhas" onClick={()=>showStickers(true)}><Sticker/></Icon>
-        <Icon label="Inserir emoji" onClick={()=>pick(!picker)}><Smile/></Icon>
         <textarea name="mensagem" aria-label="Enviar mensagem" ref={area} rows={1} maxLength={2000} placeholder={'Conversar em #' + channel.name}
           value={draft} readOnly={busy}
           onPaste={pasteImage}

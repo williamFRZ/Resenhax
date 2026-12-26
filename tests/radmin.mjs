@@ -58,7 +58,6 @@ async function call(p) {
     }
   })
   await p.locator('.channel').filter({hasText:'Fogueira'}).click()
-  await click(p,'Ativar microfone')
   await p.getByRole('dialog',{name:'Permissão de mídia'}).getByRole('button',{name:'Permitir'}).click()
   await button(p,'Silenciar microfone').waitFor()
 }

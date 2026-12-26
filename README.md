@@ -1,6 +1,8 @@
 # Resenhax
 
-## Prévia 0.4.0-beta.6 para Windows
+## Prévia 0.4.0-beta.9 para Windows
+
+Em **Configurações de áudio**, selecione o microfone e a saída da chamada. As escolhas ficam salvas no dispositivo. A saída selecionada recebe tanto o áudio dos participantes quanto o das transmissões.
 
 As salas de voz exibem o avatar e o apelido dos participantes na lista de canais. Clientes do Radmin podem usar **Ver hosts** para trocar de servidor. Pressione Enter depois de colar uma imagem no chat para enviá-la.
 
@@ -8,7 +10,7 @@ O Resenhax encontra o anfitrião pelo Radmin e mostra quem está online para dis
 
 A entrada pede apenas o apelido. O dispositivo mantém sua identidade para recuperar perfil e figurinhas. A lista lateral mostra somente pessoas online. Na migração de dados antigos, o aplicativo cria uma cópia do banco com sufixo before-guest, desativa as senhas e solicita um novo apelido. Os autores anteriores são preservados no histórico.
 
-O convite aceita vários amigos por 30 dias. A chamada tem volume e mute individual, ocultar transmissão, mute separado do áudio de tela e tela cheia pelo botão ou duplo clique. Em **Áudio e transmissão**, escolha redução de ruído, efeito Rádio, Robô ou Voz de esquilo e atalhos de microfone e áudio.
+O convite aceita vários amigos por 30 dias. A chamada tem volume e mute individual e volume separado por transmissão. Use o botão da transmissão para entrar em tela cheia ou dê dois cliques em uma câmera ou transmissão para colocá-la em foco. Em **Configurações de áudio**, escolha redução de ruído, efeito de voz e atalhos de microfone e áudio.
 
 A captura pode incluir o áudio geral do computador. O áudio isolado de jogo ou navegador ainda está pendente. A sincronização do YouTube foi retirada desta prévia.
 
@@ -26,18 +28,18 @@ Aplicativo privado de mensagens, voz e vídeo em português. O pacote é para Wi
 1. Entrem na mesma rede privada no Radmin VPN. Fechem a versão anterior e extraiam todo o ZIP da versão nova.
 2. O anfitrião escolhe **Hospedar neste PC**, define o nome do servidor, entra com seu apelido e seleciona **Convidar amigos → Hospedar via Radmin**. Mantenha o aplicativo e o PC ligados.
 3. A primeira tela mostra quem está hospedando e o nome de cada servidor. Cada amigo escolhe **Entrar como cliente** e seleciona o servidor. No primeiro acesso, informe seu apelido e aguarde o anfitrião aceitar em **Pedidos de entrada**. Nas próximas aberturas, o app reconecta automaticamente quando o último servidor é a única opção.
-4. Entrem em **Fogueira** e ativem os microfones. Usem **Compartilhar tela** para mostrar o monitor escolhido. Para incluir o áudio geral do PC, marque a opção em **Áudio e transmissão** antes de compartilhar.
+4. Entrem em **Fogueira** e ativem os microfones. Abra **Compartilhar tela** e escolha em **Monitores** ou **Janelas**. Marque **Incluir áudio do computador** no seletor se quiser enviar também o som geral do PC.
 5. Para desligar, saia da chamada e clique em **Convidar amigos → Parar hospedagem**. Reative a hospedagem a cada abertura.
 
 Leia o [guia do Radmin](docs/RADMIN.md) antes de convidar pessoas. Ele explica como voltar sem um convite novo, testar com um amigo, limitar o firewall e preparar o backup. Os convidados têm acesso ao histórico da comunidade local. Distribua apenas o ZIP do aplicativo extraído de `release/`, nunca a pasta de dados do anfitrião.
 
 ## Abrir o aplicativo
 
-1. Extraia **Resenhax-0.4.0-beta.6-Windows-x64.zip** por inteiro. Abra **Resenhax.exe** dentro da pasta extraída. Não é necessário instalar Node.js, Docker ou LiveKit para testar o pacote.
+1. Extraia **Resenhax-0.4.0-beta.9-Windows-x64.zip** por inteiro. Abra **Resenhax.exe** dentro da pasta extraída. Não é necessário instalar Node.js, Docker ou LiveKit para testar o pacote.
 2. Para testar no próprio PC, entre com seu apelido. O primeiro dispositivo local administra esse servidor. Não existe cadastro com senha. A identidade é guardada neste dispositivo.
 3. Para trocar a foto, clique no seu nome no canto inferior esquerdo, escolha **Alterar foto** e selecione um avatar da coleção. Clique em **Usar esta foto** e finalize em **Salvar alterações**.
 4. Abra **#geral** e envie com Enter. Use Shift+Enter para pular linha. Passe o mouse sobre uma mensagem para responder, reagir ou editar. A busca filtra o canal atual.
-5. Clique na sala **Fogueira**. O microfone e a câmera começam desligados. Use os botões da chamada para ligá-los. No Windows, Ctrl+Shift+M alterna o microfone com o jogo em primeiro plano se o atalho estiver disponível. O compartilhamento transmite a tela ou janela escolhida. Ative a opção de áudio do PC antes da captura se desejar.
+5. Clique na sala **Fogueira**. O microfone é ativado ao entrar, após a permissão do Windows, e a câmera começa desligada. No Windows, Ctrl+Shift+M alterna o microfone com o jogo em primeiro plano se o atalho estiver disponível. O seletor permite escolher a tela ou janela e incluir o áudio do computador.
 6. Para simular a segunda pessoa, clique em **Convidar amigos** e gere um código. No mesmo computador, abra o endereço local indicado em uma janela anônima, entre com outro apelido. O convite vale para várias pessoas por 30 dias. Prefira fones para evitar eco.
 
 **Modo local** · O aplicativo inicia o servidor de chat e o LiveKit de teste no computador. O endereço indicado deixa de funcionar ao fechar o Resenhax e pode mudar a cada abertura. O histórico permanece no banco da pasta de dados da aplicação, em `%APPDATA%\Brasa\brasa.sqlite` no Windows. A conexão de controle usa 127.0.0.1. O LiveKit pode abrir uma porta de mídia TCP em todas as interfaces com autenticação própria. Não é preciso encaminhar portas do roteador para testar.

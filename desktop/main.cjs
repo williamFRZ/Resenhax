@@ -4,6 +4,7 @@ const fs = require('node:fs')
 const {randomBytes,createHash}=require('node:crypto')
 const { pathToFileURL } = require('node:url')
 const {createUpdater,newerInstalled}=require('./updater.cjs')
+const {confirmUpdate}=require('./update-dialog.cjs')
 const root = path.resolve(__dirname,'..')
 const preview = process.env.BRASA_TEST_DIR && process.argv.includes('--user-data-dir='+process.env.BRASA_TEST_DIR) ? process.env.BRASA_TEST_DIR : ''
 // Keep the existing database, server identity and Electron sessions on upgrade.
@@ -190,10 +191,10 @@ function setupSecurity(){
   const ses=win.webContents.session
   const consent=new Set()
   ses.setPermissionCheckHandler((web,perm,requestingOrigin)=>owned(web) && sameOrigin(requestingOrigin) &&
-    ['media','display-capture','clipboard-sanitized-write','fullscreen'].includes(perm))
+    ['media','display-capture','clipboard-sanitized-write','fullscreen','speaker-selection'].includes(perm))
   ses.setPermissionRequestHandler(async(web,perm,allow,info)=>{
     if(!owned(web) || !sameOrigin(info.requestingUrl) || !info.isMainFrame) return allow(false)
-    if(['clipboard-sanitized-write','display-capture','fullscreen'].includes(perm))return allow(true)
+    if(['clipboard-sanitized-write','display-capture','fullscreen','speaker-selection'].includes(perm))return allow(true)
     if(perm!=='media' || !info.mediaTypes?.length) return allow(false)
     const source=origin
     const key=source+'/'+info.mediaTypes.join(',')
@@ -208,9 +209,9 @@ function setupSecurity(){
     if(!request.videoRequested || request.frame!==win.webContents.mainFrame || !sameOrigin(request.securityOrigin))return respond(null)
     try {
       const source=origin
-      const screens=await desktopCapturer.getSources({ types:['screen','window'],thumbnailSize:{width:0,height:0} })
-      if(!screens.length)return respond(null)
       const web=win.webContents
+      const screens=await desktopCapturer.getSources({ types:['screen','window'],thumbnailSize:{width:0,height:0} })
+      if(!screens.length || source!==origin || !owned(web) || request.frame!==web.mainFrame)return respond(null)
       const chosen=await new Promise(resolve=>{
         let done=false
         const finish=value=>{
@@ -222,21 +223,28 @@ function setupSecurity(){
           web.removeListener('did-start-navigation',cancel)
           resolve(value)
         }
-        const answer=(event,id)=>{
+        const answer=(event,id,withAudio)=>{
           if(event.sender!==web || event.senderFrame!==web.mainFrame)return
-          finish(screens.find(screen=>screen.id===id) || null)
+          const video=screens.find(screen=>screen.id===id)
+          finish(video?{video,...(request.audioRequested && (withAudio===true || withAudio===undefined)?{audio:'loopback'}:{})}:null)
         }
         const cancel=()=>{ if(!web.isDestroyed())web.send('screen-choice-dismiss'); finish(null) }
         const timer=setTimeout(cancel,60000)
         ipcMain.on('screen-choice-result',answer)
         web.once('destroyed',cancel)
         web.once('did-start-navigation',cancel)
-        web.send('screen-choice',screens.map((screen,i)=>({id:screen.id,label:screen.id.startsWith('screen:')?'Tela '+(i+1):screen.name})))
+        let monitor=0
+        web.send('screen-choice',screens.map(screen=>({id:screen.id,
+          label:screen.id.startsWith('screen:')?'Monitor '+(++monitor):screen.name,canAudio:request.audioRequested})))
       })
-      respond(chosen && source===origin && owned(web)?{video:chosen,...(request.audioRequested?{audio:'loopback'}:{})}:null)
+      respond(chosen && source===origin && owned(web)?chosen:null)
     } catch {respond(null)}
   })
-  if(!ses.listenerCount('will-download')) ses.on('will-download',event=>event.preventDefault())
+  if(!ses.listenerCount('will-download')) ses.on('will-download',(event,item,web)=>{
+    const url=new URL(item.getURL())
+    if(!owned(web) || !sameOrigin(url.href) || !/^\/api\/attachments\/\d+$/.test(url.pathname) ||
+      url.search || url.hash || item.getURLChain().length!==1)event.preventDefault()
+  })
   win.webContents.on('will-navigate',(e,url)=>{if(!sameOrigin(url))e.preventDefault()})
   win.webContents.on('will-redirect',(e,url)=>{if(!sameOrigin(url))e.preventDefault()})
   win.webContents.on('page-title-updated',e=>e.preventDefault())
@@ -283,18 +291,31 @@ function bindShortcuts(keys) {
 }
 function registerSwitch(){
   const primary=event=>owned(event.sender) && event.senderFrame===win.webContents.mainFrame
+  ipcMain.handle('audio-devices',(event,value)=>{
+    if(!primary(event))throw Error('Origem inválida.')
+    const file=path.join(data,'dispositivos-audio.json')
+    if(value===undefined){
+      try{return JSON.parse(fs.readFileSync(file,'utf8'))}catch{return null}
+    }
+    if(!value || typeof value!=='object')throw Error('Dispositivos inválidos.')
+    const preferences={}
+    for(const kind of ['audioinput','audiooutput']){
+      if(value[kind]===undefined)continue
+      const {id,label}=value[kind] || {}
+      if(typeof id!=='string' || !id || id.length>256 || typeof label!=='string' || label.length>512)
+        throw Error('Dispositivo inválido.')
+      preferences[kind]={id,label}
+    }
+    fs.writeFileSync(file,JSON.stringify(preferences))
+    return preferences
+  })
   ipcMain.handle('update-status',event=>primary(event)?updater.state():null)
-  ipcMain.handle('install-update',async event=>{
+  ipcMain.handle('install-update',async(event,dark)=>{
     if(!primary(event) || installing || updater.state().phase!=='available')return false
     installing=true
     try{
-      const {response}=await dialog.showMessageBox(win,{
-        type:'question',title:'Atualizar o Resenhax?',
-        message:'Instalar a versão '+updater.state().available+' do GitHub?',
-        detail:'O aplicativo vai baixar a nova versão. Ao reiniciar, chamadas e hospedagem deste PC serão encerradas.',
-        buttons:['Cancelar','Atualizar'],defaultId:1,cancelId:0
-      })
-      if(response!==1)return false
+      const release=updater.state().available
+      if(!await confirmUpdate(win,release,icon,typeof dark==='boolean'?dark:undefined) || !primary(event) || release!==updater.state().available)return false
       const exe=await updater.install()
       if(exe){app.relaunch({execPath:exe,args:[]});app.quit();return true}
       return false
