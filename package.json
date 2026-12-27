@@ -11,7 +11,7 @@
     "desktop": "npm run build && electron .",
     "test": "node --test tests/*.test.mjs",
     "test:media": "node tests/smoke.mjs",
-    "test:desktop": "node tests/desktop.mjs",
+    "test:desktop": "node tests/desktop-community.mjs",
     "prepare:win": "node desktop/prepare.mjs",
     "package:win": "npm run prepare:win && npm run build && node desktop/package.mjs",
     "test:radmin": "node tests/radmin.mjs"

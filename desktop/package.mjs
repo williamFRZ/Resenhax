@@ -25,7 +25,7 @@ Resource.IconGroupEntry.replaceIconsForResource(resources.entries,group.id,group
 resources.outputResource(exe)
 writeFileSync(join(out,'Resenhax.exe'),Buffer.from(exe.generate()))
 
-for(const file of ['package.json','package-lock.json','dist','server','bin','desktop/main.cjs','desktop/preload.cjs','desktop/updater.cjs','desktop/host-startup.cjs','desktop/offline.cjs','desktop/update-dialog.cjs','desktop/youtube-lab.cjs','desktop/release-notes.md']){
+for(const file of ['package.json','package-lock.json','dist','server/music.mjs','bin/screen-audio.exe','desktop/main.cjs','desktop/preload.cjs','desktop/updater.cjs','desktop/update-dialog.cjs','desktop/youtube-lab.cjs','desktop/release-notes.md']){
   cpSync(file,join(src,file),{recursive:true})
 }
 const lock = JSON.parse(readFileSync('package-lock.json'))
@@ -39,27 +39,18 @@ for (const [pkg,item] of Object.entries(lock.packages)){
     copyFileSync(join(pkg,file),join(notices,pkg.slice(13).replaceAll('/','-')+'-'+file.replace(/\.txt$/i,'')+'.txt'))
   }
 }
-copyFileSync('bin/LICENSE',join(notices,'livekit-server.txt'))
 copyFileSync('desktop/protobuf-LICENSE.txt',join(notices,'protobuf.txt'))
 copyFileSync('desktop/rnnoise-wasm-LICENSE.txt',join(notices,'rnnoise-wasm.txt'))
 copyFileSync('desktop/rnnoise-LICENSE.txt',join(notices,'rnnoise.txt'))
-copyFileSync('desktop/Firewall-Radmin.ps1',join(out,'Firewall-Radmin.ps1'))
-copyFileSync('docs/RADMIN.md',join(out,'RADMIN.md'))
 copyFileSync('docs/ATUALIZACOES.md',join(out,'ATUALIZACOES.md'))
-copyFileSync('docs/PREVIA-0.4.md',join(out,'NOTAS-0.4.md'))
 copyFileSync('docs/SONS.md',join(out,'SONS.md'))
 writeFileSync(join(out,'LEIA-ME.txt'),[
   'Resenhax ' + lock.version + ' | Windows x64',
   '',
   'Feche a versão anterior, extraia a pasta inteira e abra Resenhax.exe.',
-  'Radmin VPN: todos entram na mesma rede privada. O anfitrião mantém o PC e o app ligados.',
-  'Servidor na nuvem via WireGuard: use o túnel e o certificado fornecidos pelo administrador. Com o túnel ativo, abra Trocar servidor e informe o endereço HTTPS do grupo.',
-  'Anfitrião: escolha Hospedar neste PC, defina o nome do servidor e entre com seu apelido. Abra Convidar amigos > Hospedar via Radmin. Aprove os novos dispositivos.',
-  'Convidado: escolha Entrar como cliente e selecione o servidor. Depois de aprovado, o mesmo dispositivo volta sozinho.',
+  'Ative o WireGuard e instale o certificado fornecido pelo administrador. No primeiro acesso, use seu apelido e o código ou link completo do convite.',
   'Entrem em Fogueira e ativem o microfone. Em Compartilhar tela, escolha um monitor ou uma janela e marque Incluir áudio do computador se desejar.',
   'Galeria: clique na engrenagem > Alterar foto. Escolha um dos avatares da coleção.',
-  'No perfil, o botão “to triste” aplica o avatar especial na hora. Ctrl+Shift+L volta ao servidor local.',
-  'Veja RADMIN.md para mais detalhes, inclusive as regras de firewall opcionais e como removê-las.',
   'O botão no canto superior direito consulta as prévias publicadas no GitHub e baixa uma versão nova após sua confirmação.',
   'Esta versão de teste não tem assinatura digital.'
 ].join('\r\n')+'\r\n')

@@ -7,22 +7,13 @@ contextBridge.exposeInMainWorld('brasa',{
     ipcRenderer.on('youtube-room-action',listener)
     return ()=>ipcRenderer.removeListener('youtube-room-action',listener)
   },
-  archiveNow: () => ipcRenderer.invoke('archive-now'),
-  archiveFolder: () => ipcRenderer.invoke('archive-folder'),
-  hostBackup: () => ipcRenderer.invoke('host-backup'),
-  hostStartup: (value) => ipcRenderer.invoke('host-startup',value),
   deviceKey: () => ipcRenderer.invoke('device-key'),
   soundSettings: (value) => ipcRenderer.invoke('sound-settings',value),
   playbackVolume: (kind,value) => ipcRenderer.invoke('playback-volume',kind,value),
   audioDevices: (value) => ipcRenderer.invoke('audio-devices',value),
   shortcuts: (keys) => ipcRenderer.invoke('shortcuts',keys),
   captureShortcuts: (active) => ipcRenderer.invoke('capture-shortcuts',active),
-  recentServer: () => ipcRenderer.invoke('recent-server'),
   themePreference: (value) => ipcRenderer.sendSync('theme-preference',value),
-  hostName: (name) => ipcRenderer.invoke('host-name',name),
-  discoverVpn: (target) => ipcRenderer.invoke('vpn-discover',target),
-  vpnLobby: () => ipcRenderer.invoke('vpn-lobby'),
-  returnToVpn: () => ipcRenderer.invoke('vpn-return'),
   updateStatus: () => ipcRenderer.invoke('update-status'),
   installUpdate: (dark) => ipcRenderer.invoke('install-update',dark),
   onUpdateStatus: (fn) => {
@@ -30,7 +21,6 @@ contextBridge.exposeInMainWorld('brasa',{
     ipcRenderer.on('update-status',listener)
     return ()=>ipcRenderer.removeListener('update-status',listener)
   },
-  change: (address) => ipcRenderer.invoke('select-server', address),
   onConfirmation: (fn) => {
     const listener=(_event,options)=>fn(options)
     const dismiss=()=>fn(null)

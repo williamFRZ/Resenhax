@@ -1,13 +1,13 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Users, UserRoundPlus, Plus, Volume2, Hash, X, Copy, Check, Crown,
-  Search, Menu, WifiOff, Network, Power, Monitor, AppWindow, Trash2, MessageCircle, Pencil } from 'lucide-react'
+  Search, Menu, WifiOff, Monitor, AppWindow, Trash2, MessageCircle, Pencil } from 'lucide-react'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/plus-jakarta-sans'
 import './style.css'
 import { api, AeroBackdrop, Avatar, Brand, Icon, Modal, ThemeToggle, upsert } from './common'
 import { useTheme } from './theme'
-import { ChooseMode, Login, Profile, SwitchServer } from './Profile'
+import { Login, Profile } from './Profile'
 import { Chat } from './Chat'
 import { Friends } from './Friends'
 import { mentionsUser } from './message-text'
@@ -27,78 +27,24 @@ function CopyLink({value,label}) {
     {error && <p className="error">{error}</p>}
   </>
 }
-function Invite({close,state,inCall,requests,setRequests}) {
-  const {local,vpn,canHost,address}=state
+function Invite({close}) {
   const [text,set] = useState('')
   const [error,fail] = useState('')
   const [pending,busy] = useState(false)
-  const [startup,setStartup]=useState(null)
-  const [backupStatus,setBackupStatus]=useState('')
-  useEffect(()=>{
-    if(canHost)window.brasa?.hostStartup?.().then(setStartup).catch(()=>{})
-  },[canHost])
   async function generate() {
     busy(true); fail('')
     try {
       const result=await api('invite',{})
-      set(result.address ? result.address+'#convite='+result.code :
-        local ? result.code : location.origin+'/#convite='+result.code)
+      set(location.origin+'/#convite='+result.code)
     } catch(e) {fail(e.message)}
     finally {busy(false)}
   }
-  async function toggle() {
-    busy(true); fail('')
-    try {
-      await api('radmin',{enabled:!vpn})
-      // Reload the exact media origin in the content security policy.
-      history.replaceState(null,'','/#radmin')
-      location.reload()
-    } catch(e) {busy(false); fail(e.message)}
-  }
-  async function review(id,allow) {
-    busy(true);fail('')
-    try{setRequests(await api('vpn-requests',{id,allow}))}
-    catch(e){fail(e.message)}
-    finally{busy(false)}
-  }
   return <Modal title="Convidar amigos" close={close}>
-    {canHost && <div className={'vpn-card '+(vpn?'active':'')}>
-      <b><Network/>{vpn?'Hospedando pelo Radmin':'Jogar pelo Radmin VPN'}</b>
-      <p>{vpn?'Mantenha este PC ligado e o app aberto. Ao parar, seus amigos serão desconectados.':'Entre na mesma rede dos amigos no Radmin VPN. Este PC vai hospedar o chat e as chamadas.'}</p>
-      {inCall && <p>Saia da chamada para mudar de modo.</p>}
-      <button className={'btn '+(vpn?'secondary danger':'primary')} disabled={pending || inCall} onClick={toggle}>
-        <Power/>{vpn?'Parar hospedagem':'Hospedar via Radmin'}</button>
-      {!!window.brasa?.hostBackup && <button className="btn secondary" disabled={pending} onClick={async()=>{
-        busy(true);fail('')
-        try{if(await window.brasa.hostBackup())setBackupStatus('Backup salvo.')}
-        catch{fail('Não foi possível salvar o backup.')}finally{busy(false)}
-      }}>Salvar backup do servidor</button>}
-      {backupStatus && <small role="status">{backupStatus}</small>}
-      {startup?.available && <label className="profile-noise"><input type="checkbox" checked={startup.enabled} disabled={pending} onChange={async e=>{
-        busy(true);fail('')
-        try{setStartup(await window.brasa.hostStartup(e.target.checked))}
-        catch(error){fail(error.message)}finally{busy(false)}
-      }}/> Hospedar ao entrar no Windows</label>}
-    </div>}
+    <p>Envie o convite em particular. Ele pode ser usado por vários amigos durante 30 dias.</p>
     {error && <p className="error">{error}</p>}
-    {vpn && <div className="vpn-lobby">
-      <b>Pedidos de entrada pelo Radmin</b>
-      {requests.length===0 && <small>Nenhum pedido pendente.</small>}
-      {requests.map(item=><div key={item.id} className="row">
-        <span>{item.name}</span>
-        <button className="btn secondary" disabled={pending} onClick={()=>review(item.id,false)}>Recusar</button>
-        <button className="btn primary" disabled={pending} onClick={()=>review(item.id,true)}>Aprovar</button>
-      </div>)}
-    </div>}
-    {vpn ? <p>A turma pode entrar pela VPN. Aprove cada dispositivo novo aqui. O convite continua disponível como alternativa.</p> :
-      local ? <><p>Para testar só neste PC, abra este endereço numa janela anônima e use o código ao entrar com um apelido.</p><code>{location.origin}</code></> :
-        <p>Envie o link em particular a quem você quer convidar.</p>}
-    <p>O convite pode ser usado por vários amigos durante 30 dias.</p>
     {text && <CopyLink key={text} value={text} label="Convite"/>}
-    <button className={'btn '+(text || (canHost && !vpn)?'secondary':'primary')} disabled={pending} onClick={generate}>
-      <UserRoundPlus/>{text?'Gerar outro convite':vpn?'Gerar convite Radmin':local?'Gerar código':'Gerar link'}</button>
-    {address && <details className="address"><summary>Endereço para voltar</summary>
-      <CopyLink value={address} label="Endereço para voltar"/></details>}
+    <button className={'btn '+(text?'secondary':'primary')} disabled={pending} onClick={generate}>
+      <UserRoundPlus/>{text?'Gerar outro convite':'Gerar link'}</button>
   </Modal>
 }
 function NewChannel({kind,close,change,existing}) {
@@ -118,21 +64,19 @@ function NewChannel({kind,close,change,existing}) {
   </Modal>
 }
 
-function Room({state,refresh,theme,toggleTheme,hosting}) {
+function Room({state,refresh,theme,toggleTheme}) {
   const [members,setMembers]=useState(state.members)
   const [channels,setChannels]=useState(state.channels)
   const [current,choose]=useState(()=>channels.find(channel=>channel.kind==='text').id)
   const [peers,presence]=useState([])
   const [connected,connect]=useState(false)
   const [search,query]=useState('')
-  const [modal,open]=useState(state.canHost && (hosting || location.hash==='#radmin')?'invite':'')
+  const [modal,open]=useState('')
   const [detail,person]=useState(null)
   const [deleting,setDeleting]=useState(null)
   const [deletingBusy,setDeletingBusy]=useState(false)
   const [deleteError,setDeleteError]=useState('')
   const [notice,tell]=useState('')
-  const [requests,setRequests]=useState([])
-  useEffect(()=>{window.brasa?.archiveNow?.().catch(()=>{})},[state.me])
   const [nav,showNav]=useState(false)
   const [roster,showRoster]=useState(false)
   const [voiceView,showVoice]=useState(false)
@@ -169,16 +113,6 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
     showNav(false)
     call.join(room)
   }
-  useEffect(()=>{
-    if(!state.canHost || !state.vpn)return
-    let active=true
-    const poll=async()=>{
-      try{const next=await api('vpn-requests');if(active)setRequests(next)}catch{}
-    }
-    poll()
-    const timer=setInterval(poll,2500)
-    return ()=>{active=false;clearInterval(timer)}
-  },[state.canHost,state.vpn])
   useEffect(()=>{
     if (location.hash) history.replaceState(null,'','/')
     let active=true, retry, backoff=750, socialRequest=0
@@ -238,7 +172,7 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
   }
   async function logout() {
     signingOut.current=true
-    try { call.leave(); if(window.brasa?.archiveNow)await Promise.race([window.brasa.archiveNow(),new Promise(resolve=>setTimeout(resolve,3500))]); await api('logout',{}); localStorage.removeItem('resenhax-resume'); await refresh() }
+    try { call.leave(); await api('logout',{}); localStorage.removeItem('resenhax-resume'); await refresh() }
     catch(e) {signingOut.current=false; report(e.message)}
   }
   const invite=()=>open('invite')
@@ -294,7 +228,7 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
         </div>
       </div>
       {!!me.owner && <button className="invite btn secondary" onClick={invite}><UserRoundPlus/>
-        {requests.length?('Pedidos de entrada ('+requests.length+')'):'Convidar amigos'}</button>}
+        Convidar amigos</button>}
       <div className="account">
         <button className="person" aria-label="Editar perfil" onClick={()=>open('profile')}><Avatar user={me} online={connected} size={38}/>
           <span className="names"><b>{me.name}</b><small>{me.bio || 'Na resenha'}</small></span></button>
@@ -306,8 +240,6 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
         <b>{viewingCall?<Volume2/>:channel.direct?<MessageCircle/>:<Hash/>}{viewingCall?callName:channel.name}</b>
         <div className="right">
           {!viewingCall && <label className="finder"><Search/><input value={search} maxLength={100} type="search" placeholder="Buscar" aria-label="Buscar no canal" onChange={e=>query(e.target.value)}/></label>}
-          {!state.local && window.brasa?.change && <button className="btn secondary" onClick={()=>open('hosts')}><Network/>Ver hosts</button>}
-          {!!window.brasa?.archiveFolder && <button className="btn secondary" type="button" onClick={()=>window.brasa.archiveFolder()}>Históricos locais</button>}
           <SoundSettings/><ThemeToggle theme={theme} onToggle={toggleTheme}/><UpdateButton/>
           {!viewingCall && <Icon label={roster?'Ocultar membros':'Mostrar membros'} aria-pressed={roster} className={roster?'selected':''} onClick={()=>showRoster(!roster)}><Users/></Icon>}
         </div>
@@ -339,8 +271,7 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
     {modal==='friends' && <Friends social={social} people={people} status={status} changed={setSocial} close={close} openDirect={openDirect}/>}
     {editingChannel && <NewChannel kind={editingChannel.kind} existing={editingChannel} close={()=>setEditingChannel(null)}/>}
     {modal==='profile' && <Profile user={me} call={call} updated={u=>setMembers(old=>upsert(old,u))} report={report} logout={logout} close={close}/>}
-    {modal==='invite' && <Invite state={state} inCall={!!call.channel} close={close} requests={requests} setRequests={setRequests}/>}
-    {modal==='hosts' && <SwitchServer local={false} discover={!!state.vpnAdmission} inCall={!!call.channel} close={close}/>}
+    {modal==='invite' && <Invite close={close}/>}
     {modal==='member' && details && <Modal title="Perfil" close={close} cls="detail">
       <Avatar user={details} size={128} online={!!status[detail]}/>
       <h2>{details.name}</h2><p>{details.bio || (status[detail]?'Online':'Offline')}</p>
@@ -412,8 +343,6 @@ function ScreenChoice() {
 function App() {
   useEffect(installUiSounds,[])
   const [state,set]=useState(null)
-  const [choosingMode,setChoosingMode]=useState(()=>!!window.brasa && location.hash==='#modo')
-  const [hosting,setHosting]=useState(false)
   const [theme,toggleTheme]=useTheme()
   async function refresh() {
     try {
@@ -428,12 +357,6 @@ function App() {
     return ()=>window.removeEventListener('signed-out',refresh)
   },[])
   if(!state || state.error)return <><AeroBackdrop/><main className="loading"><Brand/>{state?.error && <><p>{state.error}</p><button className="btn secondary" onClick={refresh}>Reconectar</button></>}</main></>
-  if(choosingMode)return <><AeroBackdrop/><Confirmation/><ChooseMode title={state.title} theme={theme} toggleTheme={toggleTheme} host={title=>{
-    set(previous=>({...previous,title}))
-    history.replaceState(null,'','/')
-    setHosting(true)
-    setChoosingMode(false)
-  }}/></>
-  return <><AeroBackdrop/><Confirmation/><ScreenChoice/>{state.me ? <Room hosting={hosting} state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/> : <Login state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/>}</>
+  return <><AeroBackdrop/><Confirmation/><ScreenChoice/>{state.me ? <Room state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/> : <Login state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/>}</>
 }
 createRoot(document.getElementById('root')).render(<App/>)
