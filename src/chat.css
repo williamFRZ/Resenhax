@@ -238,15 +238,11 @@ time, .msg-text small { color: var(--dim); font-size: 11px; }
 .call-status svg { width: 17px; }
 
 .call-dj {
-  display: flex; align-items: center; gap: 12px; flex: none; padding: 5px 9px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; flex: none; padding: 5px 9px;
   border-radius: 12px; border: 1px solid var(--border-water); background: var(--glass-tile);
 }
-.call-dj-controls { flex: 1.4; min-width: 0; }
-.call-dj-time { flex: 1; min-width: 100px; }
-@media(max-width: 1050px) {
-  .call-dj { flex-wrap: wrap; gap: 3px 8px; }
-  .call-dj-controls { flex-basis: 100%; }
-}
+.call-dj-controls { flex: 1 1 425px; min-width: 0; }
+.call-dj-time { flex: 1 1 150px; min-width: 100px; }
 .dj-queue-list { padding-inline-start: 24px; margin-bottom: 14px; max-height: 35vh; overflow-y: auto; }
 .dj-queue-list li { display: list-item; margin-bottom: 6px; padding-inline-end: 4px; }
 .dj-queue-list .btn { display: inline-flex; width: calc(100% - 42px); justify-content: space-between; gap: 6px; vertical-align: middle; }
@@ -254,11 +250,34 @@ time, .msg-text small { color: var(--dim); font-size: 11px; }
 .dj-queue-list .btn small,.dj-queue-list .icon { flex: none; }
 .dj-queue-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; }
 .dj-queue-actions .btn { width: auto; }
-.dj-local-volume { margin-block: 12px; }
+.dj-local-volume {
+  display: grid;
+  grid-template-columns: auto auto minmax(86px,1fr) auto;
+  align-items: center;
+  flex: 0 1 235px;
+  gap: 7px;
+  min-width: 190px;
+  padding: 3px 8px;
+  border: 1px solid var(--border-water);
+  border-radius: 9px;
+  background: var(--glass-btn);
+  color: var(--ink);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.dj-local-volume svg { width: 16px; height: 16px; color: var(--accent-ink); }
+.dj-local-volume input[type='range'] { width: 100%; min-width: 0; height: 20px; margin: 0; accent-color: var(--accent); }
+.dj-local-volume output { min-width: 4ch; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+@media(max-width: 1250px) {
+  .dj-local-volume { flex-grow: 1; }
+}
+@media(max-width: 620px) {
+  .dj-local-volume,.call-dj-time { flex-basis: 100%; min-width: 0; }
+}
 .dj-command-list { display: grid; gap: 9px; padding-inline-start: 20px; }
 .call-dj[hidden] { display: none; }
 .call-dj-controls,.call-dj-time { display: flex; align-items: center; gap: 8px; }
-.call-dj-controls b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.call-dj-controls b { flex: 1; min-width: 4ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .call-dj-controls > svg { flex: none; color: var(--accent); }
 .call-dj-controls .btn,.call-dj-controls .icon { min-height: 30px; height: 30px; padding-block: 3px; }
 .call-dj-time { font-size: 12px; }

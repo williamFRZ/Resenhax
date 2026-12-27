@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {ListMusic,Music2,Pause,Play,SkipBack,SkipForward,Square,Trash2,Upload} from 'lucide-react'
+import {ListMusic,Music2,Pause,Play,SkipBack,SkipForward,Square,Trash2,Upload,Volume2,VolumeX} from 'lucide-react'
 import {api,Icon,Modal} from './common'
 
 const format=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0')
@@ -192,6 +192,17 @@ export function CallDj({room,visible,deaf,output,report}) {
           <output>{format(duration)}</output>
         </div>
       </>}
+      <label className="dj-local-volume">
+        {volume ? <Volume2 aria-hidden="true"/> : <VolumeX aria-hidden="true"/>}
+        <span>Meu volume</span>
+        <input aria-label="Meu volume do DJ" aria-valuetext={volume+'%'} type="range" min="0" max="100" value={volume}
+          onChange={e=>{
+            const value=Number(e.target.value)
+            setVolume(value)
+            localStorage.setItem('resenhax-dj-volume',String(value))
+          }}/>
+        <output>{volume}%</output>
+      </label>
     </section>
     {panel==='queue' && <Modal title="Fila do DJ" close={()=>setPanel('')} cls="dj-queue">
       {track?<div className="dj-now"><b>{title(track.name)}</b><small> Faixa atual</small></div>:<p>A fila está vazia. Adicione um arquivo na chamada.</p>}
@@ -210,13 +221,6 @@ export function CallDj({room,visible,deaf,output,report}) {
         <button className="btn secondary" type="button" disabled={upcoming.length<2} onClick={()=>command('shuffle')}>Embaralhar</button>
         <button className="btn secondary" type="button" disabled={!upcoming.length} onClick={()=>command('clear')}>Limpar próximas</button>
       </div>}
-      <label className="dj-local-volume">Meu volume do DJ <output>{volume}%</output>
-        <input aria-label="Meu volume do DJ" type="range" min="0" max="100" value={volume} onChange={e=>{
-          const value=Number(e.target.value)
-          setVolume(value)
-          localStorage.setItem('resenhax-dj-volume',String(value))
-        }}/>
-      </label>
       <button className="btn secondary" type="button" onClick={()=>setPanel('help')}>Comandos do DJ</button>
     </Modal>}
     {panel==='help' && <Modal title="Comandos do DJ" close={()=>setPanel('')} cls="dj-queue">
