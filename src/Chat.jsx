@@ -493,7 +493,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
       <form className="composer" onSubmit={submit}>
         <ComposerDrawer actions={[
           {label:'Inserir emoji',icon:Smile,action:()=>pick(true)},
-          {label:'Enviar imagem ou GIF',icon:ImagePlus,action:()=>chooseFile('image'),disabled:!online || busy},
+          {label:'Enviar mídia',icon:ImagePlus,action:()=>chooseFile('image'),disabled:!online || busy},
           {label:'Criar enquete',icon:ChartColumn,action:()=>{setPollError('');showPoll(true)},disabled:!online || busy},
           {label:'Gravar áudio',icon:Mic,action:()=>showVoiceNote(true),disabled:!online || busy},
           {label:'Enviar documento',icon:FileText,action:()=>chooseFile('document'),disabled:!online || busy},
