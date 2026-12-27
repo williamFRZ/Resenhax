@@ -53,6 +53,7 @@ writeFileSync(join(out,'LEIA-ME.txt'),[
   '',
   'Feche a versão anterior, extraia a pasta inteira e abra Resenhax.exe.',
   'Radmin VPN: todos entram na mesma rede privada. O anfitrião mantém o PC e o app ligados.',
+  'Servidor na nuvem via WireGuard: use o túnel e o certificado fornecidos pelo administrador. Com o túnel ativo, abra Trocar servidor e informe o endereço HTTPS do grupo.',
   'Anfitrião: escolha Hospedar neste PC, defina o nome do servidor e entre com seu apelido. Abra Convidar amigos > Hospedar via Radmin. Aprove os novos dispositivos.',
   'Convidado: escolha Entrar como cliente e selecione o servidor. Depois de aprovado, o mesmo dispositivo volta sozinho.',
   'Entrem em Fogueira e ativem o microfone. Em Compartilhar tela, escolha um monitor ou uma janela e marque Incluir áudio do computador se desejar.',
