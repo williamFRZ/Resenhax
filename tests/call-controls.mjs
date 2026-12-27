@@ -160,25 +160,22 @@ try{
  await b.getByRole('button',{name:'Voltar à grade'}).click()
  await b.getByLabel('Desligar câmera',{exact:true}).click()
  await a.evaluate(()=>{
-  window.brasa={screenAudioChoice:true,screenAudio:async()=>true,screenShareInfo:async()=>({preview:true,monitor:true,legacyAudio:window.legacyScreenAudio??true}),onMute:()=>()=>{}}
+  let receive,tone
+  window.brasa={
+    screenAudio:async action=>{
+      clearInterval(tone)
+      if(action===true && window.failScreenAudio)return false
+      if(action===true)tone=setInterval(()=>receive(new Uint8Array(1764)),10)
+      return true
+    },
+    onScreenPcm:fn=>{receive=fn;return ()=>{receive=null}},
+    screenShareInfo:async()=>({preview:true,monitor:true,canAudio:true,withAudio:!!window.startWithAudio}),
+    onMute:()=>()=>{}
+  }
   const canvas=document.createElement('canvas');canvas.width=960;canvas.height=540
   const ctx=canvas.getContext('2d');let count=0
-  const timer=setInterval(()=>{ctx.fillStyle=count++%2?'#1c829a':'#62aa73';ctx.fillRect(0,0,960,540)},100)
-  let captures=0
-  navigator.mediaDevices.getDisplayMedia=async()=>{
-    const stream=canvas.captureStream(10)
-    if(++captures===1){
-      stream.getVideoTracks()[0].addEventListener('ended',()=>clearInterval(timer))
-      return stream
-    }
-    const audio=new AudioContext(), destination=audio.createMediaStreamDestination()
-    const oscillator=audio.createOscillator()
-    oscillator.connect(destination)
-    oscillator.start()
-    stream.addTrack(destination.stream.getAudioTracks()[0])
-    destination.stream.getAudioTracks()[0].addEventListener('ended',()=>audio.close())
-    return stream
-  }
+  setInterval(()=>{ctx.fillStyle=count++%2?'#1c829a':'#62aa73';ctx.fillRect(0,0,960,540)},100)
+  navigator.mediaDevices.getDisplayMedia=async()=>canvas.captureStream(10)
  })
  await a.getByLabel('Compartilhar tela',{exact:true}).click()
  await a.getByLabel('Parar de compartilhar',{exact:true}).waitFor()
@@ -209,8 +206,7 @@ try{
  assert.equal(await mixer.count(),0)
  await a.getByRole('button',{name:'Ligar áudio do computador'}).click()
  await mixer.waitFor()
- await a.waitForFunction(()=>window.audioGains.at(-1)===0)
- await a.getByText('Som da chamada pausado durante o envio de áudio do PC.',{exact:true}).waitFor()
+ await a.waitForFunction(()=>window.audioGains.at(-1)===.48)
  await a.getByRole('button',{name:'Desligar áudio do computador'}).click()
  await mixer.waitFor({state:'detached'})
  await a.waitForFunction(()=>window.audioGains.at(-1)===.48)
@@ -247,10 +243,16 @@ try{
  await b.screenshot({path:'test-results/controles-transmissao.png'})
  await a.getByLabel('Parar de compartilhar',{exact:true}).click()
  await b.getByRole('list',{name:'Participantes de Fogueira'}).getByText('Ao vivo',{exact:true}).waitFor({state:'detached'})
- await a.evaluate(()=>{window.legacyScreenAudio=false})
+ await a.evaluate(()=>{window.startWithAudio=true})
  await a.getByLabel('Compartilhar tela',{exact:true}).click()
  await a.getByLabel('Parar de compartilhar',{exact:true}).waitFor()
  await a.getByRole('button',{name:'Desligar áudio do computador'}).waitFor()
+ assert.equal(await a.evaluate(()=>window.audioGains.at(-1)),.48)
+ await a.getByLabel('Parar de compartilhar',{exact:true}).click()
+ await a.evaluate(()=>{window.failScreenAudio=true})
+ await a.getByLabel('Compartilhar tela',{exact:true}).click()
+ await a.getByText('O Windows não conseguiu isolar o áudio do Resenhax. A imagem continua sendo compartilhada.',{exact:true}).waitFor()
+ await a.getByRole('button',{name:'Ligar áudio do computador'}).waitFor()
  assert.equal(await a.evaluate(()=>window.audioGains.at(-1)),.48)
  await a.getByLabel('Parar de compartilhar',{exact:true}).click()
  console.log('Voz preservada durante o compartilhamento sem áudio e na captura com isolamento.')
@@ -291,7 +293,7 @@ try{
  const volume=a.getByRole('slider',{name:'Volume do DJ',exact:true})
  await volume.fill('35')
  await a.waitForFunction(()=>document.querySelector('.call-dj audio')?.volume===.35)
- assert.equal(await a.locator('.dj-local-volume output').innerText(),'35%')
+ assert.equal(await a.locator('.dj-local-volume output').count(),0)
  assert.equal(await b.locator('.call-dj audio').evaluate(el=>el.volume),1)
  await b.getByLabel('Pausar para a sala',{exact:true}).click()
  for(const p of [a,b])await p.waitForFunction(()=>document.querySelector('.call-dj audio')?.paused)

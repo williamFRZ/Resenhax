@@ -252,7 +252,7 @@ time, .msg-text small { color: var(--dim); font-size: 11px; }
 .dj-queue-actions .btn { width: auto; }
 .dj-local-volume {
   display: grid;
-  grid-template-columns: auto auto minmax(86px,1fr) auto;
+  grid-template-columns: auto auto minmax(86px,1fr);
   align-items: center;
   flex: 0 1 235px;
   gap: 7px;
@@ -267,7 +267,6 @@ time, .msg-text small { color: var(--dim); font-size: 11px; }
 }
 .dj-local-volume svg { width: 16px; height: 16px; color: var(--accent-ink); }
 .dj-local-volume input[type='range'] { width: 100%; min-width: 0; height: 20px; margin: 0; accent-color: var(--accent); }
-.dj-local-volume output { min-width: 4ch; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 @media(max-width: 1250px) {
   .dj-local-volume { flex-grow: 1; }
 }

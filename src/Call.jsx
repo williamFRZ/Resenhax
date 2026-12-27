@@ -10,6 +10,7 @@ import {playSound,muteCallSounds,resetCallSounds} from './sounds'
 import {useVoiceActivity} from './voiceActivity'
 import {useLocalShortcuts} from './local-shortcuts'
 import {sharePresets,defaultShareQuality} from './share-quality'
+import {openScreenAudio} from './screen-audio'
 
 export function useCall(report, send, connected) {
   const [channel,setChannel] = useState(null)
@@ -33,11 +34,10 @@ export function useCall(report, send, connected) {
   const audio=useAudioDevices(room,settings,report)
   const speaking=useVoiceActivity(room)
   const live = useRef(null), seq = useRef(0)
+  const screenAudioSource=useRef(null)
   const ready=useRef(false), quiet=useRef(deaf)
   quiet.current=deaf
-  const sharingAudio=!!room?.localParticipant.getTrackPublication('screen_share_audio')?.track
-  const suspendForCapture=sharingAudio && screenInfo?.legacyAudio!==false
-  const suspendingPlayback=deaf || suspendForCapture
+  const suspendingPlayback=deaf
   useEffect(()=>{muteCallSounds(suspendingPlayback);return ()=>muteCallSounds(false)},[suspendingPlayback])
   const mic = !!room?.localParticipant.isMicrophoneEnabled
   const sharing=!!room?.localParticipant.isScreenShareEnabled
@@ -52,6 +52,7 @@ export function useCall(report, send, connected) {
     resetCallSounds()
     live.current = null
     setScreenInfo(null)
+    closeScreenAudio()
     window.brasa?.screenAudio?.(false).catch(()=>{})
     if (prev) { prev.removeAllListeners(); prev.disconnect() }
     if(notify)playSound('leave')
@@ -63,6 +64,7 @@ export function useCall(report, send, connected) {
     retryState.current=null
     pushWanted.current=false
     resetCallSounds()
+    closeScreenAudio()
     live.current?.removeAllListeners();live.current?.disconnect()
   },[])
   useEffect(() => {
@@ -115,9 +117,10 @@ export function useCall(report, send, connected) {
       }
       client.on(RoomEvent.LocalTrackUnpublished,publication=>{
         if(live.current!==client)return
-        if(publication.source==='screen_share_audio')window.brasa?.screenAudio?.('audio-off').catch(()=>{})
+        if(publication.source==='screen_share_audio')closeScreenAudio()
         if(publication.source==='screen_share'){
           setScreenInfo(null)
+          closeScreenAudio()
           window.brasa?.screenAudio?.(false).catch(()=>{})
         }
       })
@@ -138,6 +141,7 @@ export function useCall(report, send, connected) {
         live.current=null
         setRoom(null)
         setScreenInfo(null)
+        closeScreenAudio()
         setPending(false)
         window.brasa?.screenAudio?.(false).catch(()=>{})
         client.removeAllListeners()
@@ -281,14 +285,13 @@ export function useCall(report, send, connected) {
         const {width,height,frameRate,maxBitrate}=sharePresets[quality] ?? sharePresets[defaultShareQuality]
         const enabled=!local.isScreenShareEnabled
         await local.setScreenShareEnabled(enabled,{
-          audio:!window.brasa || window.brasa.screenAudioChoice===true?{restrictOwnAudio:true}:false,
+          audio:!window.brasa ? {restrictOwnAudio:true} : false,
           resolution:{width,height,frameRate},contentHint:frameRate>30?'motion':'detail'
         },{screenShareEncoding:{maxBitrate,maxFramerate:frameRate}})
         const info=enabled?await window.brasa?.screenShareInfo?.().catch(()=>null):null
         if(live.current===room){
           setScreenInfo(info ?? null)
-          if(enabled && !local.getTrackPublication('screen_share_audio')?.track)
-            window.brasa?.screenAudio?.('audio-off').catch(()=>{})
+          if(info?.withAudio)await publishScreenAudio(room)
         }
       }
     } catch(e) {
@@ -299,28 +302,45 @@ export function useCall(report, send, connected) {
       else report(e.name === 'NotFoundError'?'Dispositivo não encontrado. Confira o que está conectado.':'Verifique as permissões do microfone e da câmera.')
     } finally { setPending(false) }
   }
+  function closeScreenAudio() {
+    screenAudioSource.current?.close()
+    screenAudioSource.current=null
+    window.brasa?.screenAudio?.('audio-off').catch(()=>{})
+  }
+  async function publishScreenAudio(target) {
+    const local=target.localParticipant
+    let source
+    const failed=()=>{
+      if(!source || screenAudioSource.current!==source)return
+      closeScreenAudio()
+      local.unpublishTrack(source.track,true).catch(()=>{})
+      if(live.current===target)report('A captura de áudio parou. A imagem continua sendo compartilhada.')
+    }
+    try{
+      source=await openScreenAudio(window.brasa,failed)
+      if(target!==live.current || !local.isScreenShareEnabled)throw Error('A transmissão acabou')
+      screenAudioSource.current=source
+      await local.publishTrack(source.track,{source:'screen_share_audio',forceStereo:true})
+      if(target!==live.current || !local.isScreenShareEnabled || source.track.readyState==='ended')
+        await local.unpublishTrack(source.track,true)
+    }catch{
+      source?.close()
+      if(target===live.current){
+        closeScreenAudio()
+        if(local.isScreenShareEnabled)report('O Windows não conseguiu isolar o áudio do Resenhax. A imagem continua sendo compartilhada.')
+      }
+    }
+  }
   async function toggleScreenAudio() {
     if(pending || !room || !room.localParticipant.isScreenShareEnabled)return
     const local=room.localParticipant
     setPending(true)
-    let audioTrack
     try{
       const publication=local.getTrackPublication('screen_share_audio')
-      if(publication?.track){await local.unpublishTrack(publication.track,true);return}
-      if(!await window.brasa?.screenAudio?.(true))throw Error('Fonte indisponível')
-      const stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:1}},audio:{restrictOwnAudio:true}})
-        .finally(()=>window.brasa.screenAudio('cancel').catch(()=>{}))
-      stream.getVideoTracks().forEach(track=>track.stop())
-      audioTrack=stream.getAudioTracks()[0]
-      if(!audioTrack || room!==live.current || !local.isScreenShareEnabled)throw Error('Áudio indisponível')
-      await local.publishTrack(audioTrack,{source:'screen_share_audio'})
-      if(room!==live.current || !local.isScreenShareEnabled)await local.unpublishTrack(audioTrack,true)
+      if(publication?.track)await local.unpublishTrack(publication.track,true)
+      else await publishScreenAudio(room)
     }catch{
-      audioTrack?.stop()
-      if(room===live.current){
-        if(!local.getTrackPublication('screen_share_audio')?.track)window.brasa?.screenAudio?.('audio-off').catch(()=>{})
-        report('Não foi possível alterar o áudio da transmissão.')
-      }
+      if(room===live.current)report('Não foi possível alterar o áudio da transmissão.')
     }finally{if(room===live.current)setPending(false)}
   }
   useEffect(()=>{
@@ -500,11 +520,10 @@ export function CallPanel({call, people, visible, onShow}) {
       {ownShare && ownPreview && call.screenInfo?.preview && <Stream track={track}/>}
       {ownShare ? <div className={'own-share-status '+(ownPreview?'previewing':'')}><MonitorUp/><b role="status">Você está compartilhando</b>
         {call.screenInfo?.preview && <button className="btn secondary" onClick={()=>setOwnPreview(value=>!value)}>{ownPreview?'Ocultar minha prévia':'Ver minha prévia'}</button>}
-        {(withAudio || window.brasa?.screenAudio) && <button className={'btn '+(withAudio?'primary':'secondary')}
+        {(withAudio || call.screenInfo?.canAudio) && <button className={'btn '+(withAudio?'primary':'secondary')}
           aria-pressed={withAudio} disabled={pending} onClick={call.toggleScreenAudio}>
           {withAudio?<Volume2/>:<VolumeX/>}{withAudio?'Desligar áudio do computador':'Ligar áudio do computador'}
         </button>}
-        {(call.screenInfo?.legacyAudio || (withAudio && call.screenInfo?.legacyAudio!==false)) && <small>{withAudio?'Som da chamada pausado durante o envio de áudio do PC.':'Neste Windows, ligar o áudio do PC pausa o som da chamada.'}</small>}
       </div> :
         active ? <Stream track={track} mirror={!sharing && peer === local}/> :
         <Avatar user={person} size={largeTiles?'clamp(52px, 32cqmin, 170px)':44}/>}

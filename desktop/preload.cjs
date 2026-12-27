@@ -39,9 +39,13 @@ contextBridge.exposeInMainWorld('brasa',{
     ipcRenderer.on('screen-choice-dismiss',dismiss)
     return () => { ipcRenderer.removeListener('screen-choice',listener); ipcRenderer.removeListener('screen-choice-dismiss',dismiss) }
   },
-  screenAudioChoice: true,
   screenShareInfo: () => ipcRenderer.invoke('screen-share-info'),
   screenAudio: (reuse) => ipcRenderer.invoke('screen-audio',reuse),
+  onScreenPcm: (fn) => {
+    const listener=(_event,bytes)=>fn(bytes)
+    ipcRenderer.on('screen-audio-pcm',listener)
+    return ()=>ipcRenderer.removeListener('screen-audio-pcm',listener)
+  },
   chooseScreen: (id,withAudio) => ipcRenderer.send('screen-choice-result',id,withAudio),
   onMute: (fn) => {
     const listener = (_event,action) => fn(action)

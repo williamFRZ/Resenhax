@@ -195,7 +195,6 @@ export function CallDj({room,visible,deaf,output,report}) {
         <span>Volume do DJ</span>
         <input aria-label="Volume do DJ" aria-valuetext={volume+'%'} type="range" min="0" max="100" value={volume}
           onChange={e=>setVolume(Number(e.target.value))}/>
-        <output>{volume}%</output>
       </label>
     </section>
     {panel==='queue' && <Modal title="Fila do DJ" close={()=>setPanel('')} cls="dj-queue">

@@ -393,9 +393,8 @@ function ScreenChoice() {
   return <Modal title="Compartilhar tela" close={()=>choose(null)} cls="screen-choice" header={tabs}>
     {screens.some(screen=>screen.canAudio) && <label className="screen-audio-choice">
       <input type="checkbox" role="switch" aria-label="Incluir áudio do computador" checked={withAudio} onChange={event=>setWithAudio(event.target.checked)}/>
-      <span><b>Incluir áudio do computador</b><small>Compartilha o som geral do PC.</small></span>
+      <span><b>Incluir áudio do computador</b><small>Você continua ouvindo a call. O som do Resenhax fica fora da live.</small></span>
     </label>}
-    {withAudio && screens.some(screen=>screen.legacyAudio!==false) && <small className="screen-monitor-hint">Neste Windows, incluir o áudio do PC pausa o som da chamada. Sem essa opção, você continua ouvindo a call.</small>}
     {['screen','window'].map(kind=>{
       const options=screens.filter(screen=>screen.id.startsWith(kind+':'))
       const SourceIcon=kind==='screen'?Monitor:AppWindow

@@ -1,7 +1,7 @@
 const { app, BrowserWindow, dialog, ipcMain, Menu, shell, desktopCapturer, globalShortcut, session, Tray } = require('electron')
 const path = require('node:path')
 const fs = require('node:fs')
-const {release:osRelease}=require('node:os')
+const {spawn}=require('node:child_process')
 const {randomBytes,createHash}=require('node:crypto')
 const { pathToFileURL } = require('node:url')
 const {createUpdater,newerInstalled,pruneOldVersions}=require('./updater.cjs')
@@ -22,8 +22,8 @@ const archiveFolder=path.join(data,'Historicos')
 const archiveSnapshots=new Map(), archiveTasks=new Map()
 let archiveSource, archiveTimer
 const screenSources=new WeakMap()
-// Windows process-loopback exclusion needs build 20348 or later.
-const legacyScreenAudio=process.platform!=='win32' || !(Number(osRelease().split('.')[2])>=20348)
+const screenAudioBinary=path.join(root,'bin','screen-audio.exe')
+const isolatedScreenAudio=process.platform==='win32' && fs.existsSync(screenAudioBinary)
 const icon = path.join(__dirname,'..','dist','resenhax.png')
 let win, tray, proc, local, origin, radmin, closing = false, choosing=false
 const version=require('../package.json').version
@@ -215,13 +215,54 @@ function clearScreenCapture(web) {
   const capture=screenSources.get(web)
   if(!capture)return
   screenSources.delete(web)
+  capture.stopAudio?.()
   if(web.isDestroyed())return
   web.removeListener('did-start-navigation',capture.clear)
-  web.setAudioMuted(capture.wasMuted)
+  web.removeListener('destroyed',capture.clear)
   if(capture.monitor) {
     const window=BrowserWindow.fromWebContents(web)
     if(window && !window.isDestroyed())window.setContentProtection(capture.wasProtected)
   }
+}
+
+function startScreenAudio(web,capture) {
+  if(!isolatedScreenAudio || capture.stopAudio)return false
+  return new Promise(resolve=>{
+    const child=spawn(screenAudioBinary,[String(process.pid)],{windowsHide:true,stdio:['ignore','pipe','ignore']})
+    let ready=false, stopped=false, remainder=Buffer.alloc(0)
+    const timer=setTimeout(stop,5500)
+    function stop() {
+      if(stopped)return
+      stopped=true
+      clearTimeout(timer)
+      delete capture.stopAudio
+      child.kill()
+      resolve(false)
+    }
+    capture.stopAudio=stop
+    function ended() {
+      if(stopped)return
+      stop()
+      if(ready && owned(web))web.send('screen-audio-pcm',null)
+    }
+    child.on('error',ended)
+    child.on('close',ended)
+    child.stdout.on('data',bytes=>{
+      if(stopped)return
+      if(!owned(web) || screenSources.get(web)!==capture)return stop()
+      if(!ready){
+        if(bytes[0]!==1)return stop()
+        ready=true
+        clearTimeout(timer)
+        resolve(true)
+        bytes=bytes.subarray(1)
+      }
+      if(remainder.length)bytes=Buffer.concat([remainder,bytes])
+      const end=bytes.length-bytes.length%4
+      remainder=bytes.subarray(end)
+      if(end)web.send('screen-audio-pcm',Uint8Array.from(bytes.subarray(0,end)))
+    })
+  })
 }
 
 function setupSecurity(){
@@ -248,17 +289,8 @@ function setupSecurity(){
     try {
       const source=origin
       const web=win.webContents
-      const capture=screenSources.get(web)
-      const reuse=request.audioRequested && capture?.reuseUntil>=Date.now()
-      if(capture)capture.reuseUntil=0
-      const screens=await desktopCapturer.getSources({ types:['screen','window'],thumbnailSize:reuse?{width:0,height:0}:{width:160,height:90} })
+      const screens=await desktopCapturer.getSources({ types:['screen','window'],thumbnailSize:{width:160,height:90} })
       if(!screens.length || source!==origin || !owned(web) || request.frame!==web.mainFrame)return respond(null)
-      if(reuse){
-        const video=screens.find(screen=>screen.id===capture.id)
-        if(!video || screenSources.get(web)!==capture)return respond(null)
-        if(legacyScreenAudio)web.setAudioMuted(true)
-        return respond({video,audio:'loopback'})
-      }
       const chosen=await new Promise(resolve=>{
         let done=false
         const finish=value=>{
@@ -273,7 +305,7 @@ function setupSecurity(){
         const answer=(event,id,withAudio)=>{
           if(event.sender!==web || event.senderFrame!==web.mainFrame)return
           const video=screens.find(screen=>screen.id===id)
-          finish(video?{video,...(request.audioRequested && (withAudio===true || withAudio===undefined)?{audio:'loopback'}:{})}:null)
+          finish(video?{video,withAudio:isolatedScreenAudio && withAudio===true}:null)
         }
         const cancel=()=>{ if(!web.isDestroyed())web.send('screen-choice-dismiss'); finish(null) }
         const timer=setTimeout(cancel,60000)
@@ -282,20 +314,20 @@ function setupSecurity(){
         web.once('did-start-navigation',cancel)
         let monitor=0
         web.send('screen-choice',screens.map(screen=>({id:screen.id,
-          label:screen.id.startsWith('screen:')?'Monitor '+(++monitor):screen.name,canAudio:request.audioRequested,legacyAudio:legacyScreenAudio,thumbnail:screen.thumbnail.isEmpty()?'':screen.thumbnail.toDataURL()})))
+          label:screen.id.startsWith('screen:')?'Monitor '+(++monitor):screen.name,canAudio:isolatedScreenAudio,thumbnail:screen.thumbnail.isEmpty()?'':screen.thumbnail.toDataURL()})))
       })
       if(!chosen || source!==origin || !owned(web))return respond(null)
       clearScreenCapture(web)
       const window=BrowserWindow.fromWebContents(web)
       const monitor=chosen.video.id.startsWith('screen:')
-      const captureState={id:chosen.video.id,reuseUntil:0,monitor,wasMuted:web.isAudioMuted(),
+      const captureState={monitor, withAudio:chosen.withAudio,
         wasProtected:window.isContentProtected(), preview:monitor || chosen.video.id!==window.getMediaSourceId(),
         clear:()=>clearScreenCapture(web)}
       screenSources.set(web,captureState)
       web.once('did-start-navigation',captureState.clear)
-      if(chosen.audio && legacyScreenAudio)web.setAudioMuted(true)
+      web.once('destroyed',captureState.clear)
       if(monitor)window.setContentProtection(true)
-      respond(chosen)
+      respond({video:chosen.video})
     } catch {respond(null)}
   })
   if(!ses.listenerCount('will-download')) ses.on('will-download',(event,item,web)=>{
@@ -368,18 +400,16 @@ function registerSwitch(){
     if(reuse===false){clearScreenCapture(event.sender);return true}
     const capture=screenSources.get(event.sender)
     if(reuse==='audio-off' && capture){
-      event.sender.setAudioMuted(capture.wasMuted)
+      capture.stopAudio?.()
       return true
     }
-    if(reuse==='cancel' && capture){capture.reuseUntil=0;return true}
     if(reuse!==true || !capture)return false
-    capture.reuseUntil=Date.now()+5000
-    return true
+    return startScreenAudio(event.sender,capture)
   })
   ipcMain.handle('screen-share-info',event=>{
     if(!primary(event))return null
     const capture=screenSources.get(event.sender)
-    return capture?{preview:capture.preview,monitor:capture.monitor,legacyAudio:legacyScreenAudio}:null
+    return capture?{preview:capture.preview,monitor:capture.monitor,withAudio:capture.withAudio,canAudio:isolatedScreenAudio}:null
   })
   ipcMain.handle('playback-volume',(event,kind,value)=>{
     if(!primary(event) || !['dj','soundboard'].includes(kind))throw Error('Preferência de volume inválida.')

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync,readFileSync,writeFileSync,mkdirSync,unlinkSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { join } from 'node:path'
 
 if (process.platform!=='win32' || process.arch!=='x64') throw new Error('Este pacote é para Windows x64.')
 const sha = data => createHash('sha256').update(data).digest('hex')
@@ -19,3 +20,5 @@ if(!verify()){
   if(!verify())throw new Error('Falha na verificação do executável do LiveKit.')
 }
 console.log('Servidor LiveKit 1.14.1 pronto.')
+const compiler=join(process.env.SystemRoot,'Microsoft.NET','Framework64','v4.0.30319','csc.exe')
+execFileSync(compiler,['/nologo','/platform:x64','/optimize+','/out:bin\\screen-audio.exe','desktop\\ScreenAudio.cs'],{windowsHide:true,stdio:'inherit'})
