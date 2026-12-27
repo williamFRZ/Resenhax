@@ -91,6 +91,10 @@ export function openDatabase(file) {
       message INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
       name TEXT NOT NULL, size INTEGER NOT NULL, bytes BLOB NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS soundboard (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER NOT NULL REFERENCES users(id),
+      name TEXT NOT NULL, mime TEXT NOT NULL, bytes BLOB NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS message_voice_notes (
       message INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
       bytes BLOB NOT NULL
@@ -214,6 +218,8 @@ export function openDatabase(file) {
   const history = (id, before, q) => all(messageSQL +
     ' WHERE m.channel=? AND m.id < ? AND instr(lower(m.text),lower(?))>0 ORDER BY m.id DESC LIMIT 60',
     id, before, q).map(unpack).reverse()
+  const archiveHistory=(channel,after)=>all(messageSQL+' WHERE m.channel=? AND m.id>? ORDER BY m.id LIMIT 120',channel,after).map(unpack)
+  const backup=target=>db.prepare('VACUUM INTO ?').run(target)
   const pinned = channel => all(messageSQL +
     ' JOIN message_pins p ON p.message=m.id WHERE m.channel=? ORDER BY p.pinned_at DESC LIMIT 50',channel).map(unpack)
   const clean = () => {
@@ -222,5 +228,5 @@ export function openDatabase(file) {
     run('DELETE FROM invites WHERE expires<=?', now)
   }
   clean()
-  return { get, all, run, tx, member, members, gallery, channels, visibleChannel, textChannel, visibleMessage, visibleSticker, musicChannel, message, history, pinned, clean, close: () => db.close() }
+  return { get, all, run, tx, member, members, gallery, channels, visibleChannel, textChannel, visibleMessage, visibleSticker, musicChannel, message, history, archiveHistory, backup, pinned, clean, close: () => db.close() }
 }

@@ -1,7 +1,7 @@
 const {createHash}=require('node:crypto')
 const {createWriteStream}=require('node:fs')
-const {mkdir,mkdtemp,readFile,rm,writeFile,stat}=require('node:fs/promises')
-const {join,resolve,relative,sep}=require('node:path')
+const {mkdir,mkdtemp,readFile,rm,writeFile,stat,realpath,readdir}=require('node:fs/promises')
+const {join,resolve,relative,sep,dirname}=require('node:path')
 const {Readable,Transform}=require('node:stream')
 const {pipeline}=require('node:stream/promises')
 const yauzl=require('yauzl')
@@ -120,7 +120,6 @@ async function installUpdate(asset,data,progress,fetcher=fetch) {
 }
 
 async function newerInstalled(data,current) {
-  const {readdir}=require('node:fs/promises')
   const base=join(data,'versoes')
   const dirs=await readdir(base,{withFileTypes:true}).catch(()=>[])
   let next
@@ -132,6 +131,26 @@ async function newerInstalled(data,current) {
     if((await stat(exe).catch(()=>null))?.isFile())next={version,exe}
   }
   return next?.exe
+}
+
+async function pruneOldVersions(data,current,execPath) {
+  if(!parts(current))return
+  const dataPath=await realpath(data).catch(()=>null)
+  if(!dataPath)return
+  const base=await realpath(join(data,'versoes')).catch(()=>null)
+  if(!base || relative(dataPath,base).toLowerCase()!=='versoes')return
+  const active=dirname(await realpath(execPath).catch(()=>resolve(execPath)))
+  const managedActive=dirname(active).toLowerCase()===base.toLowerCase()
+  for(const item of await readdir(base,{withFileTypes:true})){
+    if(!item.isDirectory() || !/^[a-z0-9.-]+$/i.test(item.name))continue
+    const folder=await realpath(join(base,item.name)).catch(()=>null)
+    if(!folder || relative(base,folder).toLowerCase()!==item.name.toLowerCase() || folder.toLowerCase()===active.toLowerCase())continue
+    const version=await readFile(join(folder,'.resenhax-version'),'utf8').catch(()=>'')
+    if(!parts(version) || !item.name.startsWith(version+'-'))continue
+    const order=compare(version,current)
+    if(order<0 || (order===0 && managedActive))
+      await rm(folder,{recursive:true,force:true,maxRetries:2,retryDelay:300}).catch(()=>{})
+  }
 }
 
 function createUpdater({version,enabled,data,onChange,fetcher=fetch}) {
@@ -177,4 +196,4 @@ function createUpdater({version,enabled,data,onChange,fetcher=fetch}) {
   return {state:()=>state,check,install}
 }
 
-module.exports={createUpdater,newerInstalled,findUpdate,installUpdate}
+module.exports={createUpdater,newerInstalled,findUpdate,installUpdate,pruneOldVersions}

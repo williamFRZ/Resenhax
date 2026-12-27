@@ -6,7 +6,7 @@ import {join,resolve} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import updater from '../desktop/updater.cjs'
 
-const {findUpdate,installUpdate,newerInstalled}=updater
+const {findUpdate,installUpdate,newerInstalled,pruneOldVersions}=updater
 const version='0.4.0-beta.12'
 const name='Resenhax-'+version+'-Windows-x64.zip'
 const url='https://github.com/williamFRZ/Resenhax/releases/download/v'+version+'/'+name
@@ -41,4 +41,25 @@ test('Atualizador baixa, verifica e prepara o executável em pasta de versão', 
   const exe=await installUpdate(asset,data,()=>{},fetcher)
   assert.equal(await readFile(exe,'utf8'),'executável de teste, sem código')
   assert.equal(await newerInstalled(data,'0.4.0-beta.9'),exe)
+})
+
+test('A limpeza mantém o executável ativo, versões mais novas e pastas não gerenciadas',async()=>{
+  await mkdir('test-results',{recursive:true})
+  const data=await mkdtemp(resolve('test-results','test-clean-'))
+  const base=join(data,'versoes')
+  async function fixture(name,version){
+    const target=join(base,name)
+    await mkdir(target,{recursive:true})
+    await writeFile(join(target,'Resenhax.exe'),'fixture')
+    if(version)await writeFile(join(target,'.resenhax-version'),version)
+    return join(target,'Resenhax.exe')
+  }
+  const old=await fixture('0.4.5-A','0.4.5')
+  const unknown=await fixture('0.4.4-B')
+  const active=await fixture('0.4.7-A','0.4.7')
+  const duplicate=await fixture('0.4.7-B','0.4.7')
+  const next=await fixture('0.4.8-A','0.4.8')
+  await pruneOldVersions(data,'0.4.7',active)
+  for(const path of [old,duplicate])await assert.rejects(readFile(path),{code:'ENOENT'})
+  for(const path of [unknown,active,next])assert.equal(await readFile(path,'utf8'),'fixture')
 })

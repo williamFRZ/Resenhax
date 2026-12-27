@@ -173,15 +173,15 @@ function MusicQueue({queue,report}) {
     <span className="music-avatar" aria-hidden="true"><Music2/></span>
     <div>
       <b>DJ Resenhax</b>
-      <small>Envie <strong>@DJ</strong> seguido de um link do YouTube. Use <strong>@DJ próxima</strong> para avançar.</small>
-      {!!window.brasa?.youtubeLab && <button className="btn secondary" onClick={async()=>{
-        try{if(!await window.brasa.youtubeLab())throw Error()}
-        catch{report('Não foi possível abrir o teste do YouTube.')}
-      }}>Testar player do YouTube</button>}
+      <small>Cole um link do YouTube neste canal. Use <strong>@DJ próxima</strong> para avançar.</small>
       {queue.length>0 && <details>
         <summary>Fila · {queue.length} {queue.length===1?'item':'itens'}</summary>
-        <ol>{queue.map(item=><li key={item.id}><a href={item.url} target="_blank" rel="noopener noreferrer">
-          {item.kind} · Abrir no YouTube <ExternalLink size={13}/></a></li>)}</ol>
+        <ol>{queue.map(item=><li key={item.id}>
+          <a href={item.url} target="_blank" rel="noopener noreferrer">{item.kind} · Abrir no YouTube <ExternalLink size={13}/></a>
+          {item.kind==='Vídeo' && window.brasa?.youtubePlayer && <button type="button" className="btn secondary youtube-open" onClick={async()=>{
+            try{await window.brasa.youtubePlayer(item.url)}catch{report('Não foi possível abrir o player do YouTube.')}
+          }}>Ver no Resenhax</button>}
+        </li>)}</ol>
       </details>}
     </div>
   </section>

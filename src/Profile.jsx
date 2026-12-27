@@ -285,13 +285,14 @@ export function Login({state,refresh,theme,toggleTheme}) {
   const [busy,setBusy]=useState(false)
   const [request,setRequest]=useState(null)
   useEffect(()=>{
-    if(!state.vpnAdmission || location.hash!=='#retomar' || !window.brasa?.deviceKey)return
+    const resume=state.vpnAdmission && location.hash==='#retomar' || state.local && state.vpn && location.hash==='#host-auto'
+    if(!resume || !window.brasa?.deviceKey)return
     let active=true
     window.brasa.deviceKey().then(device=>api('enter',{device,resume:true})).then(()=>{
       if(active){history.replaceState(null,'','/');refresh()}
     }).catch(()=>{})
     return ()=>{active=false}
-  },[state.vpnAdmission])
+  },[state.vpnAdmission,state.local,state.vpn])
   useEffect(()=>{
     if(!request)return
     let active=true,timer

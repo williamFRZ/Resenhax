@@ -1,3 +1,6 @@
+import { Readable } from 'node:stream'
+import { maxSoundBytes,storeSound } from './soundboard.mjs'
+import { archiveRecords } from './archive.mjs'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { join, extname } from 'node:path'
@@ -44,6 +47,9 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
     media.url = new URL(media.url).origin
   }
   const db = openDatabase(file)
+  db.run("INSERT OR IGNORE INTO settings(key,value) VALUES('archive-id',?)",random(12))
+  const archiveId=db.get("SELECT value FROM settings WHERE key='archive-id'").value
+  let archiveRevision=random(8)
   if(local)title=db.get("SELECT value FROM settings WHERE key='community-title'")?.value || title
   const auth = accounts(db, { local, bootstrap })
   let vpn, changing=false, closing=false
@@ -76,6 +82,21 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
     if (rates.size > 3000) for (const [k,v] of rates) if (v.until < now) rates.delete(k)
     if (!rates.has(key) || rates.get(key).until <= now) rates.set(key, { count:0, until:now+ms })
     ensure(++rates.get(key).count <= max, 'Muitas tentativas. Tente novamente em um minuto.', 429)
+  }
+  async function enableVpn(owner,active=()=>true) {
+    ensure(local && radmin && db.member(owner)?.owner,'Somente o administrador neste PC pode hospedar.',403)
+    ensure(!changing && !closing,'Aguarde a mudança de servidor.',409)
+    if(vpn)return
+    changing=true
+    try {
+      const ownerName=()=>db.member(owner)?.name
+      const host=await hostVpn(radmin,http,()=>[title,ownerName()])
+      if(closing || !active()){host.stop();return}
+      vpn={...host,ownerName}
+    } catch(e) {
+      ensure(false,e.message.startsWith('Ligue o Radmin')?e.message:
+        'Não foi possível hospedar. Confira o Radmin e as portas 4391, 4392 e 7882.',503)
+    } finally{changing=false}
   }
   const http = createServer(async (req,res) => {
     const json = (data, status=200) => {
@@ -127,6 +148,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         const user=await account.enter(await payload(req),res,s,local && !guest,guest && vpn ? admit : undefined)
         if(!user)return json({pending:true},202)
         if(s)hub.revoke(s.hash)
+        archiveRevision=random(8)
         hub.broadcast({type:'member',user})
         return json({id:user.id})
       }
@@ -156,11 +178,34 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         }
         return json(state)
       }
+      if(!post && path==='/api/soundboard')return json(db.all('SELECT id,name,owner FROM soundboard ORDER BY id'))
+      if(!post && path.startsWith('/api/soundboard/audio/')){
+        const item=db.get('SELECT mime,bytes FROM soundboard WHERE id=?',number(path.split('/').at(-1)))
+        ensure(item,'Som não encontrado.',404)
+        res.setHeader('Content-Type',item.mime)
+        res.setHeader('Content-Length',item.bytes.length)
+        return res.end(item.bytes)
+      }
+      if(!post && path==='/api/archive'){
+        const tag='"'+archiveRevision+'-'+user.id+'"'
+        if(req.headers['if-none-match']===tag){res.writeHead(304);return res.end()}
+        rate('archive:'+user.id,10)
+        res.setHeader('ETag',tag)
+        res.setHeader('X-Resenhax-Archive',archiveId+'-'+user.id)
+        res.setHeader('Content-Type','application/x-ndjson; charset=utf-8')
+        const rows=Readable.from((function*(){
+          for(const row of archiveRecords(db,user.id,title))yield JSON.stringify(row)+'\n'
+        })())
+        rows.on('error',()=>res.destroy())
+        res.on('close',()=>rows.destroy())
+        return rows.pipe(res)
+      }
       if(path==='/api/social') {
         const social=socialRoutes(db)
         if(!post)return json(social.list(user.id))
         rate('social:'+user.id,35)
         const {peer,action}=await payload(req)
+        archiveRevision=random(8)
         const channel=social.update(user.id,number(peer),action)
         hub.broadcast({type:'social'},[user.id,number(peer)])
         hub.broadcast({type:'channels'},[user.id,number(peer)])
@@ -236,7 +281,28 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       }
       ensure(post, 'Não encontrado.', 404)
       rate('post:' + user.id, 150)
-      const body = await payload(req,path==='/api/attachment/send' ? Math.ceil(maxAttachmentBytes/3)*4+2048 : path==='/api/image/send' ? 5600000 : path==='/api/voice-notes/send' ? Math.ceil(maxVoiceBytes/3)*4+2048 : 220000)
+      if(/^\/api\/(message|channel|profile|edit|delete|react|image|attachment|poll|pins|stickers|voice-notes|soundboard)(\/|$)/.test(path))
+        res.once('finish',()=>{if(res.statusCode<400)archiveRevision=random(8)})
+      const body = await payload(req,path==='/api/soundboard/add' ? Math.ceil(maxSoundBytes/3)*4+2048 : path==='/api/attachment/send' ? Math.ceil(maxAttachmentBytes/3)*4+2048 : path==='/api/image/send' ? 5600000 : path==='/api/voice-notes/send' ? Math.ceil(maxVoiceBytes/3)*4+2048 : 220000)
+      if(path==='/api/soundboard/add'){
+        rate('soundboard-add:'+user.id,8)
+        const id=storeSound(db,user.id,body)
+        return json({id})
+      }
+      if(path==='/api/soundboard/remove'){
+        ensure(db.run('DELETE FROM soundboard WHERE id=? AND (owner=? OR ?=1)',number(body.id),user.id,user.owner).changes,
+          'Som indisponível para excluir.',404)
+        return json({})
+      }
+      if(path==='/api/soundboard/play'){
+        rate('soundboard-play:'+user.id,5,5000)
+        const peer=hub.onlineMembers().find(item=>item.id===user.id)
+        const id=number(body.id)
+        ensure(peer?.voice,'Entre numa sala de voz para tocar um som.',403)
+        ensure(db.get('SELECT id FROM soundboard WHERE id=?',id),'Som não encontrado.',404)
+        hub.broadcastVoice(peer.voice,{type:'soundboard',room:peer.voice,id})
+        return json({})
+      }
       if (path === '/api/stickers/save') {
         const slot=body.slot
         ensure(Number.isInteger(slot) && slot>=0 && slot<24,'Espaço inválido.')
@@ -286,21 +352,9 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         ensure(local && radmin && !guest && user.owner, 'Somente o administrador neste PC pode hospedar.',403)
         ensure(!changing && !closing, 'Aguarde a mudança de servidor.',409)
         ensure(typeof body.enabled === 'boolean','Escolha se quer hospedar.')
-        changing=true
-        try {
-          if (body.enabled && !vpn) {
-            try {
-              const ownerName=()=>db.member(user.id)?.name
-              const host = await hostVpn(radmin,http,()=>[title,ownerName()])
-              if (closing || !session(req)) { host.stop(); return res.destroy() }
-              vpn={...host,ownerName}
-            } catch(e) {
-              ensure(false, e.message.startsWith('Ligue o Radmin') ? e.message :
-                'Não foi possível hospedar. Confira o Radmin e as portas 4391, 4392 e 7882.',503)
-            }
-          } else if (!body.enabled && vpn) { vpn.stop(); vpn=null; admissions.clear() }
-          return json({enabled:!!vpn})
-        } finally { changing=false }
+        if(body.enabled)await enableVpn(user.id,()=>!!session(req))
+        else if(vpn){vpn.stop();vpn=null;admissions.clear()}
+        return json({enabled:!!vpn})
       }
       if (path === '/api/channel/remove') {
         ensure(user.owner,'Só o administrador pode excluir canais.',403)
@@ -539,12 +593,18 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
     await new Promise((resolve,reject) => http.once('error',reject).listen(port,host,resolve))
     origin ||= 'http://127.0.0.1:' + http.address().port
   } catch (err) { hub.stop(); db.close(); throw err }
-  return { origin, rename(value) {
+  return { origin, backup(target){db.backup(target)}, async autoHost(device) {
+    const owner=auth.knownDevice(device)
+    if(!owner || !db.member(owner)?.owner)return false
+    await enableVpn(owner)
+    return !!vpn
+  }, rename(value) {
     ensure(local && !closing,'O nome só pode ser alterado no computador anfitrião.',403)
     const next=serverName(value)
     if(next===title)return title
     db.run("INSERT INTO settings(key,value) VALUES('community-title',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",next)
     title=next
+    archiveRevision=random(8)
     hub.broadcast({type:'community',title})
     return title
   }, async close() {

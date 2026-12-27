@@ -32,6 +32,11 @@ function Invite({close,state,inCall,requests,setRequests}) {
   const [text,set] = useState('')
   const [error,fail] = useState('')
   const [pending,busy] = useState(false)
+  const [startup,setStartup]=useState(null)
+  const [backupStatus,setBackupStatus]=useState('')
+  useEffect(()=>{
+    if(canHost)window.brasa?.hostStartup?.().then(setStartup).catch(()=>{})
+  },[canHost])
   async function generate() {
     busy(true); fail('')
     try {
@@ -63,6 +68,17 @@ function Invite({close,state,inCall,requests,setRequests}) {
       {inCall && <p>Saia da chamada para mudar de modo.</p>}
       <button className={'btn '+(vpn?'secondary danger':'primary')} disabled={pending || inCall} onClick={toggle}>
         <Power/>{vpn?'Parar hospedagem':'Hospedar via Radmin'}</button>
+      {!!window.brasa?.hostBackup && <button className="btn secondary" disabled={pending} onClick={async()=>{
+        busy(true);fail('')
+        try{if(await window.brasa.hostBackup())setBackupStatus('Backup salvo.')}
+        catch{fail('Não foi possível salvar o backup.')}finally{busy(false)}
+      }}>Salvar backup do servidor</button>}
+      {backupStatus && <small role="status">{backupStatus}</small>}
+      {startup?.available && <label className="profile-noise"><input type="checkbox" checked={startup.enabled} disabled={pending} onChange={async e=>{
+        busy(true);fail('')
+        try{setStartup(await window.brasa.hostStartup(e.target.checked))}
+        catch(error){fail(error.message)}finally{busy(false)}
+      }}/> Hospedar ao entrar no Windows</label>}
     </div>}
     {error && <p className="error">{error}</p>}
     {vpn && <div className="vpn-lobby">
@@ -116,6 +132,7 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
   const [deleteError,setDeleteError]=useState('')
   const [notice,tell]=useState('')
   const [requests,setRequests]=useState([])
+  useEffect(()=>{window.brasa?.archiveNow?.().catch(()=>{})},[state.me])
   const [nav,showNav]=useState(false)
   const [roster,showRoster]=useState(false)
   const [voiceView,showVoice]=useState(false)
@@ -179,6 +196,7 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
         if(data.type==='channels')setChannels(data.channels)
         if(data.type==='member'){setMembers(prev=>upsert(prev,data.user));refreshSocial()}
         if(data.type==='social')refreshSocial()
+        if(data.type==='soundboard')window.dispatchEvent(new CustomEvent('resenhax-soundboard',{detail:data}))
         if(data.type==='call-dj')window.dispatchEvent(new CustomEvent('resenhax-dj',{detail:data}))
         if(data.type==='community')refresh()
         if(data.type==='presence')presence(data.online)
@@ -220,7 +238,7 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
   }
   async function logout() {
     signingOut.current=true
-    try { call.leave(); await api('logout',{}); await refresh() }
+    try { call.leave(); if(window.brasa?.archiveNow)await Promise.race([window.brasa.archiveNow(),new Promise(resolve=>setTimeout(resolve,3500))]); await api('logout',{}); await refresh() }
     catch(e) {signingOut.current=false; report(e.message)}
   }
   const invite=()=>open('invite')
@@ -289,6 +307,7 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
         <div className="right">
           {!viewingCall && <label className="finder"><Search/><input value={search} maxLength={100} type="search" placeholder="Buscar" aria-label="Buscar no canal" onChange={e=>query(e.target.value)}/></label>}
           {!state.local && window.brasa?.change && <button className="btn secondary" onClick={()=>open('hosts')}><Network/>Ver hosts</button>}
+          {!!window.brasa?.archiveFolder && <button className="btn secondary" type="button" onClick={()=>window.brasa.archiveFolder()}>Históricos locais</button>}
           <SoundSettings/><ThemeToggle theme={theme} onToggle={toggleTheme}/><UpdateButton/>
           {!viewingCall && <Icon label={roster?'Ocultar membros':'Mostrar membros'} aria-pressed={roster} className={roster?'selected':''} onClick={()=>showRoster(!roster)}><Users/></Icon>}
         </div>

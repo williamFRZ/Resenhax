@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Mic, MicOff, Headphones, HeadphoneOff, Video, VideoOff, PhoneOff, MonitorUp, ScreenShareOff, AudioLines, Maximize2, Minimize2, LoaderCircle, Settings2, Volume2, VolumeX, Users, Activity } from 'lucide-react'
+import {Soundboard} from './Soundboard'
 import {CallDj} from './CallDj'
 import {ShortcutRecorder} from './ShortcutRecorder'
 import {AudioDeviceSettings,useAudioDevices} from './AudioDevices'
@@ -505,7 +506,7 @@ export function CallPanel({call, people, visible, onShow}) {
         {withAudio && <small>Som da chamada pausado neste PC para evitar retorno.</small>}
       </div> :
         active ? <Stream track={track} mirror={!sharing && peer === local}/> :
-        <Avatar user={person} size={largeTiles?88:44}/>}
+        <Avatar user={person} size={largeTiles?'clamp(52px, 32cqmin, 170px)':44}/>}
       {ownShare && <div className="share-actions"><StreamStats track={track} own/>
         {ownPreview && <Icon label={fullscreen===peer.identity?'Sair da tela cheia':'Tela cheia'}
           onClick={e=>toggleFullscreen(e.currentTarget.closest('.tile'))}>{fullscreen===peer.identity?<Minimize2/>:<Maximize2/>}</Icon>}
@@ -540,7 +541,7 @@ export function CallPanel({call, people, visible, onShow}) {
         {peers.filter(peer=>hidden[peer.identity] && peer.getTrackPublication('screen_share')?.track).map(peer=><button key={peer.identity} className="btn secondary" onClick={()=>setHidden(v=>({...v,[peer.identity]:false}))}>Mostrar tela de {people[peer.identity]?.name || peer.name}</button>)}
         {!hidePeople && <section className={'participant-panel'+(largeTiles?' participant-grid':'')} aria-labelledby="call-participants">
           <h3 id="call-participants">Participantes</h3>
-          <div className="participant-strip">
+          <div className="participant-strip" style={largeTiles?{'--tiles-across':Math.ceil(Math.sqrt(participantTiles.length))}:undefined}>
             {participantTiles.map(peer=><div className="participant-card" key={peer.identity}>
               {tile(peer)}
               {peer!==local && <PeerAudio call={call} id={peer.identity} name={people[peer.identity]?.name || peer.name}/>}
@@ -564,6 +565,8 @@ export function CallPanel({call, people, visible, onShow}) {
       {focused && visible && <button className="btn secondary" onClick={()=>setFocus(null)}>Voltar à grade</button>}
       {room && visible && <Icon label={hidePeople?'Mostrar participantes da chamada':'Ocultar participantes da chamada'}
         aria-pressed={hidePeople} onClick={()=>setHidePeople(value=>!value)}><Users/></Icon>}
+      {room && <Soundboard key={channel.id} room={channel.id} user={people[local.identity] || {id:Number(local.identity)}} silent={call.suspendingPlayback}
+        output={call.audio.output} report={call.report}/>}
       <Icon label="Configurações de áudio" onClick={()=>setSettings(true)}><Settings2/></Icon>
       <Icon label="Sair da chamada" className="hangup" onClick={leave}><PhoneOff/></Icon>
     </div>

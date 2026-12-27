@@ -3,9 +3,10 @@ const path = require('node:path')
 const fs = require('node:fs')
 const {randomBytes,createHash}=require('node:crypto')
 const { pathToFileURL } = require('node:url')
-const {createUpdater,newerInstalled}=require('./updater.cjs')
+const {createUpdater,newerInstalled,pruneOldVersions}=require('./updater.cjs')
 const {confirmUpdate}=require('./update-dialog.cjs')
-const {showYoutubeLab}=require('./youtube-lab.cjs')
+const {saveOffline}=require('./offline.cjs')
+const {showYoutubePlayer}=require('./youtube-lab.cjs')
 const root = path.resolve(__dirname,'..')
 const preview = process.env.BRASA_TEST_DIR && process.argv.includes('--user-data-dir='+process.env.BRASA_TEST_DIR) ? process.env.BRASA_TEST_DIR : ''
 // Keep the existing database, server identity and Electron sessions on upgrade.
@@ -13,6 +14,12 @@ app.setPath('userData',preview ? path.resolve(preview) : path.join(app.getPath('
 app.setName('Resenhax')
 const data = app.getPath('userData')
 const preference = path.join(data,'servidor.txt')
+const startupFile=path.join(data,'hospedar-ao-entrar.txt')
+const loginArgs=['--resenhax-host']
+const loginName='ResenhaxRadmin'
+const archiveFolder=path.join(data,'Historicos')
+const archiveSnapshots=new Map(), archiveTasks=new Map()
+let archiveSource, archiveTimer
 const screenSources=new WeakMap()
 const icon = path.join(__dirname,'..','dist','resenhax.png')
 let win, tray, proc, local, origin, radmin, closing = false, choosing=false
@@ -114,7 +121,17 @@ async function readLobby(remote) {
       names:Array.isArray(body.names)?body.names.filter(name=>typeof name==='string').slice(0,50):[]}
   }catch{return null}
 }
-async function load(address) {
+async function archiveNow(timeout=45000) {
+  const source=archiveSource
+  if(!source)return null
+  if(archiveTasks.has(source.key))return archiveTasks.get(source.key)
+  const task=saveOffline(archiveFolder,source,archiveSnapshots.get(source.key),AbortSignal.timeout(timeout))
+    .then(result=>{if(result)archiveSnapshots.set(source.key,result);return result})
+    .catch(()=>null).finally(()=>archiveTasks.delete(source.key))
+  archiveTasks.set(source.key,task)
+  return task
+}
+async function load(address,autoHost=false) {
   const remote=serverInfo(address)
   const partition=remote?.pin?'persist:radmin-'+remote.pin:undefined
   if (remote?.pin) {
@@ -133,7 +150,7 @@ async function load(address) {
   }
   const previous=win, previousOrigin=origin
   origin=remote?.origin || await startLocal()
-  const target=origin+'/'+(remote?.hash || (remote?.pin?'#retomar':!remote?'#modo':''))
+  const target=origin+'/'+(remote?.hash || (remote?.pin?'#retomar':!remote?(autoHost?'#host-auto':'#modo'):''))
   win=new BrowserWindow({width:1320,height:840,minWidth:890,minHeight:630,backgroundColor:'#17171d',
     icon,show:false,title:'Resenhax · '+(remote?.ip?'Radmin':remote?new URL(target).hostname:'Local'),
     webPreferences:{partition,preload:path.join(__dirname,'preload.cjs'),
@@ -165,7 +182,10 @@ async function load(address) {
       if(input.type==='keyDown' && input.control && input.shift && input.code==='KeyL' && remote)change('')
     })
   }
+  if(previous)archiveNow()
   previous?.destroy()
+  archiveSource={session:current.webContents.session,site:origin,key:remote?.pin || (remote?origin:'local')}
+  setTimeout(()=>archiveNow(),1500).unref()
   if (remote && local) {
     await local.close()
     local=null
@@ -326,9 +346,18 @@ function bindShortcuts(keys) {
 }
 function registerSwitch(){
   const primary=event=>owned(event.sender) && event.senderFrame===win.webContents.mainFrame
-  ipcMain.handle('youtube-lab',async event=>{
+  ipcMain.handle('youtube-player',async(event,url)=>{
     if(!primary(event))return false
-    await showYoutubeLab(win)
+    const {youtubeVideoId}=await import('../server/music.mjs')
+    const video=youtubeVideoId(url)
+    if(!video)throw Error('Link de vídeo inválido.')
+    const accepted=await confirmPrompt(event.sender,{
+      title:'Abrir no player do Resenhax?',
+      message:'Use o player interno para vídeos sem música protegida. Para ouvir música do YouTube, abra no navegador.',
+      detail:'https://www.youtube.com/watch?v='+video,accept:'Abrir vídeo'
+    })
+    if(!accepted || !primary(event))return false
+    await showYoutubePlayer(win,video)
     return true
   })
   ipcMain.handle('screen-audio', (event,reuse)=>{
@@ -367,6 +396,43 @@ function registerSwitch(){
     fs.writeFileSync(file,JSON.stringify(preferences))
     return preferences
   })
+  ipcMain.handle('archive-now',async event=>primary(event)?!!await archiveNow():false)
+  ipcMain.handle('archive-folder',async event=>{
+    if(!primary(event))return false
+    await fs.promises.mkdir(archiveFolder,{recursive:true})
+    return !await shell.openPath(archiveFolder)
+  })
+  ipcMain.handle('host-backup',async event=>{
+    if(!primary(event) || origin!==local?.origin)return false
+    const web=event.sender
+    const response=await web.session.fetch(origin+'/api/state',{credentials:'include',redirect:'error'})
+    if(!response.ok || !(await response.json()).canHost || !primary(event))return false
+    const result=await dialog.showSaveDialog(win,{
+      title:'Salvar backup do Resenhax',
+      defaultPath:path.join(app.getPath('documents'),'Resenhax-'+new Date().toISOString().slice(0,10)+'.sqlite'),
+      filters:[{name:'Backup SQLite',extensions:['sqlite']}]
+    })
+    if(result.canceled || !result.filePath || !primary(event) || origin!==local?.origin)return false
+    const temp=path.join(path.dirname(result.filePath),'.resenhax-backup-'+randomBytes(10).toString('hex'))
+    try{
+      local.backup(temp)
+      fs.renameSync(temp,result.filePath)
+      return true
+    } finally{fs.rmSync(temp,{force:true})}
+  })
+  ipcMain.handle('host-startup',async(event,enabled)=>{
+    if(!primary(event) || origin!==local?.origin || preview || process.platform!=='win32' || !app.isPackaged)
+      return {available:false}
+    const web=event.sender
+    const response=await web.session.fetch(origin+'/api/state',{credentials:'include',redirect:'error'})
+    if(!response.ok || !(await response.json()).canHost || !primary(event))return {available:false}
+    if(enabled!==undefined){
+      if(typeof enabled!=='boolean')throw Error('Preferência inválida.')
+      app.setLoginItemSettings({name:loginName,path:process.execPath,args:loginArgs,openAtLogin:enabled})
+      fs.writeFileSync(startupFile,enabled?process.execPath:'','utf8')
+    }
+    return {available:true,enabled:app.getLoginItemSettings({path:process.execPath,args:loginArgs}).openAtLogin}
+  })
   ipcMain.handle('update-status',event=>primary(event)?updater.state():null)
   ipcMain.handle('install-update',async(event,dark)=>{
     if(!primary(event) || installing || updater.state().phase!=='available')return false
@@ -375,7 +441,7 @@ function registerSwitch(){
       const release=updater.state().available
       if(!await confirmUpdate(win,release,icon,typeof dark==='boolean'?dark:undefined) || !primary(event) || release!==updater.state().available)return false
       const exe=await updater.install()
-      if(exe){app.relaunch({execPath:exe,args:[]});app.quit();return true}
+      if(exe){app.relaunch({execPath:exe,args:process.argv.includes(loginArgs[0])?loginArgs:[]});app.quit();return true}
       return false
     }finally{installing=false}
   })
@@ -454,6 +520,7 @@ function createTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     {label:'Abrir Resenhax',click:showWindow},
     {label:'Ocultar na bandeja',click:()=>win?.hide()},
+    {label:'Abrir históricos locais',click:()=>fs.promises.mkdir(archiveFolder,{recursive:true}).then(()=>shell.openPath(archiveFolder)).catch(()=>{})},
     {type:'separator'},
     {label:'Sair do Resenhax',click:()=>app.quit()}
   ]))
@@ -465,12 +532,38 @@ else {
     Menu.setApplicationMenu(null)
     if(updater.state().phase!=='disabled'){
       const exe=await newerInstalled(data,version)
-      if(exe){app.relaunch({execPath:exe,args:[]});app.quit();return}
+      if(exe){app.relaunch({execPath:exe,args:process.argv.includes(loginArgs[0])?loginArgs:[]});app.quit();return}
     }
     radmin=await import(pathToFileURL(path.join(root,'server/radmin.mjs')))
     registerSwitch()
-    await load('')
+    let autoHost=false
+    if(app.isPackaged && !preview && process.platform==='win32'){
+      const registered=fs.existsSync(startupFile)?fs.readFileSync(startupFile,'utf8').trim():''
+      if(registered && app.getLoginItemSettings({path:registered,args:loginArgs}).openAtLogin){
+        if(registered!==process.execPath){
+          app.setLoginItemSettings({name:loginName,path:process.execPath,args:loginArgs,openAtLogin:true})
+          fs.writeFileSync(startupFile,process.execPath,'utf8')
+        }
+        if(process.argv.includes(loginArgs[0])){
+          const site=await startLocal()
+          for(let attempt=0;attempt<12;attempt++){
+            try{autoHost=await local.autoHost(deviceKey(site));break}
+            catch(error){
+              if(attempt===11){dialog.showErrorBox('Hospedagem automática',error.message);break}
+              await new Promise(resolve=>setTimeout(resolve,3000))
+            }
+          }
+        }
+      }
+    }
+    await load('',autoHost)
     createTray()
+    archiveTimer=setInterval(()=>archiveNow(),90000)
+    if(updater.state().phase!=='disabled'){
+      const cleanup=()=>pruneOldVersions(data,version,process.execPath).catch(()=>{})
+      setTimeout(cleanup,4000).unref()
+      setTimeout(cleanup,30000).unref()
+    }
     updater.check()
     updateTimer=setInterval(()=>updater.check(),60_000)
     let keys
@@ -485,10 +578,15 @@ else {
   app.on('before-quit',ev=>{
     if(closing)return
     closing=true
+    ev.preventDefault()
     clearInterval(updateTimer)
+    clearInterval(archiveTimer)
     tray?.destroy()
     globalShortcut.unregisterAll()
-    proc?.stop()
-    if(local){ ev.preventDefault();local.close().finally(()=>app.quit()) }
+    const limit=new Promise(resolve=>setTimeout(resolve,4500).unref())
+    Promise.race([archiveNow(4000),limit]).finally(async()=>{
+      proc?.stop()
+      try{await local?.close()}finally{app.quit()}
+    })
   })
 }

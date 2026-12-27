@@ -213,9 +213,11 @@ test('DJ aceita links do YouTube no canal fixo e mantém a fila em ordem',async 
   const playlist='https://www.youtube.com/playlist?list=PL123456'
   await admin('message',{channel:1,text:'@DJ '+video})
   assert.deepEqual((await admin('music')).body,[])
-  await admin('message',{channel:channel.id,text:'@DJ '+video})
+  await admin('message',{channel:channel.id,text:video})
   await admin('message',{channel:channel.id,text:'@DJ '+playlist})
   await admin('message',{channel:channel.id,text:'@DJ https://example.test/watch?v=abcdefghijk'})
+  await admin('message',{channel:channel.id,text:'https://www.youtube.com.example.test/watch?v=abcdefghijk'})
+  await admin('message',{channel:channel.id,text:'Veja outro vídeo https://youtu.be/12345678901'})
   const queue=(await admin('music')).body
   assert.deepEqual(queue.map(row=>row.url),['https://www.youtube.com/watch?v=abcdefghijk',playlist])
   const bot=(await admin('state')).body.members.find(user=>user.username==='resenhax-music-bot')
@@ -307,6 +309,13 @@ test('Conversas diretas, mídia, digitação e fixadas só chegam aos participan
   assert.equal((await admin('delete',{id:txt.id})).status,404)
   assert.equal((await admin('react',{id:txt.id,emoji:'👍'})).status,404)
   assert.equal((await admin('channel/remove',{id:channel})).status,404)
+  const exportFor=cookie=>fetch(s.origin+'/api/archive',{headers:{cookie}})
+  const personal=await exportFor(alice.cookie)
+  assert.equal(personal.status,200)
+  const rows=(await personal.text()).trim().split('\n').map(JSON.parse)
+  assert.ok(rows.some(row=>row.text==='mensagem privada'))
+  assert.ok(rows.some(row=>row.asset?.name==='privado.txt' && row.asset.data===Buffer.from('texto').toString('base64')))
+  assert.ok(!(await (await exportFor(owner.cookie)).text()).includes('mensagem privada'))
   participant.send(JSON.stringify({type:'typing',channel}))
   const observed=new Promise(resolve=>third.on('message',raw=>{
     if(JSON.parse(raw).message?.text==='marcador público')resolve()
@@ -343,6 +352,17 @@ test('O DJ entrega áudio e intervalos de bytes somente aos participantes da sal
   speaker.send(JSON.stringify({type:'voice',channel:4}))
   await ready
   assert.equal((await admin('call-dj?room=4')).status,200)
+  const sound=Buffer.alloc(52)
+  sound.write('RIFF');sound.write('WAVE',8)
+  const effect=(await admin('soundboard/add',{name:'Bordão',data:sound.toString('base64')})).body
+  assert.ok(effect.id)
+  assert.equal((await call('soundboard/play',{id:effect.id},guest.cookie)).status,403)
+  const heard=new Promise(resolve=>speaker.on('message',raw=>{
+    const event=JSON.parse(raw)
+    if(event.type==='soundboard')resolve(event)
+  }))
+  assert.equal((await admin('soundboard/play',{id:effect.id})).status,200)
+  assert.equal((await heard).room,4)
   assert.equal((await call('call-dj?room=4',undefined,guest.cookie)).status,403)
   assert.equal((await admin('call-dj?room=4',{action:'stop'})).status,409)
   const buffer=Buffer.alloc(50)

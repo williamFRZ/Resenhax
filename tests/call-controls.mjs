@@ -99,6 +99,11 @@ try{
   await p.locator('.channel').filter({hasText:'Fogueira'}).click()
   await p.getByLabel('Silenciar microfone',{exact:true}).waitFor()
   await p.waitForFunction(()=>window.denoise.nodes>0)
+  if(p===a){
+    const panel=await a.locator('.participant-grid').boundingBox()
+    const tile=await a.locator('.participant-grid .tile').boundingBox()
+    assert.ok(tile.width>panel.width*.9 && tile.height>panel.height*.8,'O quadro individual preenche o painel')
+  }
  }
  assert.equal(await a.getByLabel('Ampliar chamada',{exact:true}).count(),0)
  assert.ok((await a.locator('.participant-grid .tile').first().boundingBox()).height>=150)
@@ -188,6 +193,8 @@ try{
  assert.equal(await a.locator('.share video').count(),0)
  console.log('Tela sintética publicada e prévia local verificada.')
  await b.locator('.share video').waitFor()
+ assert.equal(await b.locator('.participant-grid').count(),0)
+ assert.ok((await b.locator('.participant-strip .tile').first().boundingBox()).height<150)
  await b.getByRole('list',{name:'Participantes de Fogueira'}).getByText('Ao vivo',{exact:true}).waitFor()
  await b.evaluate(()=>{AnalyserNode.prototype.getFloatTimeDomainData=function(samples){samples.fill(.04)}})
  await b.locator('.voice-member.talking').filter({hasText:'Amigo A'}).waitFor()
@@ -301,6 +308,16 @@ try{
  await a.getByLabel('Parar música para a sala',{exact:true}).click()
  await b.locator('.call-dj audio').waitFor({state:'detached'})
  console.log('Fila do DJ, avanço automático, controles e comandos do chat verificados em dois clientes.')
+ await a.getByLabel('Mesa de sons',{exact:true}).click()
+ const board=a.getByRole('dialog',{name:'Mesa de sons',exact:true})
+ const effect=a.waitForEvent('filechooser')
+ await board.getByRole('button',{name:'Adicionar efeito',exact:true}).click()
+ await (await effect).setFiles({name:'Som de teste.wav',mimeType:'audio/wav',buffer:silentWav})
+ const played=b.waitForResponse(res=>res.url().includes('/api/soundboard/audio/') && res.ok())
+ await board.getByRole('button',{name:'Som de teste',exact:true}).click()
+ await played
+ await board.getByLabel('Fechar',{exact:true}).click()
+ console.log('Upload e disparo da mesa de sons chegaram ao outro cliente.')
 
  for(const page of [a,b])await page.getByRole('button',{name:'geral',exact:true}).click()
  await a.getByRole('button',{name:'Amigos',exact:true}).click()
