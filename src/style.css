@@ -733,6 +733,14 @@ dialog.picker { width: min(554px, 94vw); }
 .screen-audio-choice input:checked { background: var(--glass-primary); border-color: var(--accent); }
 .screen-audio-choice input:checked::before { transform: translateX(16px); background: white; }
 .update-progress progress { display: block; width: 100%; accent-color: var(--accent); }
+.update-notes-button { white-space: nowrap; }
+.update-notes-button.has-news svg { color: var(--accent-ink); }
+.update-notes-nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.update-notes-nav [aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: -2px; }
+.update-notes-version { font-weight: 700; margin-block: 12px 6px; }
+.update-notes-body { max-height: 48vh; overflow: auto; overflow-wrap: anywhere; margin-bottom: 12px; }
+.update-notes-body h3 { font-size: 15px; margin-block: 12px 4px; }
+.update-notes-body li + li { margin-top: 5px; }
 dialog.call-settings { width: min(580px,94vw); }
 .call-settings-layout { display: grid; grid-template-columns: minmax(125px,auto) minmax(0,1fr); min-height: 190px; gap: 16px; }
 .call-settings-nav { display: grid; align-content: start; gap: 6px; padding-right: 12px; border-right: 1px solid var(--border); }

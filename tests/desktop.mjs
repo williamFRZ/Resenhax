@@ -26,12 +26,22 @@ for (let step=0;step<2;step++) {
       if (!binary) await page.screenshot({path:resolve(out,'desktop.png'),timeout:25000})
       if(!oldBuild){
         await instance.evaluate(({BrowserWindow})=>{
-          BrowserWindow.getAllWindows()[0].webContents.send('update-status',{phase:'available',available:'0.4.0-beta.9'})
+          BrowserWindow.getAllWindows()[0].webContents.send('update-status',{phase:'available',available:'0.4.0-beta.9',
+            installedNotes:{version:'0.4.0-beta.8',text:'## Novidades\n- Resumo da versão instalada'},
+            availableNotes:{version:'0.4.0-beta.9',text:'## Correções\n- **Correção de teste**\n- <script>alert(1)</script>'}})
         })
         const update=page.getByRole('button',{name:'Atualizar para 0.4.0-beta.9'})
         await update.waitFor()
         assert.ok(await update.isEnabled())
         assert.equal(await update.innerText(),'Atualizar')
+        await page.getByRole('button',{name:'O que há de novo?',exact:true}).click()
+        const notes=page.getByRole('dialog',{name:'O que há de novo?'})
+        await notes.getByRole('heading',{name:'Correções',exact:true}).waitFor()
+        await notes.getByText('Correção de teste',{exact:true}).waitFor()
+        assert.equal(await notes.locator('script').count(),0)
+        await notes.getByRole('button',{name:'Instalada',exact:true}).click()
+        await notes.getByText('Resumo da versão instalada',{exact:true}).waitFor()
+        await notes.getByRole('button',{name:'Fechar',exact:true}).click()
         for(const accepted of [false,true]){
           const opened=instance.waitForEvent('window',{timeout:12000})
           const confirmation=instance.evaluate(({app,BrowserWindow})=>
@@ -162,9 +172,9 @@ for (let step=0;step<2;step++) {
         await page.getByLabel('Ativar microfone').waitFor()
         await page.keyboard.press('K')
         await page.getByLabel('Silenciar microfone').waitFor()
-        await page.locator('.share-stage').click({button:'middle'})
+        await page.locator('.participant-grid').click({button:'middle'})
         await page.getByLabel('Ouvir chamada',{exact:true}).waitFor()
-        await page.locator('.share-stage').click({button:'middle'})
+        await page.locator('.participant-grid').click({button:'middle'})
         await page.getByLabel('Silenciar áudio',{exact:true}).waitFor()
       }
       await page.getByLabel('Ativar câmera').click()

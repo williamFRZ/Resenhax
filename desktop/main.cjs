@@ -29,6 +29,7 @@ let win, tray, proc, local, origin, radmin, closing = false, choosing=false
 const version=require('../package.json').version
 let installing=false, updateTimer
 const updater=createUpdater({
+  bundledNotes:fs.readFileSync(path.join(__dirname,'release-notes.md'),'utf8'),
   version, data, enabled:app.isPackaged && !preview && process.platform==='win32' && process.arch==='x64',
   onChange:state=>{if(win && !win.isDestroyed())win.webContents.send('update-status',state)}
 })

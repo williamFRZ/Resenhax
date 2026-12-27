@@ -6,13 +6,32 @@ import {join,resolve} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import updater from '../desktop/updater.cjs'
 
-const {findUpdate,installUpdate,newerInstalled,pruneOldVersions}=updater
+const {createUpdater,findUpdate,installUpdate,newerInstalled,pruneOldVersions}=updater
 const version='0.4.0-beta.12'
 const name='Resenhax-'+version+'-Windows-x64.zip'
 const url='https://github.com/williamFRZ/Resenhax/releases/download/v'+version+'/'+name
 const digest='sha256:'+'a'.repeat(64)
 const release={tag_name:'v'+version,published_at:'2026-01-01',prerelease:true,
   assets:[{name,browser_download_url:url,state:'uploaded',size:20,digest}]}
+
+test('Notas do GitHub acompanham o ZIP selecionado e as notas locais funcionam offline',async()=>{
+  const versionAtual='0.4.0-beta.9'
+  let online=true
+  const instance=createUpdater({version:versionAtual,enabled:true,bundledNotes:'Resumo local',onChange:()=>{},
+    fetcher:async()=>{
+      if(!online)throw Error('Sem conexão')
+      return Response.json([{...release,body:'## Correções'}, {...release,tag_name:'v'+versionAtual,body:''}])
+    }})
+  assert.equal(instance.state().installedNotes.text,'Resumo local')
+  await instance.check()
+  assert.equal(instance.state().installedNotes.version,versionAtual)
+  assert.equal(instance.state().availableNotes.version,version)
+  assert.equal(instance.state().availableNotes.text,'## Correções')
+  online=false
+  await instance.check()
+  assert.equal(instance.state().installedNotes.text,'Resumo local')
+  assert.equal(instance.state().availableNotes.text,'## Correções')
+})
 
 test('Seleção de atualização reconhece betas e exige um ZIP verificado do repositório',()=>{
   assert.equal(findUpdate([release],'0.4.0-beta.9')?.version,version)

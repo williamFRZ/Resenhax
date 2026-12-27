@@ -1,5 +1,7 @@
 # Publicar uma comunidade Resenhax
 
+Para o piloto na AWS em São Paulo, siga o [guia do EC2](AWS.md). O [guia de implantação com WireGuard](ORACLE-WIREGUARD.md) também cobre o Compose da VPN e o backup diário reutilizados no EC2.
+
 O modelo é para **uma VM Linux com IPv4 público, Docker Engine e Docker Compose v2 ou posterior**, usando rede do host. O app e o LiveKit ficam na mesma máquina, com Caddy atendendo dois nomes DNS. Nenhum domínio ou servidor foi contratado. O Docker local estava parado durante a preparação. Os arquivos passaram pela validação de configuração, sem um ensaio de produção.
 
 ## 1. Preparar a máquina e o DNS

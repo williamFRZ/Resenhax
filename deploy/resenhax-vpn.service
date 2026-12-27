@@ -1,0 +1,15 @@
+[Unit]
+Description=Resenhax e LiveKit pela VPN
+Requires=docker.service wg-quick@wg0.service
+After=docker.service wg-quick@wg0.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/resenhax
+ExecStart=/usr/bin/docker compose -f compose.yaml -f deploy/compose.wireguard.yaml up -d
+ExecStop=/usr/bin/docker compose -f compose.yaml -f deploy/compose.wireguard.yaml stop
+TimeoutStartSec=180
+
+[Install]
+WantedBy=multi-user.target

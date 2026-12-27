@@ -22,6 +22,14 @@ function compare(a,b) {
   for(let i=0;i<first.length;i++)if(first[i]!==second[i])return first[i]-second[i]
   return 0
 }
+function releaseNotes(release,version) {
+  return {
+    version,
+    text:typeof release.body==='string' ? release.body.trim().slice(0,16000) : '',
+    url:'https://github.com/'+repo+'/releases/tag/'+release.tag_name
+  }
+}
+
 function findUpdate(releases,current) {
   if(!Array.isArray(releases))return null
   const choices=[]
@@ -33,7 +41,7 @@ function findUpdate(releases,current) {
     const url='https://github.com/'+repo+'/releases/download/'+release.tag_name+'/'+name
     const asset=release.assets?.find(asset=>asset.name===name && asset.browser_download_url===url && asset.state==='uploaded' &&
       Number.isSafeInteger(asset.size) && asset.size>0 && asset.size<=limit && /^sha256:[a-f0-9]{64}$/i.test(asset.digest))
-    if(asset)choices.push({version,url,size:asset.size,digest:asset.digest.toLowerCase()})
+    if(asset)choices.push({version,url,size:asset.size,digest:asset.digest.toLowerCase(),notes:releaseNotes(release,version)})
   }
   return choices.sort((a,b)=>compare(b.version,a.version))[0] || null
 }
@@ -153,11 +161,12 @@ async function pruneOldVersions(data,current,execPath) {
   }
 }
 
-function createUpdater({version,enabled,data,onChange,fetcher=fetch}) {
+function createUpdater({version,enabled,data,onChange,fetcher=fetch, bundledNotes=''}) {
   let asset=null,etag,checking,busy=false
-  let state={phase:enabled?'checking':'disabled',version}
+  let installedNotes={version,text:bundledNotes}
+  let state={phase:enabled?'checking':'disabled',version,installedNotes}
   const publish=(phase,extra={})=>{
-    state={phase,version,available:asset?.version,...extra}
+    state={phase,version,available:asset?.version,availableNotes:asset?.notes,installedNotes,...extra}
     onChange(state)
   }
   async function check() {
@@ -170,7 +179,14 @@ function createUpdater({version,enabled,data,onChange,fetcher=fetch}) {
       })
       if(response.status!==304){
         if(!response.ok)throw new Error('O GitHub não respondeu.')
-        asset=findUpdate(await response.json(),version)
+        const releases=await response.json()
+        asset=findUpdate(releases,version)
+        const installed=Array.isArray(releases) && releases.find(release=>!release.draft && release.published_at &&
+          (release.tag_name===version || release.tag_name==='v'+version))
+        if(installed){
+          const notes=releaseNotes(installed,version)
+          installedNotes={...notes,text:notes.text || bundledNotes}
+        }
         etag=response.headers.get('etag')
       }
       publish(asset?'available':'current')

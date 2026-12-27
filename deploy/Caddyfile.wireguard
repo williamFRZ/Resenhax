@@ -1,0 +1,17 @@
+{
+  auto_https disable_redirects
+  skip_install_trust
+}
+
+https://10.229.83.1 {
+  bind 10.229.83.1
+  tls internal
+  encode zstd gzip
+  reverse_proxy 127.0.0.1:4390
+}
+
+https://10.229.83.1:8443 {
+  bind 10.229.83.1
+  tls internal
+  reverse_proxy 127.0.0.1:7880
+}

@@ -1,0 +1,12 @@
+[Unit]
+Description=Backup externo do SQLite do Resenhax
+Wants=network-online.target
+After=network-online.target resenhax-vpn.service
+Requires=resenhax-vpn.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/resenhax
+EnvironmentFile=/etc/resenhax/backup.env
+UMask=0077
+ExecStart=/usr/bin/bash /opt/resenhax/deploy/backup-vpn.sh
