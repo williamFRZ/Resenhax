@@ -7,7 +7,7 @@ const { pathToFileURL } = require('node:url')
 const {createUpdater,newerInstalled,pruneOldVersions}=require('./updater.cjs')
 const {confirmUpdate}=require('./update-dialog.cjs')
 const {saveOffline}=require('./offline.cjs')
-const {showYoutubePlayer}=require('./youtube-lab.cjs')
+const {showYoutubePlayer,updateYoutubeRoom}=require('./youtube-lab.cjs')
 const {hostStartup,loginArgs}=require('./host-startup.cjs')
 const root = path.resolve(__dirname,'..')
 const preview = process.env.BRASA_TEST_DIR && process.argv.includes('--user-data-dir='+process.env.BRASA_TEST_DIR) ? process.env.BRASA_TEST_DIR : ''
@@ -393,6 +393,16 @@ function registerSwitch(){
     })
     if(!accepted || !primary(event))return false
     await showYoutubePlayer(win,video)
+    return true
+  })
+  ipcMain.handle('youtube-room',(event,room,track,open)=>{
+    if(!primary(event) || !Number.isSafeInteger(room) || room<1)return false
+    if(track!==null && (!track || !/^[\w-]{11}$/.test(track.video) || !/^[\w-]{16}$/.test(track.id) ||
+      !Number.isSafeInteger(track.generation) || !Number.isFinite(track.position) || track.position<0 ||
+      typeof track.paused!=='boolean' || !Number.isInteger(track.volume) || track.volume<0 || track.volume>100 ||
+      !(track.duration===null || Number.isFinite(track.duration) && track.duration>0 && track.duration<=7200)))return false
+    if(open===true && track)return showYoutubePlayer(win,track.video,room,track).then(()=>true)
+    updateYoutubeRoom(win,room,track)
     return true
   })
   ipcMain.handle('screen-audio', (event,reuse)=>{

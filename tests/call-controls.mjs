@@ -322,6 +322,39 @@ try{
  await a.getByLabel('Parar música para a sala',{exact:true}).click()
  await b.locator('.call-dj audio').waitFor({state:'detached'})
  console.log('Fila do DJ, avanço automático, controles e comandos do chat verificados em dois clientes.')
+ for(const p of [a,b])await p.evaluate(()=>{
+  window.brasa={...window.brasa,youtubeRoom:async(_room,track,open)=>{
+    if(open)window.joinedYoutube=true
+    window.youtubeTrack=track
+    return true
+  }}
+ })
+ await a.getByLabel('Abrir fila do DJ',{exact:true}).click()
+ await a.getByRole('button',{name:'Adicionar link do YouTube',exact:true}).click()
+ const youtube=a.getByRole('dialog',{name:'Adicionar link do YouTube'})
+ await youtube.getByLabel('Link do vídeo').fill('https://youtu.be/abcdefghijk')
+ await youtube.getByLabel('Título (opcional)').fill('Vídeo de teste')
+ await youtube.getByRole('checkbox').check()
+ await youtube.getByRole('button',{name:'Adicionar à fila'}).click()
+ for(const p of [a,b])await p.getByRole('button',{name:'Ouvir YouTube'}).click()
+ await b.getByLabel('Tocar para a sala',{exact:true}).click()
+ await a.waitForFunction(()=>window.youtubeTrack?.paused===false)
+ await a.getByLabel('Pausar para a sala',{exact:true}).click()
+ await b.waitForFunction(()=>window.youtubeTrack?.paused===true)
+ const {id,generation}=await a.evaluate(()=>window.youtubeTrack)
+ await a.evaluate(async({id,generation})=>{
+   const room=document.querySelector('.channel.voice.active')?.dataset.id
+   const current=await fetch('/api/state').then(r=>r.json())
+   const fallback=current.channels.find(channel=>channel.name==='Fogueira').id
+   const res=await fetch('/api/call-dj?room='+(room ?? fallback),{method:'POST',
+     headers:{'Content-Type':'application/json'},body:JSON.stringify({id,generation,action:'duration',duration:90})})
+   if(!res.ok)throw Error(await res.text())
+ },{id,generation})
+ await b.getByRole('slider',{name:'Tempo da música para toda a sala'}).fill('35')
+ await a.waitForFunction(()=>window.youtubeTrack?.position===35)
+ await a.getByLabel('Parar música para a sala',{exact:true}).click()
+ await b.waitForFunction(()=>window.youtubeTrack===null)
+ console.log('Link do YouTube, reprodução, pausa e mudança de posição sincronizados em dois clientes.')
  await a.getByLabel('Mesa de sons',{exact:true}).click()
  const board=a.getByRole('dialog',{name:'Mesa de sons',exact:true})
  const effect=a.waitForEvent('filechooser')

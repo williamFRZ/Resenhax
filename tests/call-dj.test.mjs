@@ -57,3 +57,27 @@ test('O relógio do servidor inicia a próxima faixa e repete quando solicitado'
   assert.equal(repeated.track.id,next.track.id)
   assert.ok(repeated.track.generation>next.track.generation)
 })
+
+test('O DJ sincroniza um vídeo autorizado sem disponibilizar seu áudio pelo servidor',async t=>{
+  const events=[]
+  const dj=callDj((room,state)=>events.push({room,state}))
+  t.after(()=>dj.close())
+  const link={action:'youtube',url:'https://www.youtube.com/watch?v=abcdefghijk&list=PL123',name:'Vídeo de teste'}
+  assert.throws(()=>dj.control(1,link),{status:400})
+  assert.throws(()=>dj.control(1,{...link,url:'https://www.youtube.com/playlist?list=PL123',authorized:true}),{status:400})
+  const first=dj.control(1,{...link,authorized:true}).track
+  assert.equal(first.video,'abcdefghijk')
+  assert.equal(first.paused,true)
+  assert.throws(()=>dj.stream(1,first.id,{},{}),{status:404})
+  const {id,generation}=first
+  dj.control(1,{id,generation,action:'duration',duration:110})
+  dj.control(1,{id,generation,action:'seek',position:32})
+  assert.equal(dj.snapshot(1).track.position,32)
+  assert.equal(dj.control(1,{id,generation,action:'play'}).track.paused,false)
+  assert.equal(dj.control(1,{id,generation,action:'pause'}).track.paused,true)
+  await dj.upload(1,request(),'Próxima.wav',()=>{},20)
+  assert.equal(dj.control(1,{id,generation,action:'next'}).track.name,'Próxima.wav')
+  assert.equal(dj.control(1,{id,generation,action:'duration',duration:1}).track.duration,20)
+  assert.equal(dj.snapshot(2).track,null)
+  assert.ok(events.every(event=>event.room===1))
+})

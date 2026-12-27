@@ -1,7 +1,7 @@
 const {BrowserWindow,shell}=require('electron')
 const {createServer}=require('node:http')
 
-const html=video=>`<!doctype html>
+const html=(video,shared)=>`<!doctype html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -15,6 +15,7 @@ const html=video=>`<!doctype html>
   <iframe id="player" title="Player oficial do YouTube" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
   <div class="controls">
     <a href="https://www.youtube.com/watch?v=${video}" target="_blank" rel="noopener">Abrir no YouTube</a>
+    ${shared?'<button id="shared-play" disabled>Tocar para a sala</button><label>Tempo da sala <input id="shared-seek" type="range" min="0" step="1" max="0" disabled></label>':''}
   </div>
   <output id="status" role="status">Carregando a API do YouTube…</output>
 </main></body></html>`
@@ -27,7 +28,65 @@ iframe{display:block;width:100%;min-width:200px;min-height:200px;aspect-ratio:16
 button,a{border-radius:10px;border:1px solid #83c9ea;padding:8px 12px;color:#0b4062;background:linear-gradient(#fbffff,#caedff);font:inherit;font-weight:650}
 a{text-decoration:none}button:disabled{opacity:.5}output{display:block;min-height:20px;color:#234b61}
 `
-const js=video=>`'use strict'
+function followRoom(player){
+  const play=document.getElementById('shared-play')
+  const seek=document.getElementById('shared-seek')
+  const link=document.querySelector('.controls a')
+  let track, loaded, reported, lastSeek, updating=false
+  async function send(action,fields={}){
+    if(!track)return
+    const response=await fetch('/report',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({id:track.id,generation:track.generation,action,...fields})})
+    if(!response.ok)throw Error('Controle da sala indisponível')
+  }
+  play.onclick=()=>{
+    if(track.paused)player.playVideo()
+    send(track.paused?'play':'pause').catch(()=>{})
+  }
+  seek.onchange=()=>send('seek',{position:Number(seek.value)}).catch(()=>{})
+  seek.onblur=()=>{if(track?.duration)seek.value=track.position}
+  async function sync(){
+    if(updating)return
+    updating=true
+    try{
+      const response=await fetch('/room')
+      if(!response.ok)return
+      track=await response.json()
+      player.setVolume(track.volume)
+      play.textContent=track.paused?'Tocar para a sala':'Pausar para a sala'
+      play.disabled=false
+      seek.disabled=!track.duration
+      seek.max=track.duration || 0
+      if(document.activeElement!==seek)seek.value=track.position
+      const identity=track.id+':'+track.generation
+      if(identity!==loaded){
+        loaded=identity
+        lastSeek=track.seekRevision
+        link.href='https://www.youtube.com/watch?v='+track.video
+        if(track.paused)player.cueVideoById(track.video,track.position)
+        else player.loadVideoById(track.video,track.position)
+        return
+      }
+      const current=player.getPlayerState()
+      if(lastSeek!==track.seekRevision || [1,2].includes(current) && Math.abs(player.getCurrentTime()-track.position)>1.5){
+        lastSeek=track.seekRevision
+        player.seekTo(track.position,true)
+      }
+      if(track.paused && (current===1 || current===3))player.pauseVideo()
+      if(!track.paused && (current===2 || current===5))player.playVideo()
+      const duration=player.getDuration()
+      if(!track.duration && current===1 && reported!==identity && Number.isFinite(duration) && duration>0 && duration<=7200){
+        await send('duration',{duration})
+        reported=identity
+      }
+    }catch{}finally{updating=false}
+  }
+  sync()
+  setInterval(sync,750)
+}
+
+const js=(video,shared)=>`'use strict'
+${shared?followRoom.toString():''}
 const frame=document.getElementById('player')
 const status=document.getElementById('status')
 const url=new URL('https://www.youtube.com/embed/${video}')
@@ -44,15 +103,17 @@ function fail(message){
 const timer=setTimeout(()=>fail('O player não respondeu. Confira a conexão com o YouTube.'),20000)
 window.onYouTubeIframeAPIReady=()=>{
   new YT.Player(frame,{events:{
-    onReady:()=>{
+    onReady:({target})=>{
       ready=true
       clearTimeout(timer)
       status.textContent='Player pronto.'
+      ${shared?'followRoom(target)':''}
     },
     onStateChange:event=>{
       if(ready && labels[event.data]!==undefined)
         status.textContent=labels[event.data]
     },
+    onAutoplayBlocked:()=>{status.textContent='Aperte Play no player do YouTube para acompanhar a sala.'},
     onError:event=>fail(errors[event.data] || 'Falha do YouTube ('+event.data+').')
   }})
 }
@@ -62,14 +123,41 @@ api.addEventListener('error',()=>fail('Não foi possível carregar a API do YouT
 document.head.append(api)
 `
 
-let lab, currentVideo, opening
-async function createPlayer(parent,video) {
+let lab, current, opening
+async function createPlayer(parent,video,room) {
   const assets=new Map([
-    ['/',['text/html; charset=utf-8',html(video)]],
+    ['/',['text/html; charset=utf-8',html(video,!!room)]],
     ['/lab.css',['text/css; charset=utf-8',css]],
-    ['/lab.js',['text/javascript; charset=utf-8',js(video)]]
+    ['/lab.js',['text/javascript; charset=utf-8',js(video,!!room)]]
   ])
-  const server=createServer((req,res)=>{
+  let address
+  const server=createServer(async(req,res)=>{
+    if(!address || req.headers.host!==new URL(address).host){res.writeHead(404).end();return}
+    if(room && req.method==='GET' && req.url==='/room'){
+      const {received,track}=room
+      const elapsed=track.position+(track.paused?0:(Date.now()-received)/1000)
+      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'})
+      res.end(JSON.stringify({...track,position:Math.min(elapsed,track.duration ?? elapsed)}))
+      return
+    }
+    if(room && req.method==='POST' && req.url==='/report' && req.headers.origin===new URL(address).origin &&
+        req.headers['content-type']==='application/json'){
+      try {
+        let raw=''
+        for await(const chunk of req){
+          raw+=chunk
+          if(raw.length>256){res.writeHead(413).end();return}
+        }
+        const {id,generation,action,position,duration}=JSON.parse(raw)
+        if(id!==room.track.id || generation!==room.track.generation || parent.isDestroyed()){
+          res.writeHead(409).end();return
+        }
+        if(!['play','pause','seek','duration'].includes(action)){res.writeHead(400).end();return}
+        parent.webContents.send('youtube-room-action',{room:room.id,id,generation,action,position,duration})
+        res.writeHead(204).end()
+      }catch{res.writeHead(400).end()}
+      return
+    }
     const asset=req.method==='GET' && assets.get(req.url)
     if(!asset){res.writeHead(404);res.end();return}
     res.writeHead(200,{
@@ -77,7 +165,7 @@ async function createPlayer(parent,video) {
       'Cache-Control':'no-store',
       'X-Content-Type-Options':'nosniff',
       'Referrer-Policy':'strict-origin-when-cross-origin',
-      'Content-Security-Policy':"default-src 'none'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; style-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com"
+      'Content-Security-Policy':"default-src 'none'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; connect-src 'self'; style-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com"
     })
     res.end(asset[1])
   })
@@ -85,7 +173,7 @@ async function createPlayer(parent,video) {
     server.once('error',reject)
     server.listen(0,'127.0.0.1',resolve)
   })
-  const address='http://127.0.0.1:'+server.address().port+'/'
+  address='http://127.0.0.1:'+server.address().port+'/'
   const stop=()=>{server.close();server.closeAllConnections()}
   try {
     if(parent.isDestroyed())throw Error('Janela principal indisponível.')
@@ -94,9 +182,9 @@ async function createPlayer(parent,video) {
       webPreferences:{partition:'resenhax-youtube-lab',sandbox:true,contextIsolation:true,nodeIntegration:false,
         webSecurity:true,webviewTag:false}
     })
-    currentVideo=video
+    current={parent,video,room}
     window.on('closed',()=>{
-      if(lab===window){lab=null;currentVideo=null}
+      if(lab===window){lab=null;current=null}
       stop()
     })
     window.on('minimize',()=>window.close())
@@ -119,15 +207,26 @@ async function createPlayer(parent,video) {
   }
 }
 
-function showYoutubePlayer(parent,video) {
+function showYoutubePlayer(parent,video,roomId,track) {
   if(!/^[\w-]{11}$/.test(video))throw Error('Identificador de vídeo inválido.')
-  if(opening)return opening.then(()=>showYoutubePlayer(parent,video))
+  if(opening)return opening.then(()=>showYoutubePlayer(parent,video,roomId,track))
   if(lab && !lab.isDestroyed()){
-    if(currentVideo===video){lab.show();lab.focus();return Promise.resolve()}
+    if(current.parent===parent && (roomId?current.room?.id===roomId:!current.room && current.video===video)){
+      if(roomId)updateYoutubeRoom(parent,roomId,track)
+      lab.show();lab.focus();return Promise.resolve()
+    }
     lab.destroy()
   }
-  opening=createPlayer(parent,video).finally(()=>{opening=null})
+  const room=roomId?{id:roomId,track,received:Date.now()}:null
+  opening=createPlayer(parent,video,room).finally(()=>{opening=null})
   return opening
 }
 
-module.exports={showYoutubePlayer}
+function updateYoutubeRoom(parent,roomId,track){
+  if(current?.parent!==parent || current.room?.id!==roomId)return
+  if(!track){lab.destroy();return}
+  current.room.track=track
+  current.room.received=Date.now()
+}
+
+module.exports={showYoutubePlayer,updateYoutubeRoom}

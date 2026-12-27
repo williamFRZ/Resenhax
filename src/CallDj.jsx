@@ -35,9 +35,11 @@ export function CallDj({room,visible,deaf,output,report}) {
   const [blocked,setBlocked]=useState(false)
   const [uploading,setUploading]=useState(false)
   const [panel,setPanel]=useState('')
+  const [addingLink,setAddingLink]=useState(false)
+  const [youtubeDraft,setYoutubeDraft]=useState('')
   const [volume,setVolume]=usePlaybackVolume('dj','resenhax-dj-volume',100)
   const player=useRef(null), input=useRef(null), seekTimer=useRef(null)
-  const received=useRef(0), latest=useRef(null), uploadController=useRef(null)
+  const received=useRef(0), latest=useRef(null), uploadController=useRef(null), joined=useRef(false)
   const endpoint='call-dj?room='+room
 
   function apply(next){
@@ -54,17 +56,24 @@ export function CallDj({room,visible,deaf,output,report}) {
 
   useEffect(()=>{
     let alive=true
+    joined.current=true
     async function load(){
       try{const next=await api(endpoint);if(alive)apply(next)}catch{}
     }
     const changed=e=>{if(e.detail.room===room)apply(e.detail.state)}
-    const showPanel=e=>{if(e.detail.room===room)setPanel(e.detail.panel)}
+    const showPanel=e=>{
+      if(e.detail.room!==room)return
+      if(e.detail.panel==='youtube')setYoutubeDraft(e.detail.url ?? '')
+      setPanel(e.detail.panel)
+    }
     window.addEventListener('resenhax-dj',changed)
     window.addEventListener('resenhax-dj-panel',showPanel)
     load()
     const interval=setInterval(load,5000)
     return ()=>{
       alive=false
+      joined.current=false
+      window.brasa?.youtubeRoom?.(room,null).catch(()=>{})
       clearInterval(interval)
       clearTimeout(seekTimer.current)
       uploadController.current?.abort()
@@ -76,6 +85,45 @@ export function CallDj({room,visible,deaf,output,report}) {
   const track=state?.track
   const upcoming=state?.upcoming ?? []
   const history=state?.history ?? []
+  useEffect(()=>{
+    if(!track?.video){
+      window.brasa?.youtubeRoom?.(room,null).catch(()=>{})
+      return
+    }
+    const timer=setInterval(()=>setElapsed(track.position+(track.paused?0:(performance.now()-received.current)/1000)),250)
+    setDuration(track.duration || 0)
+    window.brasa?.youtubeRoom?.(room,{...track,volume:deaf?0:volume}).catch(()=>{})
+    return ()=>clearInterval(timer)
+  },[room,track,volume,deaf])
+  useEffect(()=>window.brasa?.onYoutubeRoomAction?.(async event=>{
+    if(event.room!==room || event.id!==latest.current?.track?.id || event.generation!==latest.current?.track?.generation)return
+    const {id,generation,action,position,duration}=event
+    try{
+      const next=await api(endpoint,{id,generation,action,position,duration})
+      if(joined.current)apply(next)
+    }catch(e){report(e.message)}
+  }),[room,endpoint,report])
+
+  async function openYoutube(){
+    try{
+      if(!await window.brasa.youtubeRoom(room,{...track,volume:deaf?0:volume},true))throw Error()
+      const current=latest.current?.track
+      await window.brasa.youtubeRoom(room,joined.current && current?.video?{...current,volume:deaf?0:volume}:null)
+    }catch{report('Não foi possível abrir o player do YouTube.')}
+  }
+
+  async function addYoutube(event){
+    event.preventDefault()
+    const form=new FormData(event.currentTarget)
+    setAddingLink(true)
+    try{
+      const next=await api(endpoint,{action:'youtube',url:String(form.get('url')).trim(),name:String(form.get('title')).trim(),authorized:form.has('authorized')})
+      if(!joined.current)return
+      apply(next)
+      setPanel('')
+    }catch(e){report(e.message)}
+    finally{setAddingLink(false)}
+  }
   useEffect(()=>{
     const audio=player.current
     if(audio && typeof audio.setSinkId==='function')audio.setSinkId(output || '').catch(()=>{})
@@ -173,6 +221,7 @@ export function CallDj({room,visible,deaf,output,report}) {
           <Icon label="Parar música para a sala" onClick={()=>command('stop')}><Square/></Icon>
         </>}
         <Icon label="Abrir fila do DJ" onClick={()=>setPanel('queue')}><ListMusic/></Icon>
+        {track?.video && window.brasa?.youtubeRoom && <button type="button" className="btn primary" onClick={openYoutube}>Ouvir YouTube</button>}
         {blocked && !track?.paused && <button className="btn secondary" onClick={()=>player.current?.play().then(()=>setBlocked(false)).catch(()=>{})}>Ativar som do DJ</button>}
         <button className="btn secondary" type="button" disabled={uploading} onClick={()=>input.current?.click()}>
           <Upload/>{uploading?'Enviando…':track?'Adicionar faixas':'Tocar arquivo'}
@@ -180,9 +229,9 @@ export function CallDj({room,visible,deaf,output,report}) {
       </div>
       <input ref={input} hidden type="file" multiple accept=".mp3,.wav,audio/mpeg,audio/wav" onChange={upload}/>
       {track && <>
-        <audio key={track.id+':'+track.generation} ref={player} preload="auto" muted={deaf} onTimeUpdate={e=>setElapsed(e.currentTarget.currentTime)}
+        {!track.video && <audio key={track.id+':'+track.generation} ref={player} preload="auto" muted={deaf} onTimeUpdate={e=>setElapsed(e.currentTarget.currentTime)}
           onError={()=>report('Não foi possível tocar o áudio da sala.')}
-          src={'/api/call-dj/audio?room='+room+'&id='+encodeURIComponent(track.id)}/>
+          src={'/api/call-dj/audio?room='+room+'&id='+encodeURIComponent(track.id)}/>}
         <div className="call-dj-time">
           <output>{format(seek ?? elapsed)}</output>
           <input type="range" aria-label="Tempo da música para toda a sala" min={0} max={duration || 0}
@@ -215,6 +264,15 @@ export function CallDj({room,visible,deaf,output,report}) {
         <button className="btn secondary" type="button" disabled={!upcoming.length} onClick={()=>command('clear')}>Limpar próximas</button>
       </div>}
       <button className="btn secondary" type="button" onClick={()=>setPanel('help')}>Comandos do DJ</button>
+      {window.brasa?.youtubeRoom && <button className="btn secondary" type="button" onClick={()=>{setYoutubeDraft('');setPanel('youtube')}}>Adicionar link do YouTube</button>}
+    </Modal>}
+    {panel==='youtube' && <Modal title="Adicionar link do YouTube" close={()=>setPanel('')} cls="dj-queue">
+      <form className="stack" onSubmit={addYoutube}>
+        <label>Link do vídeo<input type="url" name="url" defaultValue={youtubeDraft} required maxLength="1000" autoFocus/></label>
+        <label>Título (opcional)<input name="title" maxLength="100"/></label>
+        <label className="profile-noise"><input type="checkbox" name="authorized" required/>Tenho autorização para reproduzir este vídeo.</label>
+        <button type="submit" className="btn primary" disabled={addingLink}>{addingLink?'Adicionando…':'Adicionar à fila'}</button>
+      </form>
     </Modal>}
     {panel==='help' && <Modal title="Comandos do DJ" close={()=>setPanel('')} cls="dj-queue">
       <ul className="dj-command-list">

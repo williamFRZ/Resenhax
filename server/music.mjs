@@ -9,7 +9,7 @@ export function musicCommand(text) {
   return youtubeItem(argument) || (command?{help:true}:null)
 }
 
-function youtubeItem(argument) {
+function youtubeItem(argument,preferVideo=false) {
   if(!/^https:\/\/\S+$/iu.test(argument || ''))return null
   let link
   try{link=new URL(argument)}catch{return null}
@@ -20,14 +20,14 @@ function youtubeItem(argument) {
       /^\/(?:shorts|live)\/([\w-]{11})\/?$/u.exec(link.pathname)?.[1]
   const allowed=link.hostname==='youtu.be'?validVideo.test(video || ''):
     ['/watch','/playlist'].includes(link.pathname) || validVideo.test(video || '')
-  if(allowed && validPlaylist.test(list))return {url:'https://www.youtube.com/playlist?list='+list,kind:'Playlist'}
+  if(!preferVideo && allowed && validPlaylist.test(list))return {url:'https://www.youtube.com/playlist?list='+list,kind:'Playlist'}
   if(validVideo.test(video || ''))return {url:'https://www.youtube.com/watch?v='+video,kind:'Vídeo'}
   return null
 }
 
 export function youtubeVideoId(url) {
   if(typeof url!=='string' || url.length>1000)return null
-  const item=youtubeItem(url)
+  const item=youtubeItem(url,true)
   return item?.kind==='Vídeo'?new URL(item.url).searchParams.get('v'):null
 }
 

@@ -168,7 +168,7 @@ function ComposerDrawer({actions}) {
   </div>
 }
 
-function MusicQueue({queue,report}) {
+function MusicQueue({queue,report,room}) {
   return <section className="music-queue" aria-label="Fila do DJ Resenhax">
     <span className="music-avatar" aria-hidden="true"><Music2/></span>
     <div>
@@ -181,6 +181,10 @@ function MusicQueue({queue,report}) {
           {item.kind==='Vídeo' && window.brasa?.youtubePlayer && <button type="button" className="btn secondary youtube-open" onClick={async()=>{
             try{await window.brasa.youtubePlayer(item.url)}catch{report('Não foi possível abrir o player do YouTube.')}
           }}>Ver no Resenhax</button>}
+          {room && item.kind==='Vídeo' && window.brasa?.youtubeRoom && <button type="button" className="btn secondary"
+            onClick={()=>window.dispatchEvent(new CustomEvent('resenhax-dj-panel',{detail:{room,panel:'youtube',url:item.url}}))}>
+            Adicionar ao DJ da call
+          </button>}
         </li>)}</ol>
       </details>}
     </div>
@@ -452,7 +456,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
         }}>Desafixar</button>}
       </li>)}</ul>
     </Modal>}
-    {channel.music && !q && <MusicQueue queue={music} report={report}/>}
+    {channel.music && !q && <MusicQueue queue={music} report={report} room={opts.call?.room && opts.call.channel?.id}/>}
     {q && <div className="filter">Busca em {channel.direct?channel.name:'#'+channel.name}<button onClick={reset}>Limpar busca <X/></button></div>}
     <div className="scroller" ref={scroller} onScroll={e=>{const n=e.target;if(n.scrollHeight-n.scrollTop-n.clientHeight<60)newBelow(false)}}>
       {loading ? <p className="quiet">Carregando…</p> : !messages.length ?

@@ -1,5 +1,6 @@
 import {ensure,field,random} from './db.mjs'
 import {djCommand} from './dj-commands.mjs'
+import {youtubeVideoId} from './music.mjs'
 
 export const maxDjBytes=12*1024*1024
 const maxTotalBytes=64*1024*1024
@@ -8,7 +9,7 @@ const maxTracks=10
 const lifetime=2*60*60*1000
 const repeatModes=['off','track','queue']
 const actions=['play','pause','seek','stop','next','previous','shuffle','repeat','jump','remove','clear']
-const trackInfo=({id,name,duration})=>({id,name,duration})
+const trackInfo=({id,name,duration,video})=>({id,name,duration,...(video?{video}:{})})
 
 export function callDj(notify=()=>{}) {
   const rooms=new Map()
@@ -18,10 +19,10 @@ export function callDj(notify=()=>{}) {
     const session=rooms.get(room)
     const now=Date.now()
     if(!session)return {now,revision,track:null,upcoming:[],history:[],repeat:'off'}
-    const {tracks,index,paused,position,changed,repeat,generation}=session
+    const {tracks,index,paused,position,changed,repeat,generation,seekRevision}=session
     const current=tracks[index]
     const elapsed=position+(paused?0:(now-changed)/1000)
-    return {now,revision,track:{...trackInfo(current),paused,generation,
+    return {now,revision,track:{...trackInfo(current),paused,generation,seekRevision,
       position:current.duration===null?elapsed:Math.min(current.duration,elapsed)},
       upcoming:tracks.slice(index+1).map(trackInfo),history:tracks.slice(0,index).map(trackInfo),repeat}
   }
@@ -94,12 +95,16 @@ export function callDj(notify=()=>{}) {
     const wave=extension==='wav' && bytes.toString('ascii',0,4)==='RIFF' && bytes.toString('ascii',8,12)==='WAVE'
     const mp3=extension==='mp3' && (bytes.toString('ascii',0,3)==='ID3' || (bytes[0]===255 && (bytes[1]&224)===224))
     ensure(wave || mp3,'Áudio inválido.',415)
+    const used=[...rooms.values()].flatMap(item=>item.tracks).reduce((total,track)=>total+(track.bytes?.length ?? 0),0)
+    ensure(used+bytes.length<=maxTotalBytes,'O DJ está sem espaço. Remova faixas ou pare uma fila para liberar memória.',409)
+    return enqueue(room,{id:random(12),name,bytes,duration,mime:wave?'audio/wav':'audio/mpeg'})
+  }
+
+  function enqueue(room,track) {
     let session=rooms.get(room)
     ensure(session || rooms.size<maxRooms,'O DJ já está em uso em outras salas.',409)
-    const used=[...rooms.values()].flatMap(item=>item.tracks).reduce((total,track)=>total+track.bytes.length,0)
-    ensure(used+bytes.length<=maxTotalBytes,'O DJ está sem espaço. Remova faixas ou pare uma fila para liberar memória.',409)
     if(!session){
-      session={tracks:[],index:0,position:0,paused:false,changed:Date.now(),repeat:'off',generation:1}
+      session={tracks:[],index:0,position:0,paused:!!track.video,changed:Date.now(),repeat:'off',generation:1,seekRevision:0}
       rooms.set(room,session)
     }
     if(session.tracks.length>=maxTracks && session.index>0 && session.repeat!=='queue') {
@@ -107,12 +112,27 @@ export function callDj(notify=()=>{}) {
       session.index--
     }
     ensure(session.tracks.length<maxTracks,'A fila chegou ao limite de 10 faixas. Remova uma faixa para continuar.',409)
-    session.tracks.push({id:random(12),name,bytes,duration,mime:wave?'audio/wav':'audio/mpeg'})
+    session.tracks.push(track)
     return publish(room)
   }
 
   function control(room,command) {
-    const {id,generation,action,position,mode,target,query}=command.command===undefined?command:djCommand(command.command)
+    if(command.action==='youtube'){
+      const video=youtubeVideoId(command.url)
+      ensure(video,'Cole o link de um vídeo individual do YouTube.')
+      ensure(command.authorized===true,'Confirme que você tem autorização para reproduzir o vídeo.')
+      const name=field(command.name ?? '',0,100,'O título') || 'YouTube · '+video
+      return enqueue(room,{id:random(12),name,video,duration:null})
+    }
+    const {id,generation,action,position,mode,target,query,duration}=command.command===undefined?command:djCommand(command.command)
+    if(action==='duration'){
+      const session=rooms.get(room)
+      const current=session?.tracks[session.index]
+      if(!current?.video || current.id!==id || session.generation!==generation || current.duration!==null)return snapshot(room)
+      ensure(Number.isFinite(duration) && duration>0 && duration<=7200,'Duração inválida.')
+      current.duration=duration
+      return publish(room)
+    }
     ensure(actions.includes(action),'Comando inválido.',command.command===undefined && !rooms.has(room)?409:400)
     const session=rooms.get(room)
     ensure(session,'Envie uma faixa para começar a usar o DJ.',409)
@@ -136,6 +156,7 @@ export function callDj(notify=()=>{}) {
         ensure(typeof position==='number' && Number.isFinite(position) && position>=0 && position<=7200,'Tempo inválido.')
         session.position=Math.min(position,current.duration??7200)
         session.changed=now
+        session.seekRevision++
         break
       case 'repeat':
         ensure(repeatModes.includes(mode),'Modo de repetição inválido.')
@@ -172,7 +193,7 @@ export function callDj(notify=()=>{}) {
   function stream(room,id,req,res) {
     const session=rooms.get(room)
     const item=session?.tracks[session.index]
-    ensure(item?.id===id,'Faixa indisponível.',404)
+    ensure(item?.id===id && item.bytes,'Faixa indisponível.',404)
     const size=item.bytes.length
     let start=0,end=size-1,status=200
     if(req.headers.range) {
