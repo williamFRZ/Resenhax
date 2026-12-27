@@ -34,7 +34,9 @@ export function useCall(report, send, connected) {
   const live = useRef(null), seq = useRef(0)
   const ready=useRef(false), quiet=useRef(deaf)
   quiet.current=deaf
-  useEffect(()=>{muteCallSounds(deaf);return ()=>muteCallSounds(false)},[deaf])
+  const sharingAudio=!!room?.localParticipant.getTrackPublication('screen_share_audio')?.track
+  const suspendingPlayback=deaf || sharingAudio
+  useEffect(()=>{muteCallSounds(suspendingPlayback);return ()=>muteCallSounds(false)},[suspendingPlayback])
   const mic = !!room?.localParticipant.isMicrophoneEnabled
   const sharing=!!room?.localParticipant.isScreenShareEnabled
   function leave() {
@@ -110,7 +112,9 @@ export function useCall(report, send, connected) {
         client.on(RoomEvent[event],()=>render(x=>x+1))
       }
       client.on(RoomEvent.LocalTrackUnpublished,publication=>{
-        if(publication.source==='screen_share' && live.current===client){
+        if(live.current!==client)return
+        if(publication.source==='screen_share_audio')window.brasa?.screenAudio?.('audio-off').catch(()=>{})
+        if(publication.source==='screen_share'){
           setScreenInfo(null)
           window.brasa?.screenAudio?.(false).catch(()=>{})
         }
@@ -279,7 +283,11 @@ export function useCall(report, send, connected) {
           resolution:{width,height,frameRate},contentHint:frameRate>30?'motion':'detail'
         },{screenShareEncoding:{maxBitrate,maxFramerate:frameRate}})
         const info=enabled?await window.brasa?.screenShareInfo?.().catch(()=>null):null
-        if(live.current===room)setScreenInfo(info ?? null)
+        if(live.current===room){
+          setScreenInfo(info ?? null)
+          if(enabled && !local.getTrackPublication('screen_share_audio')?.track)
+            window.brasa?.screenAudio?.('audio-off').catch(()=>{})
+        }
       }
     } catch(e) {
       if (type==='screen') {
@@ -307,7 +315,10 @@ export function useCall(report, send, connected) {
       if(room!==live.current || !local.isScreenShareEnabled)await local.unpublishTrack(audioTrack,true)
     }catch{
       audioTrack?.stop()
-      if(room===live.current)report('Não foi possível alterar o áudio da transmissão.')
+      if(room===live.current){
+        if(!local.getTrackPublication('screen_share_audio')?.track)window.brasa?.screenAudio?.('audio-off').catch(()=>{})
+        report('Não foi possível alterar o áudio da transmissão.')
+      }
     }finally{if(room===live.current)setPending(false)}
   }
   useEffect(()=>{
@@ -315,7 +326,7 @@ export function useCall(report, send, connected) {
     return window.brasa?.onMute(action=>toggle(action==='deaf'?'deaf':'mic'))
   },[room,mic,deaf,pending,noise,effect])
   useLocalShortcuts(room,action=>toggle(action==='deaf'?'deaf':'mic'))
-  return { room, channel, join, leave, toggle, toggleScreenAudio, mic, deaf, pending, noise, configureMic, effect, report,
+  return { room, channel, join, leave, toggle, toggleScreenAudio, mic, deaf, suspendingPlayback, pending, noise, configureMic, effect, report,
     settings,setSettings,volumes,muted,audio,speaking,screenInfo,quality,changeQuality,pushToTalk,changePushToTalk,
     retrying:!!retryState.current,
     setVolume:(id,value)=>setVolumes(previous=>({...previous,[id]:value})),
@@ -491,6 +502,7 @@ export function CallPanel({call, people, visible, onShow}) {
           aria-pressed={withAudio} disabled={pending} onClick={call.toggleScreenAudio}>
           {withAudio?<Volume2/>:<VolumeX/>}{withAudio?'Desligar áudio do computador':'Ligar áudio do computador'}
         </button>}
+        {withAudio && <small>Som da chamada pausado neste PC para evitar retorno.</small>}
       </div> :
         active ? <Stream track={track} mirror={!sharing && peer === local}/> :
         <Avatar user={person} size={largeTiles?88:44}/>}
@@ -516,7 +528,7 @@ export function CallPanel({call, people, visible, onShow}) {
     </div>
   }
   return <section className={'call '+(visible?'call-view':'call-dock')} aria-label="Chamada">
-    {room && <CallDj key={channel.id} room={channel.id} visible={visible} deaf={deaf} output={call.audio.output} report={call.report}/>}
+    {room && <CallDj key={channel.id} room={channel.id} visible={visible} deaf={call.suspendingPlayback} output={call.audio.output} report={call.report}/>}
     {visible && room?.state!=='connected' && <div className="call-status" role="status"><LoaderCircle className="spin"/>{room || call.retrying?'Reconectando…':'Conectando…'}</div>}
     {room && <>
       {visible && <>
@@ -537,7 +549,7 @@ export function CallPanel({call, people, visible, onShow}) {
         </section>}
       </>}
       {peers.slice(1).flatMap(peer=>[...peer.audioTrackPublications.values()].filter(t=>t.track)
-        .map(t=><Stream key={t.trackSid} track={t.track} audio silent={deaf || (t.source==='screen_share_audio'?!!screenMute[peer.identity]:!!muted[peer.identity])}
+        .map(t=><Stream key={t.trackSid} track={t.track} audio silent={call.suspendingPlayback || (t.source==='screen_share_audio'?!!screenMute[peer.identity]:!!muted[peer.identity])}
           volume={(t.source==='screen_share_audio'?screenVolumes:volumes)[peer.identity] ?? 1}/>))}
       {!room.canPlaybackAudio && <button className="listen" onClick={()=>room.startAudio()}>Ativar som da chamada</button>}
     </>}

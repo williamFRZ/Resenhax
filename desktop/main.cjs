@@ -5,6 +5,7 @@ const {randomBytes,createHash}=require('node:crypto')
 const { pathToFileURL } = require('node:url')
 const {createUpdater,newerInstalled}=require('./updater.cjs')
 const {confirmUpdate}=require('./update-dialog.cjs')
+const {showYoutubeLab}=require('./youtube-lab.cjs')
 const root = path.resolve(__dirname,'..')
 const preview = process.env.BRASA_TEST_DIR && process.argv.includes('--user-data-dir='+process.env.BRASA_TEST_DIR) ? process.env.BRASA_TEST_DIR : ''
 // Keep the existing database, server identity and Electron sessions on upgrade.
@@ -193,8 +194,8 @@ function clearScreenCapture(web) {
   screenSources.delete(web)
   if(web.isDestroyed())return
   web.removeListener('did-start-navigation',capture.clear)
+  web.setAudioMuted(capture.wasMuted)
   if(capture.monitor) {
-    web.setAudioMuted(capture.wasMuted)
     const window=BrowserWindow.fromWebContents(web)
     if(window && !window.isDestroyed())window.setContentProtection(capture.wasProtected)
   }
@@ -231,7 +232,9 @@ function setupSecurity(){
       if(!screens.length || source!==origin || !owned(web) || request.frame!==web.mainFrame)return respond(null)
       if(reuse){
         const video=screens.find(screen=>screen.id===capture.id)
-        return respond(video && screenSources.get(web)===capture?{video,audio:'loopback'}:null)
+        if(!video || screenSources.get(web)!==capture)return respond(null)
+        web.setAudioMuted(true)
+        return respond({video,audio:'loopback'})
       }
       const chosen=await new Promise(resolve=>{
         let done=false
@@ -267,10 +270,8 @@ function setupSecurity(){
         clear:()=>clearScreenCapture(web)}
       screenSources.set(web,captureState)
       web.once('did-start-navigation',captureState.clear)
-      if(monitor) {
-        web.setAudioMuted(true)
-        window.setContentProtection(true)
-      }
+      if(monitor || chosen.audio)web.setAudioMuted(true)
+      if(monitor)window.setContentProtection(true)
       respond(chosen)
     } catch {respond(null)}
   })
@@ -325,10 +326,19 @@ function bindShortcuts(keys) {
 }
 function registerSwitch(){
   const primary=event=>owned(event.sender) && event.senderFrame===win.webContents.mainFrame
+  ipcMain.handle('youtube-lab',async event=>{
+    if(!primary(event))return false
+    await showYoutubeLab(win)
+    return true
+  })
   ipcMain.handle('screen-audio', (event,reuse)=>{
     if(!primary(event))return false
     if(reuse===false){clearScreenCapture(event.sender);return true}
     const capture=screenSources.get(event.sender)
+    if(reuse==='audio-off' && capture){
+      event.sender.setAudioMuted(capture.monitor || capture.wasMuted)
+      return true
+    }
     if(reuse==='cancel' && capture){capture.reuseUntil=0;return true}
     if(reuse!==true || !capture)return false
     capture.reuseUntil=Date.now()+5000

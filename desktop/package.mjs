@@ -25,7 +25,7 @@ Resource.IconGroupEntry.replaceIconsForResource(resources.entries,group.id,group
 resources.outputResource(exe)
 writeFileSync(join(out,'Resenhax.exe'),Buffer.from(exe.generate()))
 
-for(const file of ['package.json','package-lock.json','dist','server','bin','desktop/main.cjs','desktop/preload.cjs','desktop/updater.cjs','desktop/update-dialog.cjs']){
+for(const file of ['package.json','package-lock.json','dist','server','bin','desktop/main.cjs','desktop/preload.cjs','desktop/updater.cjs','desktop/update-dialog.cjs','desktop/youtube-lab.cjs']){
   cpSync(file,join(src,file),{recursive:true})
 }
 const lock = JSON.parse(readFileSync('package-lock.json'))

@@ -168,12 +168,16 @@ function ComposerDrawer({actions}) {
   </div>
 }
 
-function MusicQueue({queue}) {
+function MusicQueue({queue,report}) {
   return <section className="music-queue" aria-label="Fila do DJ Resenhax">
     <span className="music-avatar" aria-hidden="true"><Music2/></span>
     <div>
       <b>DJ Resenhax</b>
       <small>Envie <strong>@DJ</strong> seguido de um link do YouTube. Use <strong>@DJ próxima</strong> para avançar.</small>
+      {!!window.brasa?.youtubeLab && <button className="btn secondary" onClick={async()=>{
+        try{if(!await window.brasa.youtubeLab())throw Error()}
+        catch{report('Não foi possível abrir o teste do YouTube.')}
+      }}>Testar player do YouTube</button>}
       {queue.length>0 && <details>
         <summary>Fila · {queue.length} {queue.length===1?'item':'itens'}</summary>
         <ol>{queue.map(item=><li key={item.id}><a href={item.url} target="_blank" rel="noopener noreferrer">
@@ -448,7 +452,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
         }}>Desafixar</button>}
       </li>)}</ul>
     </Modal>}
-    {channel.music && !q && <MusicQueue queue={music}/>}
+    {channel.music && !q && <MusicQueue queue={music} report={report}/>}
     {q && <div className="filter">Busca em {channel.direct?channel.name:'#'+channel.name}<button onClick={reset}>Limpar busca <X/></button></div>}
     <div className="scroller" ref={scroller} onScroll={e=>{const n=e.target;if(n.scrollHeight-n.scrollTop-n.clientHeight<60)newBelow(false)}}>
       {loading ? <p className="quiet">Carregando…</p> : !messages.length ?

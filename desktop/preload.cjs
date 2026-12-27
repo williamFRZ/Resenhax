@@ -1,5 +1,6 @@
 const {contextBridge,ipcRenderer}=require('electron')
 contextBridge.exposeInMainWorld('brasa',{
+  youtubeLab: () => ipcRenderer.invoke('youtube-lab'),
   deviceKey: () => ipcRenderer.invoke('device-key'),
   soundSettings: (value) => ipcRenderer.invoke('sound-settings',value),
   audioDevices: (value) => ipcRenderer.invoke('audio-devices',value),
