@@ -9,7 +9,14 @@ const THEME_COLORS = {
 
 function getStoredTheme() {
   try {
-    return localStorage.getItem(STORAGE_KEY) === 'dark' ? 'dark' : 'light'
+    const desktop=window.brasa?.themePreference?.()
+    if(desktop==='light' || desktop==='dark')return desktop
+    const saved = localStorage.getItem(STORAGE_KEY)
+    if(saved==='light' || saved==='dark'){
+      window.brasa?.themePreference?.(saved)
+      return saved
+    }
+    return 'light'
   } catch {
     return 'light'
   }
@@ -28,10 +35,11 @@ function applyTheme(theme) {
 }
 
 // Apply stored theme before initial React mount to avoid flicker.
-applyTheme(getStoredTheme())
+const initialTheme=getStoredTheme()
+applyTheme(initialTheme)
 
 export function useTheme() {
-  const [theme, setTheme] = useState(getStoredTheme)
+  const [theme, setTheme] = useState(initialTheme)
   const activeTransition = useRef(null)
 
   useEffect(() => {
@@ -40,6 +48,7 @@ export function useTheme() {
 
   function toggleTheme() {
     const next = theme === 'dark' ? 'light' : 'dark'
+    window.brasa?.themePreference?.(next)
     if (typeof document.startViewTransition !== 'function') {
       applyTheme(next)
       setTheme(next)

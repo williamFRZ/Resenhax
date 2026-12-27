@@ -201,9 +201,16 @@ for (let step=0;step<2;step++) {
         await page.getByLabel('Compartilhar tela',{exact:true}).waitFor()
       }
       await page.getByLabel('Sair da chamada').click()
+      if(!oldBuild){
+        await page.getByRole('button',{name:'Ativar modo escuro',exact:true}).click()
+        await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark')
+      }
       console.log('Janela, cadastro, mensagem e sala de voz OK')
     } else {
-      if(!process.env.BRASA_UPGRADE_FROM)assert.deepEqual(await page.evaluate(()=>window.brasa.audioDevices()),{audioinput:{id:'default',label:''}})
+      if(!process.env.BRASA_UPGRADE_FROM){
+        assert.deepEqual(await page.evaluate(()=>window.brasa.audioDevices()),{audioinput:{id:'default',label:''}})
+        await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark')
+      }
       await page.getByRole('button',{name:'Hospedar neste PC'}).click()
       assert.equal(await page.getByLabel('Nome do servidor').inputValue(),
         process.env.BRASA_UPGRADE_FROM?'Turma do Resenhax':'Resenha do teste')

@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('brasa',{
   shortcuts: (keys) => ipcRenderer.invoke('shortcuts',keys),
   captureShortcuts: (active) => ipcRenderer.invoke('capture-shortcuts',active),
   recentServer: () => ipcRenderer.invoke('recent-server'),
+  themePreference: (value) => ipcRenderer.sendSync('theme-preference',value),
   hostName: (name) => ipcRenderer.invoke('host-name',name),
   discoverVpn: (target) => ipcRenderer.invoke('vpn-discover',target),
   vpnLobby: () => ipcRenderer.invoke('vpn-lobby'),

@@ -112,9 +112,19 @@ export function SwitchServer({local, close, discover=false, inCall=false}) {
     if (busy) return
     setBusy(true); setError('')
     try { await window.brasa.change(value.trim()) }
-    catch { setError(value.trim().startsWith('wecall:')?
-      'Confira o convite, a rede do Radmin e se o anfitrião está online. Se a identidade mudou, peça um novo endereço.':
-      'Use o endereço HTTPS do servidor ou cole o convite completo do Radmin.') }
+    catch (error) {
+      const message=error.message
+      if(value.trim().startsWith('wecall:')){
+        setError('Confira o convite, a rede do Radmin e se o anfitrião está online. Se a identidade mudou, peça um novo endereço.')
+      }else if(/Endereço inválido|Invalid URL/.test(message)){
+        setError('Use o endereço HTTPS do servidor ou o link completo de convite.')
+      }else if(/ERR_CERT_[A-Z_]+/.test(message)){
+        setError('O Resenhax não conseguiu validar o certificado HTTPS. Confira o certificado fornecido pelo administrador e reabra o aplicativo.')
+      }else{
+        const code=message.match(/\bERR_[A-Z_]+\b/)?.[0]
+        setError('Não foi possível abrir o servidor. Confira se a VPN está ativa.'+(code?' Código '+code+'.':''))
+      }
+    }
     finally {setBusy(false)}
   }
   return <Modal title={discover?'Ver hosts':'Trocar servidor'} close={close}>
@@ -285,12 +295,14 @@ export function Login({state,refresh,theme,toggleTheme}) {
   const [busy,setBusy]=useState(false)
   const [request,setRequest]=useState(null)
   useEffect(()=>{
-    const resume=state.vpnAdmission && location.hash==='#retomar' || state.local && state.vpn && location.hash==='#host-auto'
+    const cloudReturn=!state.local && !state.vpnAdmission && localStorage.getItem('resenhax-resume')==='yes'
+    const resume=cloudReturn || state.vpnAdmission && location.hash==='#retomar' || state.local && state.vpn && location.hash==='#host-auto'
     if(!resume || !window.brasa?.deviceKey)return
     let active=true
+    setBusy(true)
     window.brasa.deviceKey().then(device=>api('enter',{device,resume:true})).then(()=>{
       if(active){history.replaceState(null,'','/');refresh()}
-    }).catch(()=>{})
+    }).catch(()=>{}).finally(()=>{if(active)setBusy(false)})
     return ()=>{active=false}
   },[state.vpnAdmission,state.local,state.vpn])
   useEffect(()=>{

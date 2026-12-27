@@ -16,6 +16,7 @@ app.setPath('userData',preview ? path.resolve(preview) : path.join(app.getPath('
 app.setName('Resenhax')
 const data = app.getPath('userData')
 const preference = path.join(data,'servidor.txt')
+const themeFile = path.join(data,'tema.txt')
 const startupHost=app.isPackaged && !preview && process.platform==='win32'
   ? hostStartup(app,data,process.execPath) : null
 const archiveFolder=path.join(data,'Historicos')
@@ -175,7 +176,6 @@ async function load(address,autoHost=false) {
     else if (remote) {
       win=current
       if(!preview) dialog.showErrorBox('Resenhax','O servidor não respondeu ou a identidade mudou. Confira a VPN e peça um endereço atualizado. Abrindo o modo local.')
-      fs.writeFileSync(preference,'')
       return load('')
     }
     throw err
@@ -208,7 +208,7 @@ async function change(address,automatic=false) {
       '\n\nAo trocar, a hospedagem neste PC será encerrada.' : 'Você voltará ao servidor local deste computador.'})
     if(!accepted)return false
     await load(address)
-    if(url)fs.writeFileSync(preference,url.address)
+    fs.writeFileSync(preference,url?.address || '')
     return true
   } finally {choosing=false}
 }
@@ -382,6 +382,17 @@ function bindShortcuts(keys) {
 }
 function registerSwitch(){
   const primary=event=>owned(event.sender) && event.senderFrame===win.webContents.mainFrame
+  ipcMain.on('theme-preference',(event,value)=>{
+    let preference=null
+    if(primary(event)){
+      try {
+        if(value==='light' || value==='dark')fs.writeFileSync(themeFile,value)
+        const saved=fs.readFileSync(themeFile,'utf8').trim()
+        if(saved==='light' || saved==='dark')preference=saved
+      } catch {}
+    }
+    event.returnValue=preference
+  })
   ipcMain.handle('youtube-player',async(event,url)=>{
     if(!primary(event))return false
     const {youtubeVideoId}=await import('../server/music.mjs')
@@ -616,7 +627,8 @@ else {
         }
       }
     }
-    await load('',autoHost)
+    const recent=recentServer()
+    await load(!autoHost && recent && !recent.pin ? recent.address : '',autoHost)
     createTray()
     archiveTimer=setInterval(()=>archiveNow(),90000)
     if(updater.state().phase!=='disabled' && !keepOldVersions){

@@ -26,7 +26,7 @@ export function accounts(db, { local, bootstrap }) {
   async function enter(body,res,old,host,admission) {
     const key=deviceHash(body.device)
     let id=db.get('SELECT user FROM guest_devices WHERE key=?',key)?.user
-    if(body.resume===true)ensure(id && (admission || host && db.member(id)?.owner),'Entre com seu apelido neste servidor.',403)
+    if(body.resume===true)ensure(id && (!local || admission || host && db.member(id)?.owner),'Entre com seu apelido neste servidor.',403)
     const display=body.resume===true?db.member(id).name:name(body.name)
     if(!id) {
       const code=typeof body.invite==='string'?body.invite:''

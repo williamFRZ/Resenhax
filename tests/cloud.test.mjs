@@ -14,18 +14,25 @@ test('Origem da nuvem exige código inicial e emite cookie seguro com escopo da 
   const bootstrap=randomBytes(24).toString('hex')
   const server=await serve({origin,port,bootstrap,file:':memory:',dist:'dist'})
   t.after(()=>server.close())
-  const register=invite=>new Promise((resolve,reject)=>{
+  const enter=body=>new Promise((resolve,reject)=>{
     const req=request({host:'127.0.0.1',port,path:'/api/enter',method:'POST',
       headers:{Host:'chat.example.org',Origin:origin,'Content-Type':'application/json'}},res=>{
         res.resume()
         res.on('end',()=>resolve(res))
       })
     req.on('error',reject)
-    req.end(JSON.stringify({name:'owner',device:randomBytes(32).toString('hex'),invite}))
+    req.end(JSON.stringify(body))
   })
-  assert.equal((await register('')).statusCode,403)
-  const res=await register(bootstrap)
+  const owner={name:'owner',device:randomBytes(32).toString('hex')}
+  assert.equal((await enter({...owner,invite:''})).statusCode,403)
+  assert.equal((await enter({device:owner.device,resume:true})).statusCode,403)
+  const res=await enter({...owner,invite:bootstrap})
   assert.equal(res.statusCode,200)
   assert.match(res.headers['set-cookie'][0],/^__Host-brasa=.+; HttpOnly; SameSite=Strict; Path=\/; Max-Age=31536000; Secure$/)
-  assert.equal((await register(bootstrap)).statusCode,403)
+  const stranger={device:randomBytes(32).toString('hex')}
+  assert.equal((await enter({...stranger,name:'intruso',invite:bootstrap})).statusCode,403)
+  assert.equal((await enter({...stranger,resume:true})).statusCode,403)
+  const resumed=await enter({device:owner.device,resume:true})
+  assert.equal(resumed.statusCode,200)
+  assert.match(resumed.headers['set-cookie'][0],/^__Host-brasa=/)
 })

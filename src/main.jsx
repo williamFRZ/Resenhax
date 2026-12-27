@@ -238,7 +238,7 @@ function Room({state,refresh,theme,toggleTheme,hosting}) {
   }
   async function logout() {
     signingOut.current=true
-    try { call.leave(); if(window.brasa?.archiveNow)await Promise.race([window.brasa.archiveNow(),new Promise(resolve=>setTimeout(resolve,3500))]); await api('logout',{}); await refresh() }
+    try { call.leave(); if(window.brasa?.archiveNow)await Promise.race([window.brasa.archiveNow(),new Promise(resolve=>setTimeout(resolve,3500))]); await api('logout',{}); localStorage.removeItem('resenhax-resume'); await refresh() }
     catch(e) {signingOut.current=false; report(e.message)}
   }
   const invite=()=>open('invite')
@@ -416,7 +416,11 @@ function App() {
   const [hosting,setHosting]=useState(false)
   const [theme,toggleTheme]=useTheme()
   async function refresh() {
-    try {set(await api('state'))} catch(e){set({error:e.message})}
+    try {
+      const next=await api('state')
+      if(next.me && !next.local && !next.vpnAdmission)localStorage.setItem('resenhax-resume','yes')
+      set(next)
+    } catch(e){set({error:e.message})}
   }
   useEffect(()=>{
     refresh()
