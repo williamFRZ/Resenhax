@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {ListMusic,Music2,Pause,Play,SkipBack,SkipForward,Square,Trash2,Upload,Volume2,VolumeX} from 'lucide-react'
 import {api,Icon,Modal} from './common'
+import {usePlaybackVolume} from './playback-volume'
 
 const format=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0')
 const repeatModes=[['off','Desligada'],['track','Faixa'],['queue','Fila']]
@@ -34,10 +35,7 @@ export function CallDj({room,visible,deaf,output,report}) {
   const [blocked,setBlocked]=useState(false)
   const [uploading,setUploading]=useState(false)
   const [panel,setPanel]=useState('')
-  const [volume,setVolume]=useState(()=>{
-    const saved=Number(localStorage.getItem('resenhax-dj-volume') ?? 100)
-    return Number.isFinite(saved)?Math.min(100,Math.max(0,saved)):100
-  })
+  const [volume,setVolume]=usePlaybackVolume('dj','resenhax-dj-volume',100)
   const player=useRef(null), input=useRef(null), seekTimer=useRef(null)
   const received=useRef(0), latest=useRef(null), uploadController=useRef(null)
   const endpoint='call-dj?room='+room
@@ -194,13 +192,9 @@ export function CallDj({room,visible,deaf,output,report}) {
       </>}
       <label className="dj-local-volume">
         {volume ? <Volume2 aria-hidden="true"/> : <VolumeX aria-hidden="true"/>}
-        <span>Meu volume</span>
-        <input aria-label="Meu volume do DJ" aria-valuetext={volume+'%'} type="range" min="0" max="100" value={volume}
-          onChange={e=>{
-            const value=Number(e.target.value)
-            setVolume(value)
-            localStorage.setItem('resenhax-dj-volume',String(value))
-          }}/>
+        <span>Volume do DJ</span>
+        <input aria-label="Volume do DJ" aria-valuetext={volume+'%'} type="range" min="0" max="100" value={volume}
+          onChange={e=>setVolume(Number(e.target.value))}/>
         <output>{volume}%</output>
       </label>
     </section>

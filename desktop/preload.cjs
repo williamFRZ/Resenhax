@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('brasa',{
   hostStartup: (value) => ipcRenderer.invoke('host-startup',value),
   deviceKey: () => ipcRenderer.invoke('device-key'),
   soundSettings: (value) => ipcRenderer.invoke('sound-settings',value),
+  playbackVolume: (kind,value) => ipcRenderer.invoke('playback-volume',kind,value),
   audioDevices: (value) => ipcRenderer.invoke('audio-devices',value),
   shortcuts: (keys) => ipcRenderer.invoke('shortcuts',keys),
   captureShortcuts: (active) => ipcRenderer.invoke('capture-shortcuts',active),

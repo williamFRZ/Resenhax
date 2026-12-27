@@ -1,12 +1,14 @@
 const { app, BrowserWindow, dialog, ipcMain, Menu, shell, desktopCapturer, globalShortcut, session, Tray } = require('electron')
 const path = require('node:path')
 const fs = require('node:fs')
+const {release:osRelease}=require('node:os')
 const {randomBytes,createHash}=require('node:crypto')
 const { pathToFileURL } = require('node:url')
 const {createUpdater,newerInstalled,pruneOldVersions}=require('./updater.cjs')
 const {confirmUpdate}=require('./update-dialog.cjs')
 const {saveOffline}=require('./offline.cjs')
 const {showYoutubePlayer}=require('./youtube-lab.cjs')
+const {hostStartup,loginArgs}=require('./host-startup.cjs')
 const root = path.resolve(__dirname,'..')
 const preview = process.env.BRASA_TEST_DIR && process.argv.includes('--user-data-dir='+process.env.BRASA_TEST_DIR) ? process.env.BRASA_TEST_DIR : ''
 // Keep the existing database, server identity and Electron sessions on upgrade.
@@ -14,13 +16,14 @@ app.setPath('userData',preview ? path.resolve(preview) : path.join(app.getPath('
 app.setName('Resenhax')
 const data = app.getPath('userData')
 const preference = path.join(data,'servidor.txt')
-const startupFile=path.join(data,'hospedar-ao-entrar.txt')
-const loginArgs=['--resenhax-host']
-const loginName='ResenhaxRadmin'
+const startupHost=app.isPackaged && !preview && process.platform==='win32'
+  ? hostStartup(app,data,process.execPath) : null
 const archiveFolder=path.join(data,'Historicos')
 const archiveSnapshots=new Map(), archiveTasks=new Map()
 let archiveSource, archiveTimer
 const screenSources=new WeakMap()
+// Windows process-loopback exclusion needs build 20348 or later.
+const legacyScreenAudio=process.platform!=='win32' || !(Number(osRelease().split('.')[2])>=20348)
 const icon = path.join(__dirname,'..','dist','resenhax.png')
 let win, tray, proc, local, origin, radmin, closing = false, choosing=false
 const version=require('../package.json').version
@@ -253,7 +256,7 @@ function setupSecurity(){
       if(reuse){
         const video=screens.find(screen=>screen.id===capture.id)
         if(!video || screenSources.get(web)!==capture)return respond(null)
-        web.setAudioMuted(true)
+        if(legacyScreenAudio)web.setAudioMuted(true)
         return respond({video,audio:'loopback'})
       }
       const chosen=await new Promise(resolve=>{
@@ -279,7 +282,7 @@ function setupSecurity(){
         web.once('did-start-navigation',cancel)
         let monitor=0
         web.send('screen-choice',screens.map(screen=>({id:screen.id,
-          label:screen.id.startsWith('screen:')?'Monitor '+(++monitor):screen.name,canAudio:request.audioRequested,thumbnail:screen.thumbnail.isEmpty()?'':screen.thumbnail.toDataURL()})))
+          label:screen.id.startsWith('screen:')?'Monitor '+(++monitor):screen.name,canAudio:request.audioRequested,legacyAudio:legacyScreenAudio,thumbnail:screen.thumbnail.isEmpty()?'':screen.thumbnail.toDataURL()})))
       })
       if(!chosen || source!==origin || !owned(web))return respond(null)
       clearScreenCapture(web)
@@ -290,7 +293,7 @@ function setupSecurity(){
         clear:()=>clearScreenCapture(web)}
       screenSources.set(web,captureState)
       web.once('did-start-navigation',captureState.clear)
-      if(monitor || chosen.audio)web.setAudioMuted(true)
+      if(chosen.audio && legacyScreenAudio)web.setAudioMuted(true)
       if(monitor)window.setContentProtection(true)
       respond(chosen)
     } catch {respond(null)}
@@ -365,7 +368,7 @@ function registerSwitch(){
     if(reuse===false){clearScreenCapture(event.sender);return true}
     const capture=screenSources.get(event.sender)
     if(reuse==='audio-off' && capture){
-      event.sender.setAudioMuted(capture.monitor || capture.wasMuted)
+      event.sender.setAudioMuted(capture.wasMuted)
       return true
     }
     if(reuse==='cancel' && capture){capture.reuseUntil=0;return true}
@@ -376,7 +379,19 @@ function registerSwitch(){
   ipcMain.handle('screen-share-info',event=>{
     if(!primary(event))return null
     const capture=screenSources.get(event.sender)
-    return capture?{preview:capture.preview,monitor:capture.monitor}:null
+    return capture?{preview:capture.preview,monitor:capture.monitor,legacyAudio:legacyScreenAudio}:null
+  })
+  ipcMain.handle('playback-volume',(event,kind,value)=>{
+    if(!primary(event) || !['dj','soundboard'].includes(kind))throw Error('Preferência de volume inválida.')
+    const file=path.join(data,'volumes.json')
+    let settings={}
+    try{settings=JSON.parse(fs.readFileSync(file,'utf8')) || {}}catch{}
+    if(value===undefined)return Number.isInteger(settings[kind]) && settings[kind]>=0 && settings[kind]<=100?settings[kind]:null
+    if(!Number.isInteger(value) || value<0 || value>100)throw Error('Volume inválido.')
+    const temp=file+'.tmp'
+    fs.writeFileSync(temp,JSON.stringify({...settings,[kind]:value}),'utf8')
+    fs.renameSync(temp,file)
+    return value
   })
   ipcMain.handle('audio-devices',(event,value)=>{
     if(!primary(event))throw Error('Origem inválida.')
@@ -421,17 +436,16 @@ function registerSwitch(){
     } finally{fs.rmSync(temp,{force:true})}
   })
   ipcMain.handle('host-startup',async(event,enabled)=>{
-    if(!primary(event) || origin!==local?.origin || preview || process.platform!=='win32' || !app.isPackaged)
+    if(!primary(event) || origin!==local?.origin || !startupHost)
       return {available:false}
     const web=event.sender
     const response=await web.session.fetch(origin+'/api/state',{credentials:'include',redirect:'error'})
     if(!response.ok || !(await response.json()).canHost || !primary(event))return {available:false}
     if(enabled!==undefined){
       if(typeof enabled!=='boolean')throw Error('Preferência inválida.')
-      app.setLoginItemSettings({name:loginName,path:process.execPath,args:loginArgs,openAtLogin:enabled})
-      fs.writeFileSync(startupFile,enabled?process.execPath:'','utf8')
+      startupHost.set(enabled)
     }
-    return {available:true,enabled:app.getLoginItemSettings({path:process.execPath,args:loginArgs}).openAtLogin}
+    return {available:true,enabled:startupHost.enabled()}
   })
   ipcMain.handle('update-status',event=>primary(event)?updater.state():null)
   ipcMain.handle('install-update',async(event,dark)=>{
@@ -536,30 +550,35 @@ else {
     }
     radmin=await import(pathToFileURL(path.join(root,'server/radmin.mjs')))
     registerSwitch()
+    let keepOldVersions=false
+    try { startupHost?.migrate() }
+    catch(error) {
+      keepOldVersions=true
+      dialog.showErrorBox('Hospedagem automática',error.message)
+    }
     let autoHost=false
-    if(app.isPackaged && !preview && process.platform==='win32'){
-      const registered=fs.existsSync(startupFile)?fs.readFileSync(startupFile,'utf8').trim():''
-      if(registered && app.getLoginItemSettings({path:registered,args:loginArgs}).openAtLogin){
-        if(registered!==process.execPath){
-          app.setLoginItemSettings({name:loginName,path:process.execPath,args:loginArgs,openAtLogin:true})
-          fs.writeFileSync(startupFile,process.execPath,'utf8')
-        }
-        if(process.argv.includes(loginArgs[0])){
-          const site=await startLocal()
-          for(let attempt=0;attempt<12;attempt++){
-            try{autoHost=await local.autoHost(deviceKey(site));break}
-            catch(error){
-              if(attempt===11){dialog.showErrorBox('Hospedagem automática',error.message);break}
-              await new Promise(resolve=>setTimeout(resolve,3000))
-            }
+    if(startupHost?.enabled() && process.argv.includes(loginArgs[0])){
+      const site=await startLocal()
+      const device=deviceKey(site)
+      const deadline=Date.now()+120000
+      for(;;){
+        try {
+          autoHost=await local.autoHost(device)
+          if(!autoHost)dialog.showErrorBox('Hospedagem automática','Entre como anfitrião neste PC para retomar a hospedagem.')
+          break
+        } catch(error) {
+          if(Date.now()>=deadline){
+            dialog.showErrorBox('Hospedagem automática',error.message)
+            break
           }
+          await new Promise(resolve=>setTimeout(resolve,3000))
         }
       }
     }
     await load('',autoHost)
     createTray()
     archiveTimer=setInterval(()=>archiveNow(),90000)
-    if(updater.state().phase!=='disabled'){
+    if(updater.state().phase!=='disabled' && !keepOldVersions){
       const cleanup=()=>pruneOldVersions(data,version,process.execPath).catch(()=>{})
       setTimeout(cleanup,4000).unref()
       setTimeout(cleanup,30000).unref()

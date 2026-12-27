@@ -36,7 +36,8 @@ export function useCall(report, send, connected) {
   const ready=useRef(false), quiet=useRef(deaf)
   quiet.current=deaf
   const sharingAudio=!!room?.localParticipant.getTrackPublication('screen_share_audio')?.track
-  const suspendingPlayback=deaf || sharingAudio
+  const suspendForCapture=sharingAudio && screenInfo?.legacyAudio!==false
+  const suspendingPlayback=deaf || suspendForCapture
   useEffect(()=>{muteCallSounds(suspendingPlayback);return ()=>muteCallSounds(false)},[suspendingPlayback])
   const mic = !!room?.localParticipant.isMicrophoneEnabled
   const sharing=!!room?.localParticipant.isScreenShareEnabled
@@ -503,7 +504,7 @@ export function CallPanel({call, people, visible, onShow}) {
           aria-pressed={withAudio} disabled={pending} onClick={call.toggleScreenAudio}>
           {withAudio?<Volume2/>:<VolumeX/>}{withAudio?'Desligar áudio do computador':'Ligar áudio do computador'}
         </button>}
-        {withAudio && <small>Som da chamada pausado neste PC para evitar retorno.</small>}
+        {(call.screenInfo?.legacyAudio || (withAudio && call.screenInfo?.legacyAudio!==false)) && <small>{withAudio?'Som da chamada pausado durante o envio de áudio do PC.':'Neste Windows, ligar o áudio do PC pausa o som da chamada.'}</small>}
       </div> :
         active ? <Stream track={track} mirror={!sharing && peer === local}/> :
         <Avatar user={person} size={largeTiles?'clamp(52px, 32cqmin, 170px)':44}/>}

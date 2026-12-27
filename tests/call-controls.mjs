@@ -160,7 +160,7 @@ try{
  await b.getByRole('button',{name:'Voltar à grade'}).click()
  await b.getByLabel('Desligar câmera',{exact:true}).click()
  await a.evaluate(()=>{
-  window.brasa={screenAudioChoice:true,screenAudio:async()=>true,screenShareInfo:async()=>({preview:true,monitor:true}),onMute:()=>()=>{}}
+  window.brasa={screenAudioChoice:true,screenAudio:async()=>true,screenShareInfo:async()=>({preview:true,monitor:true,legacyAudio:window.legacyScreenAudio??true}),onMute:()=>()=>{}}
   const canvas=document.createElement('canvas');canvas.width=960;canvas.height=540
   const ctx=canvas.getContext('2d');let count=0
   const timer=setInterval(()=>{ctx.fillStyle=count++%2?'#1c829a':'#62aa73';ctx.fillRect(0,0,960,540)},100)
@@ -183,6 +183,7 @@ try{
  await a.getByLabel('Compartilhar tela',{exact:true}).click()
  await a.getByLabel('Parar de compartilhar',{exact:true}).waitFor()
  await a.getByText('Você está compartilhando',{exact:true}).waitFor()
+ assert.equal(await a.evaluate(()=>window.audioGains.at(-1)),.48)
  assert.equal(await a.locator('.share video').count(),0)
  assert.equal(await a.getByLabel('Tela cheia',{exact:true}).count(),0)
  await a.getByRole('button',{name:'Ver minha prévia',exact:true}).click()
@@ -209,7 +210,7 @@ try{
  await a.getByRole('button',{name:'Ligar áudio do computador'}).click()
  await mixer.waitFor()
  await a.waitForFunction(()=>window.audioGains.at(-1)===0)
- await a.getByText('Som da chamada pausado neste PC para evitar retorno.',{exact:true}).waitFor()
+ await a.getByText('Som da chamada pausado durante o envio de áudio do PC.',{exact:true}).waitFor()
  await a.getByRole('button',{name:'Desligar áudio do computador'}).click()
  await mixer.waitFor({state:'detached'})
  await a.waitForFunction(()=>window.audioGains.at(-1)===.48)
@@ -246,7 +247,13 @@ try{
  await b.screenshot({path:'test-results/controles-transmissao.png'})
  await a.getByLabel('Parar de compartilhar',{exact:true}).click()
  await b.getByRole('list',{name:'Participantes de Fogueira'}).getByText('Ao vivo',{exact:true}).waitFor({state:'detached'})
- console.log('Mixer, proporção, faixa de participantes e tela cheia verificados.')
+ await a.evaluate(()=>{window.legacyScreenAudio=false})
+ await a.getByLabel('Compartilhar tela',{exact:true}).click()
+ await a.getByLabel('Parar de compartilhar',{exact:true}).waitFor()
+ await a.getByRole('button',{name:'Desligar áudio do computador'}).waitFor()
+ assert.equal(await a.evaluate(()=>window.audioGains.at(-1)),.48)
+ await a.getByLabel('Parar de compartilhar',{exact:true}).click()
+ console.log('Voz preservada durante o compartilhamento sem áudio e na captura com isolamento.')
  await a.getByLabel('Configurações de áudio',{exact:true}).click()
  await a.getByRole('tab',{name:'Transmissão',exact:true}).click()
  await a.getByLabel('Qualidade da próxima transmissão').selectOption('720p30')
@@ -281,7 +288,7 @@ try{
  await a.getByRole('button',{name:'Tocar arquivo',exact:true}).click()
  await (await chooser).setFiles(['Primeira faixa.wav','Segunda faixa.wav'].map(name=>({name,mimeType:'audio/wav',buffer:silentWav})))
  for(const p of [a,b])await p.waitForFunction(()=>document.querySelector('.call-dj audio')?.currentTime>.1)
- const volume=a.getByRole('slider',{name:'Meu volume do DJ',exact:true})
+ const volume=a.getByRole('slider',{name:'Volume do DJ',exact:true})
  await volume.fill('35')
  await a.waitForFunction(()=>document.querySelector('.call-dj audio')?.volume===.35)
  assert.equal(await a.locator('.dj-local-volume output').innerText(),'35%')

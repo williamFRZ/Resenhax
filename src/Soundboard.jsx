@@ -2,13 +2,13 @@ import React,{useEffect,useRef,useState} from 'react'
 import {Music2,Play,Trash2} from 'lucide-react'
 import {api,Icon,Modal} from './common'
 
-const preference='resenhax-mesa-volume'
+import {usePlaybackVolume} from './playback-volume'
 const soundUrl=id=>'/api/soundboard/audio/'+id
 
 export function Soundboard({room,user,silent,output,report}) {
   const [open,setOpen]=useState(false)
   const [sounds,setSounds]=useState([])
-  const [volume,setVolume]=useState(()=>Math.min(100,Math.max(0,Number(localStorage.getItem(preference)??50)||0)))
+  const [volume,setVolume]=usePlaybackVolume('soundboard','resenhax-mesa-volume',50)
   const [pending,setPending]=useState(false)
   const input=useRef(), audio=useRef(), timer=useRef()
   useEffect(()=>{
@@ -69,10 +69,7 @@ export function Soundboard({room,user,silent,output,report}) {
     {open && <Modal title="Mesa de sons" close={()=>setOpen(false)} cls="soundboard">
       <p>Adicione efeitos ou bordões gravados pelo grupo. Cada disparo toca para a sala por até 12 segundos.</p>
       <label>Meu volume da mesa <output>{volume}%</output>
-        <input aria-label="Meu volume da mesa" type="range" min="0" max="100" value={volume} onChange={e=>{
-          const value=Number(e.target.value)
-          setVolume(value);localStorage.setItem(preference,String(value))
-        }}/>
+        <input aria-label="Meu volume da mesa" type="range" min="0" max="100" value={volume} onChange={e=>setVolume(Number(e.target.value))}/>
       </label>
       <ul>{sounds.map(sound=><li key={sound.id}>
         <button type="button" className="btn secondary" onClick={()=>act('play',sound.id)}><Play/>{sound.name}</button>
