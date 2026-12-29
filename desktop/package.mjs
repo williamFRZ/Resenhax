@@ -8,7 +8,7 @@ import { renderIcon } from './icon.mjs'
 
 const require = createRequire(import.meta.url)
 const electron = dirname(require('electron'))
-const build = resolve('release','build-'+Date.now())
+const build = resolve(process.env.RESENHAX_RELEASE_DIR || 'release','build-'+Date.now())
 const out = join(build,'Resenhax')
 const src = join(out,'resources','app')
 mkdirSync(src,{recursive:true})
@@ -48,7 +48,7 @@ writeFileSync(join(out,'LEIA-ME.txt'),[
   'Resenhax ' + lock.version + ' | Windows x64',
   '',
   'Feche a versão anterior, extraia a pasta inteira e abra Resenhax.exe.',
-  'Ative o WireGuard e instale o certificado fornecido pelo administrador. No primeiro acesso, use seu apelido e o código ou link completo do convite.',
+  'Abra o Resenhax e entre com seu apelido e seu código de convite. O código é individual e o aplicativo guarda seu acesso neste computador.',
   'Entrem em Fogueira e ativem o microfone. Em Compartilhar tela, escolha um monitor ou uma janela e marque Incluir áudio do computador se desejar.',
   'Galeria: clique na engrenagem > Alterar foto. Escolha um dos avatares da coleção.',
   'O botão no canto superior direito consulta as prévias publicadas no GitHub e baixa uma versão nova após sua confirmação.',

@@ -1,0 +1,10 @@
+services:
+  app:
+    environment:
+      PUBLIC_ORIGIN: "https://${RESENHAX_PUBLIC_IP:?Informe o Elastic IP do Resenhax}"
+      LIVEKIT_URL: "wss://${RESENHAX_PUBLIC_IP:?Informe o Elastic IP do Resenhax}:8443"
+  proxy:
+    environment:
+      RESENHAX_PUBLIC_IP: "${RESENHAX_PUBLIC_IP:?Informe o Elastic IP do Resenhax}"
+    volumes:
+      - ./deploy/Caddyfile.public:/etc/caddy/Caddyfile:ro

@@ -1,0 +1,26 @@
+{
+  default_sni {$RESENHAX_PUBLIC_IP}
+  auto_https disable_redirects
+  skip_install_trust
+}
+
+(public_tls) {
+  tls {
+    issuer acme {
+      dir https://acme-v02.api.letsencrypt.org/directory
+      profile shortlived
+      disable_tlsalpn_challenge
+    }
+  }
+}
+
+https://{$RESENHAX_PUBLIC_IP} {
+  import public_tls
+  encode zstd gzip
+  reverse_proxy 127.0.0.1:4390
+}
+
+https://{$RESENHAX_PUBLIC_IP}:8443 {
+  import public_tls
+  reverse_proxy 127.0.0.1:7880
+}

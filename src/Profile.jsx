@@ -102,7 +102,7 @@ export function Login({state,refresh,theme,toggleTheme}) {
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
   useEffect(()=>{
-    if(!window.brasa?.deviceKey || localStorage.getItem('resenhax-resume')!=='yes')return
+    if(!window.brasa?.deviceKey || localStorage.getItem('resenhax-resume')==='no')return
     let active=true
     setBusy(true)
     window.brasa.deviceKey().then(device=>api('enter',{device,resume:true})).then(()=>{

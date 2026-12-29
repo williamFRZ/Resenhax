@@ -1,6 +1,6 @@
 {
   "name": "resenhax",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Voz, vídeo e conversa em grupo para jogar entre amigos",
   "type": "module",

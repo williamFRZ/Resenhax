@@ -12,7 +12,7 @@ const preview = process.env.BRASA_TEST_DIR && process.argv.includes('--user-data
 app.setPath('userData',preview ? path.resolve(preview) : path.join(app.getPath('appData'),'Brasa'))
 app.setName('Resenhax')
 const data = app.getPath('userData')
-const communityOrigin = preview && process.env.BRASA_TEST_COMMUNITY || 'https://10.229.83.1'
+const communityOrigin = preview && process.env.BRASA_TEST_COMMUNITY || 'https://54.20.193.106'
 const themeFile = path.join(data,'tema.txt')
 const screenSources=new WeakMap()
 const screenAudioBinary=path.join(root,'bin','screen-audio.exe')
@@ -65,7 +65,9 @@ function deviceKey(site) {
     secret=randomBytes(32).toString('hex')
     fs.writeFileSync(file,secret,{flag:'wx'})
   }
-  return createHash('sha256').update(secret+'|'+site).digest('hex')
+  // Keep existing Windows profiles when the community changes its network address.
+  const identityOrigin = preview ? site : 'https://10.229.83.1'
+  return createHash('sha256').update(secret+'|'+identityOrigin).digest('hex')
 }
 async function loadCommunity() {
   origin=new URL(communityOrigin).origin
@@ -411,7 +413,7 @@ else {
         const certificate=/ERR_CERT_/.test(error.message)
         const result=await dialog.showMessageBox({
           type:'warning',title:'Resenhax',message:'Não foi possível acessar a Turma do Resenhax.',
-          detail:certificate?'Instale o certificado da comunidade no Windows.':'Confira se seu túnel WireGuard está ativo.',
+          detail:certificate?'O certificado HTTPS do servidor não pôde ser validado.':'Confira sua conexão com a internet e tente novamente.',
           buttons:['Tentar novamente','Sair'],defaultId:0,cancelId:1
         })
         if(result.response!==0){app.quit();return}

@@ -36,6 +36,7 @@ export function accounts(db, { local, bootstrap }) {
         if(!admission(key,display))return null
       }else ensure(host || setup || invited,'Use o convite do grupo.',403)
       id=db.tx(()=>{
+        if(!local && invited)ensure(db.run('DELETE FROM invites WHERE hash=? AND expires>?',invited.hash,Date.now()).changes,'Este convite já foi usado ou expirou.',403)
         const owner=host ? !db.get('SELECT user FROM guest_devices g JOIN users u ON u.id=g.user WHERE u.owner=1') : setup
         if(owner) db.run('UPDATE users SET owner=0')
         const id=db.run("INSERT INTO users(username,name,salt,hash,owner) VALUES(?,?,?,X'',?)",'guest-'+random(12),display,'',Number(owner)).lastInsertRowid

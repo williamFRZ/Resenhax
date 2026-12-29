@@ -1,33 +1,14 @@
 # Resenhax
 
-Aplicativo privado de chat, voz e vídeo para Windows x64. A Turma do Resenhax usa um servidor na AWS, acessível pelo WireGuard.
+Aplicativo privado de chat, voz e vídeo para Windows x64. A comunidade fica na AWS.
 
 ## Como baixar e entrar na Turma do Resenhax
 
-### 1. Baixe o aplicativo
+1. Baixe o ZIP para Windows x64 da versão 1.0.1 ou posterior em [Releases do Resenhax](https://github.com/williamFRZ/Resenhax/releases), ou use o pacote enviado pelo administrador. Extraia o ZIP inteiro e abra **Resenhax.exe**.
+2. Em **Bem-vindos ao Resenhax**, digite seu **Apelido**, cole seu **Código de convite** e clique em **Entrar**. Peça seu código ao administrador. Ele vale para um único dispositivo.
+3. Da próxima vez, abra o aplicativo. Ele recupera seu perfil neste PC. Quem já usava o aplicativo pode atualizar e voltar direto ao perfil no mesmo computador.
 
-Abra [Releases do Resenhax](https://github.com/williamFRZ/Resenhax/releases), escolha a versão indicada pelo administrador e baixe o arquivo `Resenhax-<versão>-Windows-x64.zip` na seção **Assets**. No Windows, clique com o botão direito no ZIP, selecione **Extrair tudo** e abra **Resenhax.exe** na pasta extraída.
-
-### 2. Prepare seu acesso ao WireGuard
-
-1. Baixe e instale o [WireGuard para Windows](https://www.wireguard.com/install/).
-2. Abra o WireGuard, pressione **Ctrl + N** ou use **Adicionar túnel → Adicionar túnel vazio**. Nomeie o túnel **Resenhax-AWS**. O WireGuard gera as chaves automaticamente.
-3. Envie ao administrador seu apelido e apenas a **Chave pública** exibida na janela. Salve o túnel. A linha `PrivateKey` fica no seu PC.
-4. Quando o administrador mandar a configuração, selecione o túnel e clique em **Editar**. Mantenha o bloco `[Interface]` com a sua `PrivateKey` e acrescente o endereço e o bloco `[Peer]` que recebeu. Salve, clique em **Ativar** e confira se aparece um **Último handshake** recente.
-
-### 3. Instale o certificado da comunidade
-
-Use o arquivo `resenhax-aws-raiz.crt` enviado pelo administrador. Abra o arquivo e selecione **Instalar certificado → Usuário Atual → Colocar todos os certificados no repositório a seguir → Autoridades de Certificação Raiz Confiáveis**. Conclua e reabra o Resenhax.
-
-### 4. Entre com seu convite
-
-1. Com o túnel WireGuard ativo, abra o Resenhax. Na tela **Bem-vindos ao Resenhax**, digite seu **Apelido**, cole o **código ou o link completo do convite** no campo **Código de convite** e clique em **Entrar**.
-2. Se a versão instalada ainda mostrar a escolha de host ou cliente, use **Entrar como cliente → Usar endereço ou convite** e cole o **link completo** em **Servidor ou convite**. Confirme, informe seu apelido e clique em **Entrar**.
-3. Para falar com a turma, clique em uma **sala de voz** na barra lateral e confira se o microfone está ligado.
-
-No mesmo PC, a versão com a tela **Bem-vindos ao Resenhax** recupera sua sessão e o tema ao reabrir. Ative o WireGuard antes de abrir o aplicativo.
-
-Se a tela de entrada não abrir, confira se o WireGuard está ativo, se houve handshake e se o certificado foi instalado no mesmo usuário do Windows em que você executa o Resenhax. Para testar a conexão, abra `https://10.229.83.1` no navegador com a VPN ativa.
+O endereço da comunidade é [https://54.20.193.106](https://54.20.193.106). Para convidar alguém, o administrador abre **Convidar amigos → Gerar código** e envia um código individual em particular.
 
 ## Recursos do aplicativo
 

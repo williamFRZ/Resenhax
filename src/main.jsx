@@ -35,16 +35,16 @@ function Invite({close}) {
     busy(true); fail('')
     try {
       const result=await api('invite',{})
-      set(location.origin+'/#convite='+result.code)
+      set(result.code)
     } catch(e) {fail(e.message)}
     finally {busy(false)}
   }
   return <Modal title="Convidar amigos" close={close}>
-    <p>Envie o convite em particular. Ele pode ser usado por vários amigos durante 30 dias.</p>
+    <p>Gere um código para cada amigo e envie em particular. Cada código vale por 30 dias e pode ser usado uma vez.</p>
     {error && <p className="error">{error}</p>}
     {text && <CopyLink key={text} value={text} label="Convite"/>}
     <button className={'btn '+(text?'secondary':'primary')} disabled={pending} onClick={generate}>
-      <UserRoundPlus/>{text?'Gerar outro convite':'Gerar link'}</button>
+      <UserRoundPlus/>{text?'Gerar outro convite':'Gerar código'}</button>
   </Modal>
 }
 function NewChannel({kind,close,change,existing}) {
@@ -172,7 +172,7 @@ function Room({state,refresh,theme,toggleTheme}) {
   }
   async function logout() {
     signingOut.current=true
-    try { call.leave(); await api('logout',{}); localStorage.removeItem('resenhax-resume'); await refresh() }
+    try { call.leave(); await api('logout',{}); localStorage.setItem('resenhax-resume','no'); await refresh() }
     catch(e) {signingOut.current=false; report(e.message)}
   }
   const invite=()=>open('invite')

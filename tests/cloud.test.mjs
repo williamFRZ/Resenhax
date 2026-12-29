@@ -14,15 +14,17 @@ test('Origem da nuvem exige código inicial e emite cookie seguro com escopo da 
   const bootstrap=randomBytes(24).toString('hex')
   const server=await serve({origin,port,bootstrap,file:':memory:',dist:'dist'})
   t.after(()=>server.close())
-  const enter=body=>new Promise((resolve,reject)=>{
-    const req=request({host:'127.0.0.1',port,path:'/api/enter',method:'POST',
-      headers:{Host:'chat.example.org',Origin:origin,'Content-Type':'application/json'}},res=>{
-        res.resume()
-        res.on('end',()=>resolve(res))
+  const post=(path,body,cookie)=>new Promise((resolve,reject)=>{
+    const req=request({host:'127.0.0.1',port,path,method:'POST',
+      headers:{Host:'chat.example.org',Origin:origin,'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})}},res=>{
+        let content=''
+        res.on('data',chunk=>{content+=chunk})
+        res.on('end',()=>resolve({statusCode:res.statusCode,headers:res.headers,body:JSON.parse(content)}))
       })
     req.on('error',reject)
     req.end(JSON.stringify(body))
   })
+  const enter=body=>post('/api/enter',body)
   const owner={name:'owner',device:randomBytes(32).toString('hex')}
   assert.equal((await enter({...owner,invite:''})).statusCode,403)
   assert.equal((await enter({device:owner.device,resume:true})).statusCode,403)
@@ -35,4 +37,13 @@ test('Origem da nuvem exige código inicial e emite cookie seguro com escopo da 
   const resumed=await enter({device:owner.device,resume:true})
   assert.equal(resumed.statusCode,200)
   assert.match(resumed.headers['set-cookie'][0],/^__Host-brasa=/)
+  const cookie=resumed.headers['set-cookie'][0].split(';')[0]
+  const invite=await post('/api/invite',{},cookie)
+  assert.equal(invite.statusCode,200)
+  const guest={name:'amigo',device:randomBytes(32).toString('hex'),invite:invite.body.code}
+  const competitor={name:'outro dispositivo',device:randomBytes(32).toString('hex'),invite:invite.body.code}
+  const attempts=await Promise.all([enter(guest),enter(competitor)])
+  assert.deepEqual(attempts.map(attempt=>attempt.statusCode).sort(),[200,403])
+  const registeredDevice=attempts[0].statusCode===200?guest.device:competitor.device
+  assert.equal((await enter({device:registeredDevice,resume:true})).statusCode,200)
 })
