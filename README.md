@@ -1,6 +1,35 @@
 # Resenhax
 
-## Resenhax 0.4.4 para Windows
+Aplicativo privado de chat, voz e vídeo para Windows x64. A Turma do Resenhax usa um servidor na AWS, acessível pelo WireGuard.
+
+## Como baixar e entrar na Turma do Resenhax
+
+### 1. Baixe o aplicativo
+
+Abra [Releases do Resenhax](https://github.com/williamFRZ/Resenhax/releases), escolha a versão indicada pelo administrador e baixe o arquivo `Resenhax-<versão>-Windows-x64.zip` na seção **Assets**. No Windows, clique com o botão direito no ZIP, selecione **Extrair tudo** e abra **Resenhax.exe** na pasta extraída.
+
+### 2. Prepare seu acesso ao WireGuard
+
+1. Baixe e instale o [WireGuard para Windows](https://www.wireguard.com/install/).
+2. Abra o WireGuard, pressione **Ctrl + N** ou use **Adicionar túnel → Adicionar túnel vazio**. Nomeie o túnel **Resenhax-AWS**. O WireGuard gera as chaves automaticamente.
+3. Envie ao administrador seu apelido e apenas a **Chave pública** exibida na janela. Salve o túnel. A linha `PrivateKey` fica no seu PC.
+4. Quando o administrador mandar a configuração, selecione o túnel e clique em **Editar**. Mantenha o bloco `[Interface]` com a sua `PrivateKey` e acrescente o endereço e o bloco `[Peer]` que recebeu. Salve, clique em **Ativar** e confira se aparece um **Último handshake** recente.
+
+### 3. Instale o certificado da comunidade
+
+Use o arquivo `resenhax-aws-raiz.crt` enviado pelo administrador. Abra o arquivo e selecione **Instalar certificado → Usuário Atual → Colocar todos os certificados no repositório a seguir → Autoridades de Certificação Raiz Confiáveis**. Conclua e reabra o Resenhax.
+
+### 4. Entre com seu convite
+
+1. Com o túnel WireGuard ativo, abra o Resenhax. Na tela **Bem-vindos ao Resenhax**, digite seu **Apelido**, cole o **código ou o link completo do convite** no campo **Código de convite** e clique em **Entrar**.
+2. Se a versão instalada ainda mostrar a escolha de host ou cliente, use **Entrar como cliente → Usar endereço ou convite** e cole o **link completo** em **Servidor ou convite**. Confirme, informe seu apelido e clique em **Entrar**.
+3. Para falar com a turma, clique em uma **sala de voz** na barra lateral e confira se o microfone está ligado.
+
+No mesmo PC, a versão com a tela **Bem-vindos ao Resenhax** recupera sua sessão e o tema ao reabrir. Ative o WireGuard antes de abrir o aplicativo.
+
+Se a tela de entrada não abrir, confira se o WireGuard está ativo, se houve handshake e se o certificado foi instalado no mesmo usuário do Windows em que você executa o Resenhax. Para testar a conexão, abra `https://10.229.83.1` no navegador com a VPN ativa.
+
+## Recursos do aplicativo
 
 Abra **Amigos** na barra lateral para adicionar alguém pelo apelido. Quando a pessoa aceitar, clique em **Conversar**. As conversas diretas ficam na barra lateral e são visíveis aos dois participantes. Bloquear interrompe mensagens novas e pedidos de amizade dessa pessoa.
 
@@ -16,47 +45,15 @@ No canal **#música**, `@DJ` seguido de um link de vídeo ou playlist adiciona o
 
 Em **Configurações de áudio**, selecione o microfone e a saída da chamada. As escolhas ficam salvas no dispositivo. A saída selecionada recebe tanto o áudio dos participantes quanto o das transmissões.
 
-As salas de voz exibem o avatar e o apelido dos participantes na lista de canais. Clientes do Radmin podem usar **Ver hosts** para trocar de servidor. Pressione Enter depois de colar uma imagem no chat para enviá-la.
 
-O Resenhax encontra o anfitrião pelo Radmin e mostra quem está online para dispositivos já aprovados. O botão de atualização no canto superior direito consulta as releases do GitHub ao abrir e a cada minuto. Veja [como atualizar](docs/ATUALIZACOES.md).
 
-A entrada pede apenas o apelido. O dispositivo mantém sua identidade para recuperar perfil e figurinhas. A lista lateral mostra somente pessoas online. Na migração de dados antigos, o aplicativo cria uma cópia do banco com sufixo before-guest, desativa as senhas e solicita um novo apelido. Os autores anteriores são preservados no histórico.
 
 O convite aceita vários amigos por 30 dias. A chamada tem volume e mute individual e volume separado por transmissão. Use o botão da transmissão para entrar em tela cheia ou dê dois cliques em uma câmera ou transmissão para colocá-la em foco. A redução de ruído fica no perfil. Os efeitos de voz e os atalhos estão em **Configurações de áudio**.
 
-A captura pode incluir o áudio geral do computador. O áudio isolado de jogo ou navegador ainda está pendente. A sincronização do YouTube foi retirada desta prévia.
 
 Use **Salvar figurinha** na mensagem para guardar uma figurinha de outra pessoa. Imagens e GIFs podem ser enviados pelo chat.
 
 O checklist de implementação e os pontos que exigem teste real estão em [Prévia 0.4](docs/PREVIA-0.4.md).
-
-
-**Versão para Windows x64.** O antigo WE: Call ERA agora é Resenhax. A pasta de dados continua a mesma para preservar histórico e convites.
-
-Aplicativo privado de mensagens, voz e vídeo em português. O pacote é para Windows x64 e foi pensado para um grupo de até dez amigos no Brasil. O aplicativo e o navegador compartilham a mesma interface. Cada instalação administra uma comunidade.
-
-## Jogar com os amigos pelo Radmin VPN
-
-1. Entrem na mesma rede privada no Radmin VPN. Fechem a versão anterior e extraiam todo o ZIP da versão nova.
-2. O anfitrião escolhe **Hospedar neste PC**, define o nome do servidor, entra com seu apelido e seleciona **Convidar amigos → Hospedar via Radmin**. Mantenha o aplicativo e o PC ligados.
-3. A primeira tela mostra quem está hospedando e o nome de cada servidor. Cada amigo escolhe **Entrar como cliente** e seleciona o servidor. No primeiro acesso, informe seu apelido e aguarde o anfitrião aceitar em **Pedidos de entrada**. Nas próximas aberturas, o app reconecta automaticamente quando o último servidor é a única opção.
-4. Entrem em **Fogueira** e ativem os microfones. Abra **Compartilhar tela** e escolha em **Monitores** ou **Janelas**. Marque **Incluir áudio do computador** no seletor se quiser enviar também o som geral do PC.
-5. Para desligar, saia da chamada e clique em **Convidar amigos → Parar hospedagem**. Reative a hospedagem a cada abertura.
-
-Leia o [guia do Radmin](docs/RADMIN.md) antes de convidar pessoas. Ele explica como voltar sem um convite novo, testar com um amigo, limitar o firewall e preparar o backup. Os convidados têm acesso ao histórico da comunidade local. Distribua apenas o ZIP do aplicativo extraído de `release/`, nunca a pasta de dados do anfitrião.
-
-## Abrir o aplicativo
-
-1. Extraia **Resenhax-0.4.4-Windows-x64.zip** por inteiro. Abra **Resenhax.exe** dentro da pasta extraída. Não é necessário instalar Node.js, Docker ou LiveKit para testar o pacote.
-2. Para testar no próprio PC, entre com seu apelido. O primeiro dispositivo local administra esse servidor. Não existe cadastro com senha. A identidade é guardada neste dispositivo.
-3. Para trocar a foto, clique no seu nome no canto inferior esquerdo, escolha **Alterar foto** e selecione um avatar da coleção. Clique em **Usar esta foto** e finalize em **Salvar alterações**.
-4. Abra **#geral** e envie com Enter. Use Shift+Enter para pular linha. Passe o mouse sobre uma mensagem para responder, reagir ou editar. A busca filtra o canal atual.
-5. Clique na sala **Fogueira**. O microfone é ativado ao entrar, após a permissão do Windows, e a câmera começa desligada. No Windows, Ctrl+Shift+M alterna o microfone com o jogo em primeiro plano se o atalho estiver disponível. O seletor permite escolher a tela ou janela e incluir o áudio do computador.
-6. Para simular a segunda pessoa, clique em **Convidar amigos** e gere um código. No mesmo computador, abra o endereço local indicado em uma janela anônima, entre com outro apelido. O convite vale para várias pessoas por 30 dias. Prefira fones para evitar eco.
-
-**Modo local** · O aplicativo inicia o servidor de chat e o LiveKit de teste no computador. O endereço indicado deixa de funcionar ao fechar o Resenhax e pode mudar a cada abertura. O histórico permanece no banco da pasta de dados da aplicação, em `%APPDATA%\Brasa\brasa.sqlite` no Windows. A conexão de controle usa 127.0.0.1. O LiveKit pode abrir uma porta de mídia TCP em todas as interfaces com autenticação própria. Não é preciso encaminhar portas do roteador para testar.
-
-**Com os amigos pela internet** · Após publicar uma instalação comum, escolha **Trocar servidor** na tela de entrada e cole o endereço HTTPS de confiança ou o convite. Se já estiver conectado, use o perfil para sair. Também é possível usar o link em um navegador. Ctrl+Shift+L permite voltar ao servidor local no aplicativo. Os usuários e dados do teste local ficam separados dos da nuvem.
 
 ## Avatares da turma
 
