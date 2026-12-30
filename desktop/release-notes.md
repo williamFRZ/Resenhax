@@ -1,5 +1,9 @@
 ## Novidades
 
-- A tag do proprietário no painel de membros agora mostra **Gigachad** por inteiro.
-- O banner 1:1 mostra a arte completa dos peixes. O espaço restante usa um fundo desfocado da própria imagem.
-- **O que há de novo?** abre com os destaques das cinco últimas versões, disponíveis também offline.
+- O botão do perfil tem uma engrenagem indicativa e abre as abas **Perfil**, **Geral** e **Servidor**. A aba Servidor aparece para quem tem permissão.
+- Os controles de sons ficam em **Geral → Sons** ou nas configurações da chamada, junto dos atalhos. Incluem os avisos de chamada e transmissão e o volume.
+- A barra lateral de canais tem rolagem sem barra visível, com retorno elástico nas duas extremidades.
+
+## Verificação
+
+- O aviso de saída foi conferido em dois clientes, incluindo o silêncio quando os avisos estão desativados.

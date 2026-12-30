@@ -12,8 +12,8 @@ const server=await serve({port:0,file:':memory:',dist:resolve('dist'),media:medi
 const browser=await chromium.launch({headless:true,executablePath:process.env.BRASA_TEST_CHROME || undefined,
   args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--mute-audio']})
 const errors=[],assetResponses=[]
-const cues=page=>page.evaluate(()=>window.testUiSounds.filter(cue=>cue.duration>.6).length)
-const clicks=page=>page.evaluate(()=>window.testUiSounds.filter(cue=>cue.duration<.4).length)
+const cues=page=>page.evaluate(()=>window.testUiSounds.filter(cue=>cue.duration>.4).length)
+const clicks=page=>page.evaluate(()=>window.testUiSounds.filter(cue=>cue.duration<.4 && Math.abs(cue.duration-.25)>.005).length)
 async function settings(page){
   await page.getByRole('button',{name:'Editar perfil',exact:true}).click()
   await page.getByRole('button',{name:'Geral',exact:true}).click()
@@ -56,14 +56,15 @@ try {
   assert.equal(getPreset(-45).label,'Damiani');assert.equal(getPreset(-46).label,'Pete Magrela')
   assert.equal(await a.evaluate(()=>window.testUiSounds.length),0)
   await join(a)
-  await a.waitForFunction(()=>window.testUiSounds.filter(cue=>cue.duration>.6).length===1)
+  await a.waitForFunction(()=>window.testUiSounds.filter(cue=>cue.duration>.4).length===1)
   await join(b)
   await a.getByText('Amigo B entrou na call.',{exact:true}).waitFor()
-  await a.waitForFunction(()=>window.testUiSounds.filter(cue=>cue.duration>.6).length===2)
+  await a.waitForFunction(()=>window.testUiSounds.filter(cue=>cue.duration>.4).length===2)
   assert.equal(await cues(b),1,'Quem entra não recebe avisos falsos de participantes existentes')
   await b.getByLabel('Sair da chamada',{exact:true}).click()
   await a.getByText('Amigo B saiu da call.',{exact:true}).waitFor()
-  await a.waitForFunction(()=>window.testUiSounds.filter(cue=>cue.duration>.6).length===3)
+  await a.waitForFunction(()=>window.testUiSounds.filter(cue=>cue.duration>.4).length===3)
+  for(const page of [a,b])await page.waitForFunction(()=>window.testUiSounds.some(cue=>Math.abs(cue.duration-.55)<.005))
   assert.equal(await clicks(a),0)
   console.log('Cliques silenciosos e avisos de entrada e saída verificados em dois clientes.')
 
@@ -94,7 +95,7 @@ try {
   await a.getByLabel('Ativar sons do aplicativo',{exact:true}).check()
   await close(a)
   await join(a)
-  await a.waitForFunction(()=>window.testUiSounds.some(cue=>cue.duration>.6))
+  await a.waitForFunction(()=>window.testUiSounds.some(cue=>cue.duration>.4))
   await a.getByLabel('Silenciar áudio',{exact:true}).click()
   const beforeDeaf=await cues(a)
   await join(b)

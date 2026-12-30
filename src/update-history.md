@@ -1,3 +1,9 @@
+## v1.0.7
+
+- O botão do perfil tem uma engrenagem indicativa e abre as abas **Perfil**, **Geral** e **Servidor**. A aba Servidor aparece para quem tem permissão.
+- Os controles de sons ficam em **Geral → Sons** ou nas configurações da chamada, junto dos atalhos. Incluem os avisos de chamada e transmissão e o volume.
+- A barra lateral de canais tem rolagem sem barra visível, com retorno elástico nas duas extremidades.
+
 ## v1.0.6
 
 - A tag do proprietário no painel de membros agora mostra **Gigachad** por inteiro.
@@ -22,10 +28,3 @@
 
 - Aba **Participantes** para recolher ou abrir a grade durante a transmissão.
 - Volume individual no cartão de cada pessoa, com os níveis salvos ao sair da call ou fechar o app.
-
-## v1.0.2
-
-- Botão dividido para encerrar a live ou trocar de tela com a transmissão em andamento.
-- Animações ao abrir e fechar uma live e ao alternar entre a grade e a tela em destaque.
-- Sons Frutiger Aero nos eventos da chamada e da transmissão, selo **Ao vivo** renovado e indicador de microfone mutado na barra lateral.
-- Tecla ou botão do mouse configurável para **Pressionar para falar**.
