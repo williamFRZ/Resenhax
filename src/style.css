@@ -777,7 +777,25 @@ dialog .profile-noise { display: flex; flex-direction: row; align-items: center;
 label select { display: block; width: 100%; margin-top: 7px; height: 46px; padding: 0 14px; border: 1px solid var(--border); border-radius: 11px; background: var(--glass-input); color: var(--ink); font: inherit; }
 label select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.community-settings { width: min(660px, calc(100vw - 24px)); }
+dialog.profile-settings { width: min(800px, calc(100vw - 24px)); }
+.profile-settings-layout { display: grid; grid-template-columns: minmax(85px, 108px) minmax(0, 1fr); gap: 14px; }
+.profile-settings-nav { display: grid; align-content: start; gap: 7px; padding-right: 10px; border-right: 1px solid var(--border); }
+.profile-settings-nav .btn { justify-content: flex-start; padding-inline: 9px; }
+.profile-settings-nav .btn[aria-pressed='true'] { background: var(--glass-active); border-color: var(--accent); }
+.profile-settings-content { min-width: 0; }
+@media (max-width: 640px) {
+  .profile-settings .call-settings-layout, .profile-settings .community-settings-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .profile-settings .call-settings-nav, .profile-settings .community-settings-nav {
+    display: flex; flex-wrap: wrap; padding: 0 0 8px; border: 0; border-bottom: 1px solid var(--border);
+  }
+}
+@media (max-width: 460px) {
+  .call-settings-nav { flex-wrap: wrap; }
+  .profile-settings > section { padding-inline: 12px; }
+  .profile-settings-layout { gap: 8px; }
+  .profile-settings .profile-photo-row { flex-wrap: wrap; }
+  .profile-settings .share-quality-fields { grid-template-columns: minmax(0, 1fr); }
+}
 .community-settings-layout { display: grid; grid-template-columns: minmax(85px, 120px) minmax(0, 1fr); gap: 14px; }
 .community-settings-nav { display: grid; align-content: start; gap: 7px; padding-right: 10px; border-right: 1px solid var(--border); }
 .community-settings-nav .btn { justify-content: flex-start; padding-inline: 9px; }

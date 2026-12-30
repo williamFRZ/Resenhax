@@ -14,8 +14,12 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.BR
 const errors=[],assetResponses=[]
 const cues=page=>page.evaluate(()=>window.testUiSounds.filter(cue=>cue.duration>.6).length)
 const clicks=page=>page.evaluate(()=>window.testUiSounds.filter(cue=>cue.duration<.4).length)
-const settings=page=>page.getByRole('button',{name:'Sons do aplicativo',exact:true}).click()
-const close=page=>page.getByRole('dialog',{name:'Sons do aplicativo'}).getByRole('button',{name:'Fechar',exact:true}).click()
+async function settings(page){
+  await page.getByRole('button',{name:'Editar perfil',exact:true}).click()
+  await page.getByRole('button',{name:'Geral',exact:true}).click()
+  await page.getByRole('tab',{name:'Sons',exact:true}).click()
+}
+const close=page=>page.getByRole('dialog',{name:'Configurações',exact:true}).getByRole('button',{name:'Fechar',exact:true}).click()
 const join=async page=>{
   await page.locator('.channel').filter({hasText:'Fogueira'}).click()
   await page.getByLabel('Silenciar microfone',{exact:true}).waitFor()
@@ -48,7 +52,7 @@ try {
   await picker.getByRole('button',{name:'Pete Magrela',exact:true}).scrollIntoViewIfNeeded()
   assert.ok((await picker.getByRole('button',{name:'Pete Magrela',exact:true}).locator('img').getAttribute('src')).endsWith('/damiani.png'))
   await picker.getByRole('button',{name:'Fechar',exact:true}).click()
-  await a.getByRole('dialog',{name:'Meu perfil'}).getByRole('button',{name:'Fechar',exact:true}).click()
+  await a.getByRole('dialog',{name:'Configurações',exact:true}).getByRole('button',{name:'Fechar',exact:true}).click()
   assert.equal(getPreset(-45).label,'Damiani');assert.equal(getPreset(-46).label,'Pete Magrela')
   assert.equal(await a.evaluate(()=>window.testUiSounds.length),0)
   await join(a)
@@ -64,7 +68,7 @@ try {
   console.log('Cliques silenciosos e avisos de entrada e saída verificados em dois clientes.')
 
   await settings(a)
-  await a.getByLabel('Avisos de entrada e saída da call',{exact:true}).uncheck()
+  await a.getByLabel('Avisos de chamada e transmissão',{exact:true}).uncheck()
   await a.getByLabel('Volume dos sons',{exact:true}).fill('22')
   await a.screenshot({path:'test-results/sons-do-aplicativo.png'})
   await close(a)
@@ -82,8 +86,8 @@ try {
   await a.locator('.account').waitFor()
   await settings(a)
   assert.equal(await a.getByLabel('Volume dos sons',{exact:true}).inputValue(),'22')
-  assert.equal(await a.getByLabel('Avisos de entrada e saída da call',{exact:true}).isChecked(),false)
-  await a.getByLabel('Avisos de entrada e saída da call',{exact:true}).check()
+  assert.equal(await a.getByLabel('Avisos de chamada e transmissão',{exact:true}).isChecked(),false)
+  await a.getByLabel('Avisos de chamada e transmissão',{exact:true}).check()
   await a.getByLabel('Ativar sons do aplicativo',{exact:true}).uncheck()
   const preview=a.getByRole('button',{name:'Testar entrada',exact:true})
   assert.equal(await preview.isEnabled(),false)

@@ -1,6 +1,7 @@
-import React, { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useEffectEvent, useLayoutEffect, useId, useRef, useState } from 'react'
 import { Mic, MicOff, ArrowDown, ArrowUp, Headphones, HeadphoneOff, Video, VideoOff, PhoneOff, MonitorUp, ScreenShareOff, ChevronDown, AudioLines, Maximize2, Minimize2, LoaderCircle, Settings2, Volume1, Volume2, VolumeX } from 'lucide-react'
 import {Soundboard} from './Soundboard'
+import {SoundSettings} from './SoundSettings'
 import {ShortcutRecorder} from './ShortcutRecorder'
 import {AudioDeviceSettings,useAudioDevices} from './AudioDevices'
 import {voiceEffect} from './voice-effect'
@@ -503,25 +504,25 @@ function ShareQualityFields({call}) {
   </div>
 }
 
-function CallSettings({call}) {
+export function GeneralSettings({call}) {
+  const idPrefix=useId()
   const [active,setActive]=useState('audio')
-  const tabs=[['audio','Áudio'],['shortcuts','Atalhos'],['effects','Efeitos de voz'],['stream','Transmissão']]
-  return <Modal title="Configurações de áudio" close={()=>call.setSettings(false)} cls="call-settings">
-    <div className="call-settings-layout">
+  const tabs=[['audio','Áudio'],['shortcuts','Atalhos'],['effects','Efeitos de voz'],['stream','Transmissão'],['sounds','Sons']]
+  return <div className="call-settings-layout">
       <div className="call-settings-nav" role="tablist" aria-label="Configurações da chamada" aria-orientation="vertical">
         {tabs.map(([id,label],index)=><button type="button" role="tab" className="btn secondary"
-          key={id} id={'call-tab-'+id} aria-selected={active===id} aria-controls={'call-settings-'+id}
+          key={id} id={idPrefix+'-tab-'+id} aria-selected={active===id} aria-controls={idPrefix+'-panel-'+id}
           tabIndex={active===id?0:-1} onClick={()=>setActive(id)} onKeyDown={event=>{
             const offsets={ArrowUp:-1,ArrowDown:1,ArrowLeft:-1,ArrowRight:1}
             if(!(event.key in offsets))return
             const [target]=tabs[(index+offsets[event.key]+tabs.length)%tabs.length]
             event.preventDefault()
             setActive(target)
-            document.getElementById('call-tab-'+target)?.focus()
+            document.getElementById(idPrefix+'-tab-'+target)?.focus()
           }}>{label}</button>)}
       </div>
       <div className="call-settings-content">
-        <section role="tabpanel" id="call-settings-audio" aria-labelledby="call-tab-audio" hidden={active!=='audio'}>
+        <section role="tabpanel" id={idPrefix+'-panel-audio'} aria-labelledby={idPrefix+'-tab-audio'} hidden={active!=='audio'}>
           <AudioDeviceSettings audio={call.audio} pending={call.pending}/>
           <button type="button" role="switch" aria-checked={call.pushToTalk} aria-label="Pressionar para falar"
             className="btn secondary call-ptt" disabled={call.pending} onClick={()=>call.changePushToTalk(!call.pushToTalk)}>
@@ -529,20 +530,28 @@ function CallSettings({call}) {
             <span className="call-ptt-switch" aria-hidden="true"/>
           </button>
         </section>
-        <section role="tabpanel" id="call-settings-shortcuts" aria-labelledby="call-tab-shortcuts" hidden={active!=='shortcuts'}>
+        <section role="tabpanel" id={idPrefix+'-panel-shortcuts'} aria-labelledby={idPrefix+'-tab-shortcuts'} hidden={active!=='shortcuts'}>
           <ShortcutRecorder/>
         </section>
-        <section role="tabpanel" id="call-settings-stream" aria-labelledby="call-tab-stream" hidden={active!=='stream'}>
+        <section role="tabpanel" id={idPrefix+'-panel-stream'} aria-labelledby={idPrefix+'-tab-stream'} hidden={active!=='stream'}>
           <ShareQualityFields call={call}/>
         </section>
-        <section role="tabpanel" id="call-settings-effects" aria-labelledby="call-tab-effects" hidden={active!=='effects'}>
+        <section role="tabpanel" id={idPrefix+'-panel-effects'} aria-labelledby={idPrefix+'-tab-effects'} hidden={active!=='effects'}>
           <label>Efeito de voz<select disabled={call.pending} value={call.effect} onChange={e=>call.configureMic(e.target.value,call.noise)}>
             <option value="normal">Natural</option><option value="radio">Rádio</option><option value="robot">Robô</option>
             <option value="chipmunk">Voz de esquilo</option>
           </select></label>
         </section>
+        <section role="tabpanel" id={idPrefix+'-panel-sounds'} aria-labelledby={idPrefix+'-tab-sounds'} hidden={active!=='sounds'}>
+          <SoundSettings/>
+        </section>
       </div>
     </div>
+}
+
+function CallSettings({call}) {
+  return <Modal title="Configurações de áudio" close={()=>call.setSettings(false)} cls="call-settings">
+    <GeneralSettings call={call}/>
   </Modal>
 }
 

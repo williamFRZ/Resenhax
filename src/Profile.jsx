@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react'
 import { Camera, LogOut, Check } from 'lucide-react'
 import { api, Avatar, Brand, Modal, ThemeToggle } from './common'
 import {UpdateButton} from './UpdateButton'
+import {GeneralSettings} from './Call'
 import { defaultAvatar, getPreset, presets, sadAvatar } from '../server/avatar-presets.mjs'
 
 function PhotoEditor({user,photo,save,close}) {
@@ -53,7 +54,8 @@ function Photo({user,photo,save,disabled=false}) {
   </>
 }
 
-export function Profile({ user, call, close, updated, logout, report }) {
+export function Profile({ user, call, close, updated, logout, report, serverSettings }) {
+  const [section,setSection]=useState('profile')
   const [photo,setPhoto] = useState(undefined)
   const [error,setError] = useState('')
   const [busy,setBusy] = useState(false)
@@ -77,7 +79,14 @@ export function Profile({ user, call, close, updated, logout, report }) {
       report('Avatar atualizado.')
     } catch(e) {setError(e.message)} finally {setBusy(false)}
   }
-  return <Modal title="Meu perfil" close={close}>
+  return <Modal title="Configurações" close={close} cls="profile-settings">
+    <div className="profile-settings-layout">
+      <nav className="profile-settings-nav" aria-label="Seções das configurações">
+        {[["profile","Perfil"],["general","Geral"],...(serverSettings?[["server","Servidor"]]:[])].map(([id,label])=>
+          <button key={id} type="button" className="btn secondary" aria-pressed={section===id} onClick={()=>setSection(id)}>{label}</button>)}
+      </nav>
+      <div className="profile-settings-content">
+        <section hidden={section!=='profile'} aria-label="Meu perfil">
     <div className="profile-photo-row">
       <Photo user={user} photo={photo} save={setPhoto} disabled={busy}/>
       <button type="button" className="btn secondary sad-avatar" onClick={applySadAvatar} disabled={busy}>
@@ -95,6 +104,11 @@ export function Profile({ user, call, close, updated, logout, report }) {
       <button className="btn primary" disabled={busy}>Salvar alterações</button>
       <button className="btn danger ghost" type="button" onClick={logout} disabled={busy}><LogOut/>Sair</button>
     </form>
+        </section>
+        {section==='general' && <GeneralSettings call={call}/>}
+        {section==='server' && serverSettings}
+      </div>
+    </div>
   </Modal>
 }
 

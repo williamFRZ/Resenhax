@@ -1,5 +1,5 @@
 import React,{useState} from 'react'
-import {api,Avatar,Modal} from './common'
+import {api,Avatar} from './common'
 import {ownerRole,permissions} from '../server/roles.mjs'
 
 function RoleEditor({role,save,busy}) {
@@ -19,7 +19,7 @@ function RoleEditor({role,save,busy}) {
   </form>
 }
 
-export function CommunitySettings({title,roles,members,owner,canRename,updateMember,close}) {
+export function CommunitySettings({title,roles,members,owner,canRename,updateMember}) {
   const [tab,setTab]=useState(owner?'members':'name')
   const [selected,setSelected]=useState(roles[0]?.id)
   const [creating,setCreating]=useState(false)
@@ -49,8 +49,7 @@ export function CommunitySettings({title,roles,members,owner,canRename,updateMem
     setRemoving(false)
     setResult(null)
   }
-  return <Modal title="Configurações do servidor" close={close} cls="community-settings">
-    <div className={owner?'community-settings-layout':''}>
+  return <div className={owner?'community-settings-layout':''}>
       {owner && <nav className="community-settings-nav" aria-label="Seções do servidor">
         {[['name','Nome'],['roles','Cargos'],['members','Membros']].map(([id,label])=><button type="button"
           key={id} className="btn secondary" disabled={busy} aria-pressed={tab===id} onClick={()=>changeTab(id)}>{label}</button>)}
@@ -112,5 +111,4 @@ export function CommunitySettings({title,roles,members,owner,canRename,updateMem
         {result && <p className={result.error?'error':'quiet'} role="status">{result.message}</p>}
       </div>
     </div>
-  </Modal>
 }

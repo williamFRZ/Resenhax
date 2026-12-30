@@ -80,7 +80,8 @@
 }
 
 .nav-scroll, .inside { flex: 1; overflow: auto; min-height: 0; }
-.nav-scroll { padding: 14px 13px 24px; }
+.nav-scroll { padding: 14px 13px 24px; scrollbar-width: none; overscroll-behavior-y: contain; }
+.nav-scroll::-webkit-scrollbar { display: none; }
 
 .cover-carousel { position: relative; margin: 0 3px 20px; }
 .cover {
@@ -229,6 +230,7 @@
   gap: 4px;
 }
 .account .person { padding: 7px 6px; flex: 1; }
+.account .account-gear { width: 17px; height: 17px; flex: none; margin-left: auto; color: var(--muted); }
 .person { padding: 8px 10px; gap: 11px; }
 .names { gap: 2px; }
 .names b { font-size: 14px; color: var(--ink); gap: 6px; line-height: 1.5; }

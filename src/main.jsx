@@ -12,7 +12,6 @@ import { Chat } from './Chat'
 import { Friends } from './Friends'
 import { mentionsUser } from './message-text'
 import { useCall, CallPanel, PeerAudio } from './Call'
-import {SoundSettings} from './SoundSettings'
 import {installUiSounds} from './sounds'
 import {UpdateButton} from './UpdateButton'
 import {CommunitySettings} from './CommunitySettings'
@@ -82,6 +81,9 @@ function Room({state,refresh,theme,toggleTheme}) {
   const [deleteError,setDeleteError]=useState('')
   const [notice,tell]=useState('')
   const [nav,showNav]=useState(false)
+  const sidebarScroll=useRef(null)
+  const sidebarBounce=useRef(null)
+  useEffect(()=>()=>sidebarBounce.current?.cancel(),[])
   const [roster,showRoster]=useState(false)
   const [voiceView,showVoice]=useState(false)
   const [unread,mark]=useState([])
@@ -206,7 +208,16 @@ function Room({state,refresh,theme,toggleTheme}) {
     <button className="scrim" onClick={()=>{showNav(false);showRoster(false)}} aria-label="Fechar painel"/>
     <aside className="sidebar">
       <div className="side-head"><Brand/></div>
-      <div className="nav-scroll">
+      <div className="nav-scroll" onWheel={event=>{
+        const box=event.currentTarget
+        const bottom=box.scrollHeight-box.clientHeight
+        if(bottom<=1 || event.ctrlKey || !event.deltaY || window.matchMedia('(prefers-reduced-motion: reduce)').matches)return
+        const direction=event.deltaY<0 && box.scrollTop<=1?1:event.deltaY>0 && box.scrollTop>=bottom-1?-1:0
+        if(!direction || sidebarBounce.current?.playState==='running')return
+        sidebarBounce.current=sidebarScroll.current.animate(
+          [{transform:'translateY(0)'},{transform:'translateY('+direction*9+'px)',offset:.34},{transform:'translateY(0)'}],
+          {duration:300,easing:'cubic-bezier(.22,.65,.35,1)'})
+      }}><div ref={sidebarScroll}>
         <div className="cover-carousel">
           <button type="button" className="cover" disabled={!eras} onClick={()=>change(eras.id)}
             aria-label={'Abrir ERAs de '+community.title}
@@ -258,13 +269,12 @@ function Room({state,refresh,theme,toggleTheme}) {
             {mentions.includes(c.id)?<small className="mention-mark" aria-label="Você foi mencionado">@</small>:unread.includes(c.id) && <i/>}
           </button>)}
         </div>
-      </div>
-      {(me.owner || permit('renameServer')) && <button className="invite btn secondary" onClick={()=>open('community')}><Settings/>Configurações do servidor</button>}
+      </div></div>
       {permit('invites') && <button className="invite btn secondary" onClick={invite}><UserRoundPlus/>
         Convidar amigos</button>}
       <div className="account">
         <button className="person" aria-label="Editar perfil" onClick={()=>open('profile')}><Avatar user={me} online={connected} size={38}/>
-          <span className="names"><b>{me.name}</b><small>{me.bio || 'Na resenha'}</small></span></button>
+          <span className="names"><b>{me.name}</b><small>{me.bio || 'Na resenha'}</small></span><Settings className="account-gear" aria-hidden="true"/></button>
       </div>
     </aside>
     <div className="content">
@@ -273,7 +283,7 @@ function Room({state,refresh,theme,toggleTheme}) {
         <b>{viewingCall?<Volume2/>:channel.eras?<ImageIcon/>:channel.direct?<MessageCircle/>:<Hash/>}{viewingCall?callName:channel.eras?'ERAs':channel.name}</b>
         <div className="right">
           {!viewingCall && <label className="finder"><Search/><input value={search} maxLength={100} type="search" placeholder="Buscar" aria-label="Buscar no canal" onChange={e=>query(e.target.value)}/></label>}
-          <SoundSettings/><ThemeToggle theme={theme} onToggle={toggleTheme}/><UpdateButton/>
+          <ThemeToggle theme={theme} onToggle={toggleTheme}/><UpdateButton/>
           {!viewingCall && <Icon label={roster?'Ocultar membros':'Mostrar membros'} aria-pressed={roster} className={roster?'selected':''} onClick={()=>showRoster(!roster)}><Users/></Icon>}
         </div>
       </header>
@@ -303,10 +313,10 @@ function Room({state,refresh,theme,toggleTheme}) {
     </Modal>}
     {modal==='friends' && <Friends social={social} people={people} status={status} changed={setSocial} close={close} openDirect={openDirect}/>}
     {editingChannel && <NewChannel kind={editingChannel.kind} existing={editingChannel} close={()=>setEditingChannel(null)}/>}
-    {modal==='profile' && <Profile user={me} call={call} updated={u=>setMembers(old=>upsert(old,u))} report={report} logout={logout} close={close}/>}
+    {modal==='profile' && <Profile user={me} call={call} updated={u=>setMembers(old=>upsert(old,u))} report={report} logout={logout} close={close}
+      serverSettings={(me.owner || permit('renameServer')) && <CommunitySettings title={community.title} roles={community.roles}
+        members={members} updateMember={updated=>setMembers(old=>upsert(old,updated))} owner={!!me.owner} canRename={permit('renameServer')}/>}/>}
     {modal==='invite' && <Invite close={close}/>}
-    {modal==='community' && (me.owner || permit('renameServer')) && <CommunitySettings title={community.title} roles={community.roles}
-      members={members} updateMember={updated=>setMembers(old=>upsert(old,updated))} owner={!!me.owner} canRename={permit('renameServer')} close={close}/>}
     {modal==='member' && details && <Modal title="Perfil" close={close} cls="detail">
       <Avatar user={details} size={128} online={!!status[detail]}/>
       <h2>{details.name}</h2><small>{roleName(details,community.roles)}</small><p>{details.bio || (status[detail]?'Online':'Offline')}</p>

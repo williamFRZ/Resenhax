@@ -137,7 +137,7 @@ try{
  assert.equal(await microphone.inputValue(),micId)
  await audioSettings.getByRole('button',{name:'Fechar',exact:true}).click()
  await a.getByRole('button',{name:'Editar perfil',exact:true}).click()
- const profile=a.getByRole('dialog',{name:'Meu perfil'})
+ const profile=a.getByRole('dialog',{name:'Configurações',exact:true})
  const reduction=profile.getByLabel('Supressão avançada de ruído',{exact:true})
  await reduction.uncheck()
  await reduction.check()
