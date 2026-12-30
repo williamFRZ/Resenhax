@@ -1,9 +1,14 @@
 import joinUrl from './assets/sounds/join.wav?url'
 import leaveUrl from './assets/sounds/leave.wav?url'
+import shareStartUrl from './assets/sounds/share-start.wav?url'
+import shareStopUrl from './assets/sounds/share-stop.wav?url'
+import micMuteUrl from './assets/sounds/mic-mute.wav?url'
+import micUnmuteUrl from './assets/sounds/mic-unmute.wav?url'
 
 const key='resenhax-sounds'
 const defaults={enabled:true,calls:true,volume:.35}
-const urls={join:joinUrl,leave:leaveUrl}
+const urls={join:joinUrl,leave:leaveUrl,shareStart:shareStartUrl,shareStop:shareStopUrl,
+  micMute:micMuteUrl,micUnmute:micUnmuteUrl}
 const listeners=new Set(), buffers=new Map(), playing=new Set()
 let context, master, mutedCall=false, nextCall=0, revision=0, callGeneration=0
 function normalize(value) {

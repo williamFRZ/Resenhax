@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Users, UserRoundPlus, Plus, Volume2, Hash, X, Copy, Check, Crown,
+import { Users, UserRoundPlus, Plus, Volume2, MicOff, Hash, X, Copy, Check, Crown,
   Search, Menu, WifiOff, Monitor, AppWindow, Trash2, MessageCircle, Pencil } from 'lucide-react'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/plus-jakarta-sans'
@@ -210,6 +210,8 @@ function Room({state,refresh,theme,toggleTheme}) {
                   person(user.id);open('member-audio')
                 }}>
                   <Avatar user={user} size={24}/><span title={user.name}>{user.name}</span>
+                  {(user.id===me.id?!call.mic:status[user.id]?.muted) &&
+                    <MicOff className="voice-member-muted" role="img" aria-label="Microfone mutado"/>}
                   {status[user.id]?.sharing && <b className="live-badge">Ao vivo</b>}
                 </button></li>)}
               </ul>}
@@ -303,7 +305,10 @@ function ScreenChoice() {
   const [screens,setScreens]=useState(null)
   const [withAudio,setWithAudio]=useState(false)
   const [tab,setTab]=useState('screen')
-  useEffect(()=>window.brasa?.onScreenChoice(options=>{setWithAudio(false);setTab('screen');setScreens(options)}),[])
+  const [switching,setSwitching]=useState(false)
+  useEffect(()=>window.brasa?.onScreenChoice((options,current)=>{
+    setWithAudio(!!current?.withAudio);setSwitching(!!current?.switching);setTab('screen');setScreens(options)
+  }),[])
   if(!screens)return null
   function choose(id) {
     window.brasa.chooseScreen(id,withAudio)
@@ -321,7 +326,7 @@ function ScreenChoice() {
           document.getElementById('source-tab-'+next)?.focus()
         }}>{label}</button>)}
     </div>
-  return <Modal title="Compartilhar tela" close={()=>choose(null)} cls="screen-choice" header={tabs}>
+  return <Modal title={switching?'Trocar tela transmitida':'Compartilhar tela'} close={()=>choose(null)} cls="screen-choice" header={tabs}>
     {screens.some(screen=>screen.canAudio) && <label className="screen-audio-choice">
       <input type="checkbox" role="switch" aria-label="Incluir áudio do computador" checked={withAudio} onChange={event=>setWithAudio(event.target.checked)}/>
       <span><b>Incluir áudio do computador</b><small>Você continua ouvindo a call. O som do Resenhax fica fora da live.</small></span>

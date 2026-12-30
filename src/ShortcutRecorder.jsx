@@ -1,8 +1,8 @@
 import React,{useEffect,useState} from 'react'
-import {mouseShortcut} from './local-shortcuts'
+import {mouseShortcut,holdAccelerator,holdLabel,keyboardHoldShortcut,saveHoldShortcut,storedHoldShortcut} from './local-shortcuts'
 
 const defaults={mic:'Ctrl+Shift+M',deaf:'Ctrl+Shift+D'}
-const names={mic:'Ativar/desativar microfone',deaf:'Ativar/desativar áudio'}
+const names={mic:'Ativar/desativar microfone',deaf:'Ativar/desativar áudio',hold:'Pressionar para falar'}
 const extraKeys={Space:'Space',ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',
   Home:'Home',End:'End',PageUp:'PageUp',PageDown:'PageDown',Insert:'Insert',Delete:'Delete'}
 
@@ -20,29 +20,30 @@ function accelerator(event) {
 }
 
 export function ShortcutRecorder() {
-  const [keys,setKeys]=useState(defaults)
+  const native=window.brasa
+  const [keys,setKeys]=useState(()=>({...defaults,hold:storedHoldShortcut()}))
   const [recording,setRecording]=useState('')
   const [busy,setBusy]=useState(false)
   const [status,setStatus]=useState('')
   useEffect(()=>{
     let active=true
-    window.brasa.shortcuts().then(value=>{if(active)setKeys(value)}).catch(()=>{})
+    native?.shortcuts?.().then(value=>{if(active)setKeys(previous=>({...previous,...value}))}).catch(()=>{})
     return ()=>{active=false}
-  },[])
+  },[native])
   useEffect(()=>{
     if(!recording)return
     const cancel=()=>setRecording('')
     window.addEventListener('blur',cancel)
     return ()=>{
       window.removeEventListener('blur',cancel)
-      window.brasa.captureShortcuts(false).catch(()=>{})
+      native?.captureShortcuts?.(false).catch(()=>{})
     }
-  },[recording])
+  },[recording,native])
   async function start(key) {
     if(recording || busy)return
     setBusy(true)
     try{
-      await window.brasa.captureShortcuts(true)
+      await native?.captureShortcuts?.(true)
       setStatus('')
       setRecording(key)
     }catch{setStatus('Não foi possível iniciar a gravação.')}
@@ -54,8 +55,8 @@ export function ShortcutRecorder() {
     event.stopPropagation()
     if(event.repeat || ['Shift','Control','Alt','Meta'].includes(event.key))return
     if(event.key==='Escape'){setRecording('');return}
-    const result=accelerator(event)
-    if(!result){setStatus('Pressione uma tecla ou clique com um botão do mouse. Esc cancela.');return}
+    const result=key==='hold'?keyboardHoldShortcut(event):accelerator(event)
+    if(!result){setStatus(key==='hold'?'Pressione uma tecla sem modificadores ou um botão do mouse. Esc cancela.':'Pressione uma tecla ou clique com um botão do mouse. Esc cancela.');return}
     record(key,result)
   }
   function record(key,result) {
@@ -66,7 +67,12 @@ export function ShortcutRecorder() {
   async function save() {
     setBusy(true)
     try{
-      setKeys(await window.brasa.shortcuts(keys))
+      const {hold,...toggles}=keys
+      if(native?.shortcuts && Object.values(toggles).includes(holdAccelerator(hold)))
+        throw Error('Escolha uma tecla ou botão diferente para Pressionar para falar.')
+      const saved=native?.shortcuts?await native.shortcuts(toggles):toggles
+      saveHoldShortcut(hold)
+      setKeys({...saved,hold})
       window.dispatchEvent(new Event('shortcuts-changed'))
       setStatus('Atalhos salvos.')
     }
@@ -74,7 +80,7 @@ export function ShortcutRecorder() {
     finally{setBusy(false)}
   }
   return <div className="stack shortcut-recorder">
-    {Object.entries(names).map(([key,label])=><div className="shortcut-row" key={key}>
+    {Object.entries(names).filter(([key])=>key==='hold' || native?.shortcuts).map(([key,label])=><div className="shortcut-row" key={key}>
       <span>{label}</span>
       <button type="button" className="btn secondary" aria-label={'Gravar atalho para '+label.toLowerCase()} aria-pressed={recording===key}
         aria-disabled={busy || (!!recording && recording!==key)} onClick={e=>{
@@ -88,11 +94,11 @@ export function ShortcutRecorder() {
         }}
         onAuxClick={e=>e.preventDefault()} onContextMenu={e=>e.preventDefault()}
         onBlur={()=>{if(recording===key)setRecording('')}} onKeyDown={e=>capture(e,key)}>
-        {recording===key?'Pressione uma tecla ou botão…':keys[key].replace(/^Mouse([1-5])$/,'Mouse $1').replace('CommandOrControl','Ctrl').replaceAll('+',' + ')}
+        {recording===key?'Pressione uma tecla ou botão…':key==='hold'?holdLabel(keys.hold):keys[key].replace(/^Mouse([1-5])$/,'Mouse $1').replace('CommandOrControl','Ctrl').replaceAll('+',' + ')}
       </button>
     </div>)}
     <button type="button" className="btn secondary" disabled={busy || !!recording} onClick={save}>Salvar atalhos</button>
-    <small>Teclas simples e botões do mouse funcionam com o Resenhax em foco, fora de campos e controles.</small>
+    <small>Mantenha o atalho de fala pressionado com o Resenhax em foco, fora de campos e controles.</small>
     {status && <output role="status">{status}</output>}
   </div>
 }

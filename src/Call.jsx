@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react'
-import { Mic, MicOff, Headphones, HeadphoneOff, Video, VideoOff, PhoneOff, MonitorUp, ScreenShareOff, AudioLines, Maximize2, Minimize2, LoaderCircle, Settings2, Volume2, VolumeX, Users, Activity } from 'lucide-react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Mic, MicOff, Headphones, HeadphoneOff, Video, VideoOff, PhoneOff, MonitorUp, ScreenShareOff, ChevronDown, AudioLines, Maximize2, Minimize2, LoaderCircle, Settings2, Volume2, VolumeX, Users, Activity } from 'lucide-react'
 import {Soundboard} from './Soundboard'
 import {CallDj} from './CallDj'
 import {ShortcutRecorder} from './ShortcutRecorder'
@@ -8,7 +8,7 @@ import {voiceEffect} from './voice-effect'
 import { Avatar, Icon, Modal, api } from './common'
 import {playSound,muteCallSounds,resetCallSounds} from './sounds'
 import {useVoiceActivity} from './voiceActivity'
-import {useLocalShortcuts} from './local-shortcuts'
+import {useLocalShortcuts,holdLabel,keyboardHoldShortcut,mouseShortcut,storedHoldShortcut} from './local-shortcuts'
 import {sharePresets,defaultShareQuality} from './share-quality'
 import {openScreenAudio} from './screen-audio'
 
@@ -26,6 +26,12 @@ export function useCall(report, send, connected) {
   const [effect,setEffect]=useState('normal')
   const [quality,setQuality]=useState(()=>localStorage.getItem('resenhax-share-quality') || defaultShareQuality)
   const [pushToTalk,setPushToTalk]=useState(()=>localStorage.getItem('resenhax-push-to-talk')==='yes')
+  const [pushShortcut,setPushShortcut]=useState(storedHoldShortcut)
+  useEffect(()=>{
+    const refresh=()=>setPushShortcut(storedHoldShortcut())
+    window.addEventListener('push-to-talk-shortcut-changed',refresh)
+    return ()=>window.removeEventListener('push-to-talk-shortcut-changed',refresh)
+  },[])
   const pushToTalkRef=useRef(pushToTalk)
   const pushWanted=useRef(false), pushTask=useRef(Promise.resolve())
   const retryTimer=useRef(null), retryState=useRef(null), latestJoin=useRef()
@@ -108,6 +114,14 @@ export function useCall(report, send, connected) {
       }
       client.on(RoomEvent.ParticipantConnected,peer=>participantNotice(peer,'join'))
       client.on(RoomEvent.ParticipantDisconnected,peer=>participantNotice(peer,'leave'))
+      const mediaNotice=(source,kind)=>(publication,peer)=>{
+        if(publication.source===source && live.current===client && ready.current &&
+          client.state==='connected' && client.remoteParticipants.has(peer.identity) && !quiet.current)playSound(kind)
+      }
+      client.on(RoomEvent.TrackPublished,mediaNotice('screen_share','shareStart'))
+      client.on(RoomEvent.TrackUnpublished,mediaNotice('screen_share','shareStop'))
+      client.on(RoomEvent.TrackMuted,mediaNotice('microphone','micMute'))
+      client.on(RoomEvent.TrackUnmuted,mediaNotice('microphone','micUnmute'))
       client.on(RoomEvent.Reconnecting,()=>{ready.current=false;resetCallSounds()})
       client.on(RoomEvent.Reconnected,()=>{if(live.current===client)ready.current=true})
       for (const event of ['ParticipantConnected','ParticipantDisconnected','TrackSubscribed','TrackUnsubscribed',
@@ -234,10 +248,13 @@ export function useCall(report, send, connected) {
         if(live.current===room)await room.localParticipant.setMicrophoneEnabled(false)
       }).catch(()=>report('Não foi possível silenciar o microfone.'))
     }
+    const canPress=event=>!quiet.current && !document.querySelector('dialog[open]') &&
+      !event.target.closest?.('input,textarea,select,button,a,label,[contenteditable],[role=tab],video')
     function press(event) {
-      if(event.code!=='Space' || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
-        event.target.closest?.('input,textarea,select,button,[contenteditable],[role=tab]') || quiet.current)return
+      if(!canPress(event))return
       event.preventDefault()
+      event.stopImmediatePropagation()
+      if(event.repeat || pushWanted.current)return
       pushWanted.current=true
       pushTask.current=pushTask.current.then(async()=>{
         if(!pushWanted.current || live.current!==room || quiet.current)return
@@ -245,20 +262,33 @@ export function useCall(report, send, connected) {
         if(!pushWanted.current && live.current===room)await room.localParticipant.setMicrophoneEnabled(false)
       }).catch(()=>report('Não foi possível ativar o microfone.'))
     }
-    const keyup=event=>{if(event.code==='Space' && pushWanted.current){event.preventDefault();release()}}
+    const keydown=event=>{if(keyboardHoldShortcut(event)===pushShortcut)press(event)}
+    const pointerdown=event=>{if(event.pointerType==='mouse' && mouseShortcut(event)===pushShortcut)press(event)}
+    const end=event=>{if(pushWanted.current){event.preventDefault();release()}}
+    const keyup=event=>{if(event.code===pushShortcut)end(event)}
+    const pointerup=event=>{if(event.pointerType==='mouse' && mouseShortcut(event)===pushShortcut)end(event)}
+    const context=event=>{if(pushShortcut==='Mouse3' && canPress(event))event.preventDefault()}
     const visibility=()=>{if(document.hidden)release()}
-    window.addEventListener('keydown',press)
-    window.addEventListener('keyup',keyup)
+    window.addEventListener('keydown',keydown,true)
+    window.addEventListener('keyup',keyup,true)
+    window.addEventListener('pointerdown',pointerdown,true)
+    window.addEventListener('pointerup',pointerup,true)
+    window.addEventListener('pointercancel',release)
+    window.addEventListener('contextmenu',context)
     window.addEventListener('blur',release)
     document.addEventListener('visibilitychange',visibility)
     return ()=>{
       release()
-      window.removeEventListener('keydown',press)
-      window.removeEventListener('keyup',keyup)
+      window.removeEventListener('keydown',keydown,true)
+      window.removeEventListener('keyup',keyup,true)
+      window.removeEventListener('pointerdown',pointerdown,true)
+      window.removeEventListener('pointerup',pointerup,true)
+      window.removeEventListener('pointercancel',release)
+      window.removeEventListener('contextmenu',context)
       window.removeEventListener('blur',release)
       document.removeEventListener('visibilitychange',visibility)
     }
-  },[room,pushToTalk,audio.microphone(),noise,effect,report])
+  },[room,pushToTalk,pushShortcut,audio.microphone(),noise,effect,report])
   function changeQuality(value) {
     localStorage.setItem('resenhax-share-quality',value)
     setQuality(value)
@@ -269,7 +299,7 @@ export function useCall(report, send, connected) {
     setPending(true)
     try {
       if (type==='mic') {
-        if(pushToTalkRef.current){report('Segure Espaço para falar.');return}
+        if(pushToTalkRef.current){report('Segure '+holdLabel(pushShortcut)+' para falar.');return}
         if (!mic && deaf) setDeaf(false)
         if(mic)await local.setMicrophoneEnabled(false)
         else await enableMic(room)
@@ -301,6 +331,53 @@ export function useCall(report, send, connected) {
       }
       else report(e.name === 'NotFoundError'?'Dispositivo não encontrado. Confira o que está conectado.':'Verifique as permissões do microfone e da câmera.')
     } finally { setPending(false) }
+  }
+  async function switchScreen() {
+    if(pending || !room)return
+    const local=room.localParticipant
+    const publication=local.getTrackPublication('screen_share')
+    const outgoing=publication?.track
+    if(!outgoing)return
+    const {width,height,frameRate}=sharePresets[quality] ?? sharePresets[defaultShareQuality]
+    const desktop=window.brasa
+    let capture
+    setPending(true)
+    try{
+      capture=await navigator.mediaDevices.getDisplayMedia({
+        video:{width:{ideal:width},height:{ideal:height},frameRate},
+        audio:desktop?false:{restrictOwnAudio:true}
+      })
+      const [video]=capture.getVideoTracks()
+      if(live.current!==room || local.getTrackPublication('screen_share')!==publication)return
+      if(!video || video.readyState!=='live')throw Error('Tela não disponível')
+      video.contentHint=frameRate>30?'motion':'detail'
+      await outgoing.replaceTrack(video,{userProvidedTrack:false})
+      if(live.current!==room || local.getTrackPublication('screen_share')!==publication)return
+
+      const audioPublication=local.getTrackPublication('screen_share_audio')
+      const audioTrack=audioPublication?.track
+      if(desktop){
+        const info=await desktop.screenShareInfo?.().catch(()=>null)
+        if(live.current!==room || local.getTrackPublication('screen_share')!==publication)return
+        if(info)setScreenInfo(info)
+        if(info?.withAudio===true && !audioTrack)await publishScreenAudio(room)
+        if(info?.withAudio===false && audioTrack)await local.unpublishTrack(audioTrack,true)
+      }else{
+        const [audio]=capture.getAudioTracks()
+        if(audio && audioTrack)await audioTrack.replaceTrack(audio,{userProvidedTrack:false})
+        else if(audio)await local.publishTrack(audio,{source:'screen_share_audio',forceStereo:true})
+        else if(audioTrack)await local.unpublishTrack(audioTrack,true)
+      }
+    }catch(error){
+      if(live.current===room && !['NotAllowedError','AbortError'].includes(error.name))
+        report(outgoing.mediaStreamTrack===capture?.getVideoTracks()[0]
+          ?'A tela foi trocada, mas não foi possível ajustar o áudio.'
+          :'Não foi possível trocar a tela.')
+    }finally{
+      const activeTracks=['screen_share','screen_share_audio'].map(source=>local.getTrackPublication(source)?.track?.mediaStreamTrack)
+      capture?.getTracks().forEach(track=>{if(!activeTracks.includes(track))track.stop()})
+      if(live.current===room)setPending(false)
+    }
   }
   function closeScreenAudio() {
     screenAudioSource.current?.close()
@@ -346,10 +423,10 @@ export function useCall(report, send, connected) {
   useEffect(()=>{
     if (!room) return
     return window.brasa?.onMute(action=>toggle(action==='deaf'?'deaf':'mic'))
-  },[room,mic,deaf,pending,noise,effect])
+  },[room,mic,deaf,pending,noise,effect,pushShortcut])
   useLocalShortcuts(room,action=>toggle(action==='deaf'?'deaf':'mic'))
-  return { room, channel, join, leave, toggle, toggleScreenAudio, mic, deaf, suspendingPlayback, pending, noise, configureMic, effect, report,
-    settings,setSettings,volumes,muted,audio,speaking,screenInfo,quality,changeQuality,pushToTalk,changePushToTalk,
+  return { room, channel, join, leave, toggle, switchScreen, toggleScreenAudio, mic, deaf, suspendingPlayback, pending, noise, configureMic, effect, report,
+    settings,setSettings,volumes,muted,audio,speaking,screenInfo,quality,changeQuality,pushToTalk,pushShortcut,changePushToTalk,
     retrying:!!retryState.current,
     setVolume:(id,value)=>setVolumes(previous=>({...previous,[id]:value})),
     toggleMute:id=>setMuted(previous=>({...previous,[id]:!previous[id]})) }
@@ -427,7 +504,7 @@ function StreamStats({track,own}) {
 
 function CallSettings({call}) {
   const [active,setActive]=useState('audio')
-  const tabs=[['audio','Áudio'],...(window.brasa?.shortcuts?[['shortcuts','Atalhos']]:[]),['effects','Efeitos de voz'],['stream','Transmissão']]
+  const tabs=[['audio','Áudio'],['shortcuts','Atalhos'],['effects','Efeitos de voz'],['stream','Transmissão']]
   return <Modal title="Configurações de áudio" close={()=>call.setSettings(false)} cls="call-settings">
     <div className="call-settings-layout">
       <div className="call-settings-nav" role="tablist" aria-label="Configurações da chamada" aria-orientation="vertical">
@@ -445,13 +522,15 @@ function CallSettings({call}) {
       <div className="call-settings-content">
         <section role="tabpanel" id="call-settings-audio" aria-labelledby="call-tab-audio" hidden={active!=='audio'}>
           <AudioDeviceSettings audio={call.audio} pending={call.pending}/>
-          <label className="call-ptt"><input type="checkbox" checked={call.pushToTalk} disabled={call.pending}
-            onChange={e=>call.changePushToTalk(e.target.checked)}/> Pressionar para falar</label>
-          {call.pushToTalk && <small>Segure Espaço com o Resenhax em foco e fora de um campo de texto.</small>}
+          <button type="button" role="switch" aria-checked={call.pushToTalk} aria-label="Pressionar para falar"
+            className="btn secondary call-ptt" disabled={call.pending} onClick={()=>call.changePushToTalk(!call.pushToTalk)}>
+            <Mic aria-hidden="true"/><span>Pressionar para falar</span><kbd>{holdLabel(call.pushShortcut)}</kbd>
+            <span className="call-ptt-switch" aria-hidden="true"/>
+          </button>
         </section>
-        {window.brasa?.shortcuts && <section role="tabpanel" id="call-settings-shortcuts" aria-labelledby="call-tab-shortcuts" hidden={active!=='shortcuts'}>
+        <section role="tabpanel" id="call-settings-shortcuts" aria-labelledby="call-tab-shortcuts" hidden={active!=='shortcuts'}>
           <ShortcutRecorder/>
-        </section>}
+        </section>
         <section role="tabpanel" id="call-settings-stream" aria-labelledby="call-tab-stream" hidden={active!=='stream'}>
           <label>Qualidade da próxima transmissão<select value={sharePresets[call.quality]?call.quality:defaultShareQuality}
             onChange={e=>call.changeQuality(e.target.value)}>
@@ -479,6 +558,8 @@ export function CallPanel({call, people, visible, onShow}) {
   const [hidePeople,setHidePeople]=useState(false)
   const [fullscreen,setFullscreen]=useState(null)
   const [focus,setFocus]=useState(null)
+  const stageRef=useRef(null)
+  const focusMotion=useRef(null)
   const local = room?.localParticipant
   const remote=room?[...room.remoteParticipants.values()]:[]
   const peers=local?[local,...remote]:[]
@@ -496,6 +577,37 @@ export function CallPanel({call, people, visible, onShow}) {
     return ()=>document.removeEventListener('fullscreenchange',update)
   },[])
   const largeTiles=!focused && !peers.some(peer=>peer.isScreenShareEnabled)
+  const stageCollapsed=largeTiles && !hidePeople
+  function changeFocus(next) {
+    if(!document.fullscreenElement && !window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+      const tiles=stageRef.current?.querySelectorAll('[data-stage-media]') ?? []
+      focusMotion.current=new Map([...tiles].map(tile=>[tile.dataset.stageMedia,tile.getBoundingClientRect()]))
+    }
+    setFocus(next)
+  }
+  useLayoutEffect(()=>{
+    const before=focusMotion.current
+    focusMotion.current=null
+    if(!before)return
+    const tiles=stageRef.current?.querySelectorAll('[data-stage-media]') ?? []
+    const animations=[]
+    for(const tile of tiles){
+      const previous=before.get(tile.dataset.stageMedia)
+      const current=tile.getBoundingClientRect()
+      if(!current.width || !current.height)continue
+      const resized=previous?.width && previous.height && (
+        Math.abs(previous.width-current.width)>1 || Math.abs(previous.height-current.height)>1 ||
+        Math.abs(previous.left-current.left)>1 || Math.abs(previous.top-current.top)>1)
+      const start=resized
+        ? {transform: 'translate('+ (previous.left-current.left)+'px, '+(previous.top-current.top)+
+          'px) scale('+previous.width/current.width+', '+previous.height/current.height+')'}
+        : {transform:'translateY(6px) scale(.98)',opacity:.75}
+      animations.push(tile.animate([{...start,transformOrigin:resized?'top left':'center'},
+        {transform:'none',opacity:1,transformOrigin:resized?'top left':'center'}],
+      {duration:280,easing:'cubic-bezier(.22,.72,.25,1)'}))
+    }
+    return ()=>animations.forEach(animation=>animation.cancel())
+  },[focus])
   function toggleFullscreen(element) {
     const task=document.fullscreenElement ? document.exitFullscreen() : element.requestFullscreen()
     task.catch(()=>call.report('Não foi possível mudar o modo de tela cheia.'))
@@ -513,9 +625,10 @@ export function CallPanel({call, people, visible, onShow}) {
     if (sharing && (!track || hidden[peer.identity])) return null
     return <div key={peer.identity + (sharing?'s':'')} className={'tile ' + (!sharing && talking?'talking ':'') + (inStage?'stage-tile ':'')+(sharing?'share':'')}
       data-share={sharing?peer.identity:undefined}
+      data-stage-media={inStage?source+':'+peer.identity:undefined}
       onDoubleClick={active?e=>{
         if(e.target.closest('button,input,label,.share-actions'))return
-        setFocus(previous=>previous?.id===peer.identity && previous.source===source?null:{id:peer.identity,source})
+        changeFocus(focus?.id===peer.identity && focus.source===source?null:{id:peer.identity,source})
       }:undefined}>
       {ownShare && ownPreview && call.screenInfo?.preview && <Stream track={track}/>}
       {ownShare ? <div className={'own-share-status '+(ownPreview?'previewing':'')}><MonitorUp/><b role="status">Você está compartilhando</b>
@@ -553,7 +666,8 @@ export function CallPanel({call, people, visible, onShow}) {
     {visible && room?.state!=='connected' && <div className="call-status" role="status"><LoaderCircle className="spin"/>{room || call.retrying?'Reconectando…':'Conectando…'}</div>}
     {room && <>
       {visible && <>
-        <div className="share-stage" hidden={largeTiles && !hidePeople} data-multiple={!focused && shares.length>1} data-focus={focused?focus.source:undefined}>
+        <div ref={stageRef} className="share-stage" data-collapsed={stageCollapsed} inert={stageCollapsed}
+          data-multiple={!focused && shares.length>1} data-focus={focused?focus.source:undefined}>
           {focused
             ? <div className="share-slot" key={focused.identity}>{tile(focused,focus.source==='screen_share',true)}</div>
             : shares.map(peer=><div className="share-slot" key={peer.identity}>{tile(peer,true)}</div>)}
@@ -580,9 +694,12 @@ export function CallPanel({call, people, visible, onShow}) {
         <Icon className={!mic?'muted':''} disabled={pending} label={mic?'Silenciar microfone':'Ativar microfone'} onClick={()=>toggle('mic')}>{mic?<Mic/>:<MicOff/>}</Icon>
         <Icon className={deaf?'muted':''} disabled={pending} label={deaf?'Ouvir chamada':'Silenciar áudio'} onClick={()=>toggle('deaf')}>{deaf?<HeadphoneOff/>:<Headphones/>}</Icon>
         {(visible || camera) && <Icon className={camera?'lit':''} disabled={pending} label={camera?'Desligar câmera':'Ativar câmera'} onClick={()=>toggle('cam')}>{camera?<Video/>:<VideoOff/>}</Icon>}
-        {(visible || screen) && <Icon className={screen?'lit':''} disabled={pending} label={screen?'Parar de compartilhar':'Compartilhar tela'} onClick={()=>toggle('screen')}>{screen?<ScreenShareOff/>:<MonitorUp/>}</Icon>}
+        {screen?<div className="screen-split" role="group" aria-label="Controles da transmissão">
+          <Icon className="lit" disabled={pending} label="Parar de compartilhar" onClick={()=>toggle('screen')}><ScreenShareOff/></Icon>
+          <Icon className="lit" disabled={pending} label="Trocar tela transmitida" onClick={call.switchScreen}><ChevronDown/></Icon>
+        </div>:visible && <Icon disabled={pending} label="Compartilhar tela" onClick={()=>toggle('screen')}><MonitorUp/></Icon>}
       </>}
-      {focused && visible && <button className="btn secondary" onClick={()=>setFocus(null)}>Voltar à grade</button>}
+      {focused && visible && <button className="btn secondary" onClick={()=>changeFocus(null)}>Voltar à grade</button>}
       {room && visible && <Icon label={hidePeople?'Mostrar participantes da chamada':'Ocultar participantes da chamada'}
         aria-pressed={hidePeople} onClick={()=>setHidePeople(value=>!value)}><Users/></Icon>}
       {room && <Soundboard key={channel.id} room={channel.id} user={people[local.identity] || {id:Number(local.identity)}} silent={call.suspendingPlayback}

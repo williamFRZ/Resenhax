@@ -30,7 +30,7 @@ contextBridge.exposeInMainWorld('brasa',{
   },
   confirm: (accepted) => ipcRenderer.send('confirmation-result',accepted),
   onScreenChoice: (fn) => {
-    const listener = (_event, options) => fn(options)
+    const listener = (_event, options, current) => fn(options, current)
     const dismiss = () => fn(null)
     ipcRenderer.on('screen-choice',listener)
     ipcRenderer.on('screen-choice-dismiss',dismiss)

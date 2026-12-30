@@ -2,6 +2,34 @@ import {useEffect,useState} from 'react'
 
 export const mouseShortcut=event=>event.button>=0 && event.button<5?'Mouse'+(event.button+1):''
 
+const holdKey='resenhax-push-to-talk-shortcut'
+const holdKeys={Space:['Espaço','Space'],ArrowUp:['Seta para cima','Up'],ArrowDown:['Seta para baixo','Down'],
+  ArrowLeft:['Seta para a esquerda','Left'],ArrowRight:['Seta para a direita','Right'],
+  Home:['Home','Home'],End:['End','End'],PageUp:['Page Up','PageUp'],PageDown:['Page Down','PageDown'],
+  Insert:['Insert','Insert'],Delete:['Delete','Delete']}
+function holdBinding(code) {
+  if(Object.hasOwn(holdKeys,code))return holdKeys[code]
+  if(/^(Key[A-Z]|Digit[0-9])$/.test(code))return [code.at(-1),code.at(-1)]
+  if(/^F(?:[1-9]|1[0-9]|2[0-4])$/.test(code))return [code,code]
+  if(/^Mouse[1-5]$/.test(code))return ['Mouse '+code.at(-1),code]
+  return null
+}
+export const holdLabel=code=>holdBinding(code)?.[0]
+export const holdAccelerator=code=>holdBinding(code)?.[1]
+export function keyboardHoldShortcut(event) {
+  const {code,altKey,ctrlKey,metaKey,shiftKey,isComposing}=event
+  return !altKey && !ctrlKey && !metaKey && !shiftKey && !isComposing && !code?.startsWith('Mouse') &&
+    holdBinding(code) ? code : null
+}
+export function storedHoldShortcut() {
+  const code=localStorage.getItem(holdKey)
+  return code && holdBinding(code)?code:'Space'
+}
+export function saveHoldShortcut(code) {
+  localStorage.setItem(holdKey,code)
+  window.dispatchEvent(new Event('push-to-talk-shortcut-changed'))
+}
+
 export function useLocalShortcuts(room,toggle) {
   const [keys,setKeys]=useState(null)
   useEffect(()=>{

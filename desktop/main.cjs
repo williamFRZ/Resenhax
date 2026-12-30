@@ -15,6 +15,7 @@ const data = app.getPath('userData')
 const communityOrigin = preview && process.env.BRASA_TEST_COMMUNITY || 'https://54.20.193.106'
 const themeFile = path.join(data,'tema.txt')
 const screenSources=new WeakMap()
+const screenChoices=new WeakMap()
 const screenAudioBinary=path.join(root,'bin','screen-audio.exe')
 const isolatedScreenAudio=process.platform==='win32' && fs.existsSync(screenAudioBinary)
 const icon = path.join(__dirname,'..','dist','resenhax.png')
@@ -91,6 +92,7 @@ async function loadCommunity() {
   if(!preview)current.show()
 }
 function clearScreenCapture(web) {
+  screenChoices.get(web)?.()
   const capture=screenSources.get(web)
   if(!capture)return
   screenSources.delete(web)
@@ -98,10 +100,6 @@ function clearScreenCapture(web) {
   if(web.isDestroyed())return
   web.removeListener('did-start-navigation',capture.clear)
   web.removeListener('destroyed',capture.clear)
-  if(capture.monitor) {
-    const window=BrowserWindow.fromWebContents(web)
-    if(window && !window.isDestroyed())window.setContentProtection(capture.wasProtected)
-  }
 }
 
 function startScreenAudio(web,capture) {
@@ -170,12 +168,14 @@ function setupSecurity(){
       const web=win.webContents
       const screens=await desktopCapturer.getSources({ types:['screen','window'],thumbnailSize:{width:160,height:90} })
       if(!screens.length || source!==origin || !owned(web) || request.frame!==web.mainFrame)return respond(null)
+      screenChoices.get(web)?.()
       const chosen=await new Promise(resolve=>{
         let done=false
         const finish=value=>{
           if(done)return
           done=true
           clearTimeout(timer)
+          screenChoices.delete(web)
           ipcMain.removeListener('screen-choice-result',answer)
           web.removeListener('destroyed',cancel)
           web.removeListener('did-start-navigation',cancel)
@@ -188,24 +188,26 @@ function setupSecurity(){
         }
         const cancel=()=>{ if(!web.isDestroyed())web.send('screen-choice-dismiss'); finish(null) }
         const timer=setTimeout(cancel,60000)
+        screenChoices.set(web,cancel)
         ipcMain.on('screen-choice-result',answer)
         web.once('destroyed',cancel)
         web.once('did-start-navigation',cancel)
         let monitor=0
         web.send('screen-choice',screens.map(screen=>({id:screen.id,
-          label:screen.id.startsWith('screen:')?'Monitor '+(++monitor):screen.name,canAudio:isolatedScreenAudio,thumbnail:screen.thumbnail.isEmpty()?'':screen.thumbnail.toDataURL()})))
+          label:screen.id.startsWith('screen:')?'Monitor '+(++monitor):screen.name,canAudio:isolatedScreenAudio,thumbnail:screen.thumbnail.isEmpty()?'':screen.thumbnail.toDataURL()})),
+          {switching:screenSources.has(web),withAudio:!!screenSources.get(web)?.stopAudio})
       })
       if(!chosen || source!==origin || !owned(web))return respond(null)
-      clearScreenCapture(web)
       const window=BrowserWindow.fromWebContents(web)
       const monitor=chosen.video.id.startsWith('screen:')
-      const captureState={monitor, withAudio:chosen.withAudio,
-        wasProtected:window.isContentProtected(), preview:monitor || chosen.video.id!==window.getMediaSourceId(),
-        clear:()=>clearScreenCapture(web)}
-      screenSources.set(web,captureState)
-      web.once('did-start-navigation',captureState.clear)
-      web.once('destroyed',captureState.clear)
-      if(monitor)window.setContentProtection(true)
+      let captureState=screenSources.get(web)
+      if(!captureState){
+        captureState={clear:()=>clearScreenCapture(web)}
+        screenSources.set(web,captureState)
+        web.once('did-start-navigation',captureState.clear)
+        web.once('destroyed',captureState.clear)
+      }
+      Object.assign(captureState,{monitor,withAudio:chosen.withAudio,preview:monitor || chosen.video.id!==window.getMediaSourceId()})
       respond({video:chosen.video})
     } catch {respond(null)}
   })
