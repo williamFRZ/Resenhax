@@ -1,5 +1,27 @@
 import {useEffect,useRef,useState} from 'react'
 
+function readPeerVolumes(key) {
+  try {
+    const saved=JSON.parse(localStorage.getItem(key))
+    return Object.fromEntries(Object.entries(saved ?? {}).filter(([id,value])=>
+      /^[1-9]\d*$/.test(id) && Number.isFinite(value) && value>=0 && value<=2))
+  }catch{return {}}
+}
+
+export function usePeerVolumes(memberId) {
+  const key='resenhax-peer-volumes:'+memberId
+  const [volumes,setVolumes]=useState(()=>readPeerVolumes(key))
+  const latest=useRef(volumes)
+  function setVolume(id,value) {
+    if(!/^[1-9]\d*$/.test(id) || !Number.isFinite(value))return
+    const next={...latest.current,[id]:Math.max(0,Math.min(2,value))}
+    latest.current=next
+    setVolumes(next)
+    try{localStorage.setItem(key,JSON.stringify(next))}catch{}
+  }
+  return [volumes,setVolume]
+}
+
 function readVolume(key) {
   try {
     const raw=localStorage.getItem(key)

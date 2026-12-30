@@ -1,12 +1,9 @@
 ## Novidades
 
-- O botão de transmissão agora tem dois lados. O esquerdo encerra a live e o direito abre as abas Monitores e Janelas. A tela atual segue no ar enquanto você escolhe.
-- A chamada anima a abertura e o fim da transmissão, além da troca entre a grade e a tela em destaque com dois cliques.
-- Os avisos sonoros ganharam timbres Frutiger Aero para entrada e saída da call, início e fim da transmissão e mudança de estado do microfone.
-- A lateral da call mostra o microfone mutado e o selo Ao vivo com acabamento de vidro.
-- O controle Pressionar para falar mostra o atalho escolhido. Na aba Atalhos, grave uma tecla ou um botão do mouse e salve.
-- A janela do Resenhax pode aparecer em capturas do Windows durante o compartilhamento do monitor inteiro.
+- A aba **Participantes** recolhe o painel com um movimento para baixo e o abre com um movimento para cima. Ela fica visível nos dois estados.
+- A barra de volume fica dentro do cartão de cada participante, com ícones de microfone indicando os extremos.
+- O volume individual de cada pessoa é restaurado ao voltar à sala ou reabrir o Resenhax no mesmo dispositivo.
 
-## Como testar a atualização
+## Atualização
 
-Abra o Resenhax 1.0.1 e aguarde a indicação no botão de atualização do canto superior direito. Clique, confirme e confira se o aplicativo reabre na versão 1.0.2.
+Quem está na v1.0.2 pode instalar pelo botão **Atualizar** do aplicativo. Para instalação manual, extraia o ZIP completo e abra **Resenhax.exe**.

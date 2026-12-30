@@ -88,7 +88,7 @@ function Room({state,refresh,theme,toggleTheme}) {
   const socket=useRef(), receive=useRef(), selected=useRef(current), timeout=useRef(), signingOut=useRef(false)
   const report=useCallback(value=>{ tell(value); clearTimeout(timeout.current); timeout.current=setTimeout(()=>tell(''),4500) },[])
   const send=useCallback(value=>{ if(socket.current?.readyState===1)socket.current.send(JSON.stringify(value)) },[])
-  const call=useCall(report,send,connected)
+  const call=useCall(report,send,connected,state.me)
   const viewingCall=voiceView && !!call.channel
   const callName=channels.find(c=>c.id===call.channel?.id)?.name ?? call.channel?.name
   const voiceVisible=useRef(false)
@@ -362,6 +362,6 @@ function App() {
     return ()=>window.removeEventListener('signed-out',refresh)
   },[])
   if(!state || state.error)return <><AeroBackdrop/><main className="loading"><Brand/>{state?.error && <><p>{state.error}</p><button className="btn secondary" onClick={refresh}>Reconectar</button></>}</main></>
-  return <><AeroBackdrop/><Confirmation/><ScreenChoice/>{state.me ? <Room state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/> : <Login state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/>}</>
+  return <><AeroBackdrop/><Confirmation/><ScreenChoice/>{state.me ? <Room key={state.me} state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/> : <Login state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/>}</>
 }
 createRoot(document.getElementById('root')).render(<App/>)

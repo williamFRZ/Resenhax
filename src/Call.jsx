@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Mic, MicOff, Headphones, HeadphoneOff, Video, VideoOff, PhoneOff, MonitorUp, ScreenShareOff, ChevronDown, AudioLines, Maximize2, Minimize2, LoaderCircle, Settings2, Volume2, VolumeX, Users, Activity } from 'lucide-react'
+import { Mic, MicOff, ArrowDown, ArrowUp, Headphones, HeadphoneOff, Video, VideoOff, PhoneOff, MonitorUp, ScreenShareOff, ChevronDown, AudioLines, Maximize2, Minimize2, LoaderCircle, Settings2, Volume2, VolumeX, Activity } from 'lucide-react'
 import {Soundboard} from './Soundboard'
 import {CallDj} from './CallDj'
 import {ShortcutRecorder} from './ShortcutRecorder'
@@ -11,15 +11,16 @@ import {useVoiceActivity} from './voiceActivity'
 import {useLocalShortcuts,holdLabel,keyboardHoldShortcut,mouseShortcut,storedHoldShortcut} from './local-shortcuts'
 import {sharePresets,defaultShareQuality} from './share-quality'
 import {openScreenAudio} from './screen-audio'
+import {usePeerVolumes} from './playback-volume'
 
-export function useCall(report, send, connected) {
+export function useCall(report, send, connected, memberId) {
   const [channel,setChannel] = useState(null)
   const [room,setRoom] = useState(null)
   const [deaf,setDeaf] = useState(false)
   const [pending,setPending] = useState(false)
   const [screenInfo,setScreenInfo]=useState(null)
   const [settings,setSettings]=useState(false)
-  const [volumes,setVolumes]=useState({})
+  const [volumes,setVolume]=usePeerVolumes(memberId)
   const [muted,setMuted]=useState({})
   const [,render] = useState(0)
   const [noise,setNoise]=useState(true)
@@ -428,7 +429,7 @@ export function useCall(report, send, connected) {
   return { room, channel, join, leave, toggle, switchScreen, toggleScreenAudio, mic, deaf, suspendingPlayback, pending, noise, configureMic, effect, report,
     settings,setSettings,volumes,muted,audio,speaking,screenInfo,quality,changeQuality,pushToTalk,pushShortcut,changePushToTalk,
     retrying:!!retryState.current,
-    setVolume:(id,value)=>setVolumes(previous=>({...previous,[id]:value})),
+    setVolume,
     toggleMute:id=>setMuted(previous=>({...previous,[id]:!previous[id]})) }
 }
 
@@ -452,16 +453,16 @@ function Stream({track, audio=false, silent=false, mirror=false, volume=1}) {
     <video onLoadedMetadata={resizeVideo} onResize={resizeVideo} className={mirror?'mirror':''} autoPlay muted playsInline ref={ref}/>
 }
 
-export function PeerAudio({call,id,name}) {
+export function PeerAudio({call,id,name,compact=false}) {
   const muted=!!call.muted[id]
   const label=muted?'Ouvir usuário':'Mutar usuário'
   const percent=Math.round((call.volumes[id] ?? 1)*100)
   return <div className="peer-audio-controls">
     <label className="peer-volume">
-      <span>Volume</span>
+      {compact ? <span className="peer-volume-mark" aria-hidden="true"><Mic/><ArrowDown/></span> : <span>Volume</span>}
       <input type="range" min="0" max="200" value={percent} aria-valuetext={percent+'%'}
         aria-label={'Volume de '+name} onChange={e=>call.setVolume(id,Number(e.target.value)/100)}/>
-      <output>{percent}%</output>
+      {compact ? <span className="peer-volume-mark" aria-hidden="true"><Mic/><ArrowUp/></span> : <output>{percent}%</output>}
     </label>
     <button className="peer-mute btn secondary" aria-label={label} title={label} aria-pressed={muted} onClick={()=>call.toggleMute(id)}>
       {muted?<VolumeX/>:<Volume2/>}<span>{label}</span>
@@ -673,15 +674,24 @@ export function CallPanel({call, people, visible, onShow}) {
             : shares.map(peer=><div className="share-slot" key={peer.identity}>{tile(peer,true)}</div>)}
         </div>
         {peers.filter(peer=>hidden[peer.identity] && peer.getTrackPublication('screen_share')?.track).map(peer=><button key={peer.identity} className="btn secondary" onClick={()=>setHidden(v=>({...v,[peer.identity]:false}))}>Mostrar tela de {people[peer.identity]?.name || peer.name}</button>)}
-        {!hidePeople && <section className={'participant-panel'+(largeTiles?' participant-grid':'')} aria-labelledby="call-participants">
-          <h3 id="call-participants">Participantes</h3>
-          <div className="participant-strip" style={largeTiles?{'--tiles-across':Math.ceil(Math.sqrt(participantTiles.length))}:undefined}>
-            {participantTiles.map(peer=><div className="participant-card" key={peer.identity}>
-              {tile(peer)}
-              {peer!==local && <PeerAudio call={call} id={peer.identity} name={people[peer.identity]?.name || peer.name}/>}
-            </div>)}
+        <section className={'participant-panel'+(largeTiles?' participant-grid':'')} data-collapsed={hidePeople} aria-labelledby="call-participants">
+          <h3 id="call-participants">
+            <button type="button" className="participant-tab" aria-expanded={!hidePeople} aria-controls="call-participant-drawer"
+              onClick={()=>setHidePeople(value=>!value)}>
+              Participantes <ChevronDown aria-hidden="true"/>
+            </button>
+          </h3>
+          <div id="call-participant-drawer" className="participant-drawer" inert={hidePeople} aria-hidden={hidePeople}>
+            <div className="participant-drawer-clip">
+              <div className="participant-strip" style={largeTiles?{'--tiles-across':Math.ceil(Math.sqrt(participantTiles.length))}:undefined}>
+                {participantTiles.map(peer=><div className="participant-card" key={peer.identity}>
+                  {tile(peer)}
+                  {peer!==local && <PeerAudio call={call} id={peer.identity} name={people[peer.identity]?.name || peer.name} compact/>}
+                </div>)}
+              </div>
+            </div>
           </div>
-        </section>}
+        </section>
       </>}
       {peers.slice(1).flatMap(peer=>[...peer.audioTrackPublications.values()].filter(t=>t.track)
         .map(t=><Stream key={t.trackSid} track={t.track} audio silent={call.suspendingPlayback || (t.source==='screen_share_audio'?!!screenMute[peer.identity]:!!muted[peer.identity])}
@@ -700,8 +710,6 @@ export function CallPanel({call, people, visible, onShow}) {
         </div>:visible && <Icon disabled={pending} label="Compartilhar tela" onClick={()=>toggle('screen')}><MonitorUp/></Icon>}
       </>}
       {focused && visible && <button className="btn secondary" onClick={()=>changeFocus(null)}>Voltar à grade</button>}
-      {room && visible && <Icon label={hidePeople?'Mostrar participantes da chamada':'Ocultar participantes da chamada'}
-        aria-pressed={hidePeople} onClick={()=>setHidePeople(value=>!value)}><Users/></Icon>}
       {room && <Soundboard key={channel.id} room={channel.id} user={people[local.identity] || {id:Number(local.identity)}} silent={call.suspendingPlayback}
         output={call.audio.output} report={call.report}/>}
       <Icon label="Configurações de áudio" onClick={()=>setSettings(true)}><Settings2/></Icon>
