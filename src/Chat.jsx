@@ -389,7 +389,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
     }
   },[draft,q])
   const byId = useMemo(()=>Object.fromEntries(messages.map(m=>[m.id,m])),[messages])
-  return <div className="chat"
+  return <div className={channel.eras?'chat eras-chat':'chat'}
     onDragEnter={event=>{
       if(!event.dataTransfer.types.includes('Files'))return
       event.preventDefault()

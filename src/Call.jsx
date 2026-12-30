@@ -8,7 +8,7 @@ import { Avatar, Icon, Modal, api } from './common'
 import {playSound,muteCallSounds,resetCallSounds} from './sounds'
 import {useVoiceActivity} from './voiceActivity'
 import {useLocalShortcuts,holdLabel,keyboardHoldShortcut,mouseShortcut,storedHoldShortcut} from './local-shortcuts'
-import {sharePresets,defaultShareQuality} from './share-quality'
+import {shareQuality,defaultShareQuality,shareResolutions,shareFrameRates,applyShareQuality} from './share-quality'
 import {openScreenAudio} from './screen-audio'
 import {usePeerVolumes} from './playback-volume'
 
@@ -289,7 +289,26 @@ export function useCall(report, send, connected, memberId) {
       document.removeEventListener('visibilitychange',visibility)
     }
   },[room,pushToTalk,pushShortcut,audio.microphone(),noise,effect,report])
-  function changeQuality(value) {
+  async function changeQuality(value) {
+    if(pending || value===quality)return
+    const local=room?.localParticipant
+    const publication=local?.getTrackPublication('screen_share')
+    if(publication?.track){
+      const current=()=>live.current===room && local.getTrackPublication('screen_share')===publication
+      setPending(true)
+      try{
+        await applyShareQuality(publication,shareQuality(value))
+        if(!current())return
+      } catch {
+        if(current()){
+          await applyShareQuality(publication,shareQuality(quality)).catch(()=>{})
+          report('Não foi possível mudar a qualidade da transmissão.')
+        }
+        return
+      } finally {
+        setPending(false)
+      }
+    }
     localStorage.setItem('resenhax-share-quality',value)
     setQuality(value)
   }
@@ -312,12 +331,12 @@ export function useCall(report, send, connected, memberId) {
       }
       if (type==='cam') await local.setCameraEnabled(!local.isCameraEnabled)
       if (type==='screen') {
-        const {width,height,frameRate,maxBitrate}=sharePresets[quality] ?? sharePresets[defaultShareQuality]
+        const {width,height,frameRate,contentHint,publish}=shareQuality(quality)
         const enabled=!local.isScreenShareEnabled
         await local.setScreenShareEnabled(enabled,{
           audio:!window.brasa ? {restrictOwnAudio:true} : false,
-          resolution:{width,height,frameRate},contentHint:frameRate>30?'motion':'detail'
-        },{screenShareEncoding:{maxBitrate,maxFramerate:frameRate}})
+          resolution:{width,height,frameRate},contentHint
+        },publish)
         const info=enabled?await window.brasa?.screenShareInfo?.().catch(()=>null):null
         if(live.current===room){
           setScreenInfo(info ?? null)
@@ -338,19 +357,19 @@ export function useCall(report, send, connected, memberId) {
     const publication=local.getTrackPublication('screen_share')
     const outgoing=publication?.track
     if(!outgoing)return
-    const {width,height,frameRate}=sharePresets[quality] ?? sharePresets[defaultShareQuality]
+    const {capture:videoConstraints,contentHint}=shareQuality(quality)
     const desktop=window.brasa
     let capture
     setPending(true)
     try{
       capture=await navigator.mediaDevices.getDisplayMedia({
-        video:{width:{ideal:width},height:{ideal:height},frameRate},
+        video:videoConstraints,
         audio:desktop?false:{restrictOwnAudio:true}
       })
       const [video]=capture.getVideoTracks()
       if(live.current!==room || local.getTrackPublication('screen_share')!==publication)return
       if(!video || video.readyState!=='live')throw Error('Tela não disponível')
-      video.contentHint=frameRate>30?'motion':'detail'
+      video.contentHint=contentHint
       await outgoing.replaceTrack(video,{userProvidedTrack:false})
       if(live.current!==room || local.getTrackPublication('screen_share')!==publication)return
 
@@ -470,6 +489,20 @@ export function PeerAudio({call,id,name,compact=false}) {
   </div>
 }
 
+function ShareQualityFields({call}) {
+  const {resolution,frameRate}=shareQuality(call.quality)
+  return <div className="share-quality-fields">
+    <label>Resolução<select aria-label="Resolução" value={resolution} disabled={call.pending}
+      onChange={event=>call.changeQuality(event.target.value+frameRate)}>
+      {shareResolutions.map(value=><option key={value} value={value}>{value==='2160p'?'4K (2160p)':value}</option>)}
+    </select></label>
+    <label>Quadros por segundo<select aria-label="Quadros por segundo" value={frameRate} disabled={call.pending}
+      onChange={event=>call.changeQuality(resolution+event.target.value)}>
+      {shareFrameRates.map(value=><option key={value} value={value}>{value} FPS</option>)}
+    </select></label>
+  </div>
+}
+
 function CallSettings({call}) {
   const [active,setActive]=useState('audio')
   const tabs=[['audio','Áudio'],['shortcuts','Atalhos'],['effects','Efeitos de voz'],['stream','Transmissão']]
@@ -500,10 +533,7 @@ function CallSettings({call}) {
           <ShortcutRecorder/>
         </section>
         <section role="tabpanel" id="call-settings-stream" aria-labelledby="call-tab-stream" hidden={active!=='stream'}>
-          <label>Qualidade da próxima transmissão<select value={sharePresets[call.quality]?call.quality:defaultShareQuality}
-            onChange={e=>call.changeQuality(e.target.value)}>
-            {Object.entries(sharePresets).map(([id,preset])=><option key={id} value={id}>{preset.label}</option>)}
-          </select></label>
+          <ShareQualityFields call={call}/>
         </section>
         <section role="tabpanel" id="call-settings-effects" aria-labelledby="call-tab-effects" hidden={active!=='effects'}>
           <label>Efeito de voz<select disabled={call.pending} value={call.effect} onChange={e=>call.configureMic(e.target.value,call.noise)}>
@@ -519,6 +549,7 @@ function CallSettings({call}) {
 export function CallPanel({call, people, visible, onShow, canManageSounds=false}) {
   const { channel,room,leave,toggle,mic,deaf,pending,volumes,muted,settings,setSettings } = call
   const [ownPreview,setOwnPreview]=useState(false)
+  const [qualityOpen,setQualityOpen]=useState(false)
   useEffect(()=>{if(!call.screenInfo?.preview)setOwnPreview(false)},[call.screenInfo])
   const [hidden,setHidden]=useState({})
   const [screenVolumes,setScreenVolumes]=useState({})
@@ -580,8 +611,9 @@ export function CallPanel({call, people, visible, onShow, canManageSounds=false}
     const task=document.fullscreenElement ? document.exitFullscreen() : element.requestFullscreen()
     task.catch(()=>call.report('Não foi possível mudar o modo de tela cheia.'))
   }
-  if (!channel) return null
   const screen = local?.isScreenShareEnabled, camera = local?.isCameraEnabled
+  useEffect(()=>{if(!screen || !visible)setQualityOpen(false)},[screen,visible])
+  if (!channel) return null
   const tile = (peer,sharing=false,inStage=sharing) => {
     const person = people[peer.identity]
     const talking=call.speaking.has(peer.identity)
@@ -608,9 +640,10 @@ export function CallPanel({call, people, visible, onShow, canManageSounds=false}
       </div> :
         active ? <Stream track={track} mirror={!sharing && peer === local}/> :
         <Avatar user={person} size={largeTiles?'clamp(52px, 32cqmin, 170px)':44}/>}
-      {ownShare && ownPreview && <div className="share-actions">
-        <Icon label={fullscreen===peer.identity?'Sair da tela cheia':'Tela cheia'}
-          onClick={e=>toggleFullscreen(e.currentTarget.closest('.tile'))}>{fullscreen===peer.identity?<Minimize2/>:<Maximize2/>}</Icon>
+      {ownShare && <div className="share-actions">
+        <Icon label="Qualidade da transmissão" disabled={pending} onClick={()=>setQualityOpen(true)}><Settings2/></Icon>
+        {ownPreview && <Icon label={fullscreen===peer.identity?'Sair da tela cheia':'Tela cheia'}
+          onClick={e=>toggleFullscreen(e.currentTarget.closest('.tile'))}>{fullscreen===peer.identity?<Minimize2/>:<Maximize2/>}</Icon>}
       </div>}
       {sharing && !ownShare && <div className="share-actions">
         <Icon label={fullscreen===peer.identity?'Sair da tela cheia':'Tela cheia'} onClick={e=>toggleFullscreen(e.currentTarget.closest('.tile'))}>{fullscreen===peer.identity?<Minimize2/>:<Maximize2/>}</Icon>
@@ -681,5 +714,8 @@ export function CallPanel({call, people, visible, onShow, canManageSounds=false}
       <Icon label="Sair da chamada" className="hangup" onClick={leave}><PhoneOff/></Icon>
     </div>
     {settings && <CallSettings call={call}/>}
+    {screen && visible && qualityOpen && <Modal title="Qualidade da transmissão" close={()=>setQualityOpen(false)}>
+      <ShareQualityFields call={call}/>
+    </Modal>}
   </section>
 }

@@ -21,10 +21,10 @@ export const permissions = {
 export const ownerRole = 'Gigachad / True Adam'
 
 export function canManage(member, roles, permission) {
-  return !!member?.owner || !!roles?.find(role=>role.id===(member?.role ?? 'ltn'))?.permissions?.includes(permission)
+  return !!member?.owner || !!roles?.find(role=>role.id===member?.role)?.permissions?.includes(permission)
 }
 
 export function roleName(member, roles) {
   if(member?.owner)return ownerRole
-  return roles?.find(role=>role.id===(member?.role ?? 'ltn'))?.name ?? roleTiers[0].name
+  return roles?.find(role=>role.id===member?.role)?.name ?? ''
 }

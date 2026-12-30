@@ -457,7 +457,6 @@ dialog.sticker-dialog { width: min(500px,94vw); }
 
 .sound-options fieldset { display: grid; gap: 16px; padding: 0; margin: 0; border: 0; min-width: 0; }
 .sound-options label:has(input[type='checkbox']) { display: flex; align-items: center; gap: 9px; }
-.sound-options input[type='checkbox'] { width: 17px; height: 17px; accent-color: var(--accent); }
 .sound-options input[type='range'] { width: 100%; accent-color: var(--accent); }
 .sound-options output { color: var(--accent-ink); }
 .sound-options fieldset:disabled { opacity: .55; }
@@ -484,3 +483,6 @@ dialog.sticker-dialog { width: min(500px,94vw); }
 .paste-preview { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 10px; margin-bottom: 8px; background: var(--glass-tile); border: 1px solid var(--border); border-radius: 12px; }
 .paste-preview img { width: 72px; height: 56px; object-fit: contain; border-radius: 6px; }
 .paste-preview .row { margin-top: 5px; gap: 6px; }
+
+.eras-chat .chat-image { width: min(420px, 100%); aspect-ratio: 1; max-height: none; object-fit: contain; }
+.share-quality-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

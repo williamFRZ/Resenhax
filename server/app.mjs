@@ -14,7 +14,7 @@ import { realtime } from './realtime.mjs'
 import { maxAttachmentBytes, maxVoiceBytes, validAttachmentName } from './attachments.mjs'
 import { validEmoji } from './emoji.mjs'
 import { socialRoutes } from './social.mjs'
-import { roleTiers, permissions, canManage } from './roles.mjs'
+import { roleTiers, permissions, canManage, ownerRole } from './roles.mjs'
 
 const types = { '.js':'text/javascript', '.css':'text/css', '.html':'text/html',
   '.woff2':'font/woff2', '.svg':'image/svg+xml', '.png':'image/png', '.jpg':'image/jpeg', '.wav':'audio/wav', '.wasm':'application/wasm' }
@@ -54,7 +54,8 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
     ON CONFLICT(key) DO UPDATE SET value=excluded.value`,key,value)
   title=setting('community-title') || (title==='Turma do Resenhax'?'Waifu Eaters':title)
   const savedRoles=JSON.parse(setting('server-roles') || '{}')
-  const roles=roleTiers.map(tier=>({...tier,permissions:[],...savedRoles[tier.id]}))
+  let roles=Array.isArray(savedRoles)?savedRoles:roleTiers.map(tier=>({...tier,permissions:[],...savedRoles[tier.id]}))
+  const saveRoles=next=>saveSetting('server-roles',JSON.stringify(next))
   const community=()=>({title,roles,cover:db.currentCover()})
   function renameCommunity(value) {
     const next=serverName(value)
@@ -349,26 +350,43 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         ensure(permit('renameServer'),'Você não pode mudar o nome do servidor.',403)
         return json({title:renameCommunity(body.name)})
       }
-      if(path==='/api/roles/configure' || path==='/api/roles/assign'){
+      if(['/api/roles/create','/api/roles/configure','/api/roles/assign','/api/roles/remove'].includes(path)){
         ensure(user.owner,'Só o proprietário pode administrar cargos.',403)
         const role=roles.find(candidate=>candidate.id===body.role)
-        ensure(role,'Cargo inválido.')
         if(path==='/api/roles/assign'){
+          ensure(body.role==='' || role,'Cargo inválido.')
           const member=db.member(number(body.member))
           ensure(member && !member.owner && member.username!=='resenhax-music-bot','Este membro não pode receber um cargo.',403)
-          db.run('UPDATE users SET role=? WHERE id=?',role.id,member.id)
+          db.run('UPDATE users SET role=? WHERE id=?',body.role,member.id)
           const updated=db.member(member.id)
           hub.broadcast({type:'member',user:updated})
           return json(updated)
         }
+        const creating=path==='/api/roles/create'
+        ensure(creating || role,'Cargo inválido.')
+        if(path==='/api/roles/remove'){
+          const remaining=roles.filter(candidate=>candidate!==role)
+          db.tx(()=>{
+            db.run("UPDATE users SET role='' WHERE role=?",role.id)
+            saveRoles(remaining)
+          })
+          roles=remaining
+          hub.broadcast({type:'community',...community(),members:db.members()})
+          return json({})
+        }
+        if(creating)ensure(roles.length<30,'O servidor já tem 30 cargos.',409)
         const name=field(body.name,2,32,'O cargo')
-        ensure(Array.isArray(body.permissions) && body.permissions.length<=Object.keys(permissions).length &&
-          body.permissions.every(permission=>typeof permission==='string' && Object.hasOwn(permissions,permission)),
+        const compareName=value=>value.toLocaleLowerCase('pt-BR')
+        ensure(compareName(name)!==compareName(ownerRole) && !roles.some(candidate=>(creating || candidate!==role) && compareName(candidate.name)===compareName(name)),
+          'Já existe um cargo com esse nome.',409)
+        const selected=creating?[]:body.permissions
+        ensure(Array.isArray(selected) && selected.length<=Object.keys(permissions).length &&
+          selected.every(permission=>typeof permission==='string' && Object.hasOwn(permissions,permission)),
           'Permissões inválidas.')
-        const updated={id:role.id,name,permissions:[...new Set(body.permissions)]}
-        const entries=roles.map(candidate=>candidate===role?updated:candidate)
-        saveSetting('server-roles',JSON.stringify(Object.fromEntries(entries.map(candidate=>[candidate.id,candidate]))))
-        Object.assign(role,updated)
+        const updated={id:creating?'role-'+random(8):role.id,name,permissions:[...new Set(selected)]}
+        const next=creating?[...roles,updated]:roles.map(candidate=>candidate===role?updated:candidate)
+        saveRoles(next)
+        roles=next
         hub.broadcast({type:'community',...community()})
         return json(updated)
       }

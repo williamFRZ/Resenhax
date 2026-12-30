@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Users, UserRoundPlus, Plus, Volume2, MicOff, Hash, X, Copy, Check, Crown,
-  Search, Menu, WifiOff, Monitor, AppWindow, Trash2, MessageCircle, Pencil, ImageIcon, Settings } from 'lucide-react'
+  Search, Menu, WifiOff, Monitor, AppWindow, Trash2, MessageCircle, Pencil, ImageIcon, Settings, ChevronLeft, ChevronRight } from 'lucide-react'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/plus-jakarta-sans'
 import './style.css'
@@ -69,6 +69,7 @@ function NewChannel({kind,close,change,existing}) {
 function Room({state,refresh,theme,toggleTheme}) {
   const [members,setMembers]=useState(state.members)
   const [community,setCommunity]=useState(()=>({title:state.title,cover:state.cover,roles:state.roles ?? []}))
+  const [coverChoice,setCoverChoice]=useState(()=>localStorage.getItem('resenhax-cover-choice') || 'group')
   const [channels,setChannels]=useState(state.channels)
   const [current,choose]=useState(()=>channels.find(channel=>channel.kind==='text').id)
   const [peers,presence]=useState([])
@@ -136,7 +137,11 @@ function Room({state,refresh,theme,toggleTheme}) {
         if(data.type==='member'){setMembers(prev=>upsert(prev,data.user));refreshSocial()}
         if(data.type==='social')refreshSocial()
         if(data.type==='soundboard')window.dispatchEvent(new CustomEvent('resenhax-soundboard',{detail:data}))
-        if(data.type==='community')setCommunity(prev=>({...prev,...data}))
+        if(data.type==='community'){
+          const {title,cover,roles}=data
+          setCommunity(prev=>({...prev,title,cover,roles:roles ?? prev.roles}))
+          if(data.members)setMembers(data.members)
+        }
         if(data.type==='presence')presence(data.online)
         if(data.type==='message' && data.fresh && data.message.author!==state.me && (data.message.channel!==selected.current || voiceVisible.current)) {
           const message=data.message
@@ -182,23 +187,38 @@ function Room({state,refresh,theme,toggleTheme}) {
   const invite=()=>open('invite')
   function profileButton(user,active) {
     const voice = channels.find(c=>c.id===status[user.id]?.voice)
+    const tag=roleName(user,community.roles)
     return <button key={user.id} className={'person ' + (active?'':'offline')} onClick={()=>onUser(user)}>
       <Avatar user={user} size={36} online={active}/>
       <span className="names"><b>{user.name}{!!user.owner && <Crown/>}</b>
         <small>{voice?'Em '+voice.name:user.bio || (active?'Online':'Offline')}</small></span>
+      {tag && <span className="member-role-tag" title={tag}>{tag}</span>}
     </button>
   }
   const details=people[detail]
+  const showGroupCover=!!community.cover && coverChoice==='group'
+  function changeCover(){
+    const next=showGroupCover?'aero':'group'
+    localStorage.setItem('resenhax-cover-choice',next)
+    setCoverChoice(next)
+  }
   return <main className={'app ' + (roster && !viewingCall?'has-roster ':'') + (nav?'has-nav':'')}>
     <button className="scrim" onClick={()=>{showNav(false);showRoster(false)}} aria-label="Fechar painel"/>
     <aside className="sidebar">
       <div className="side-head"><Brand/></div>
       <div className="nav-scroll">
-        <button type="button" className="cover" disabled={!eras} onClick={()=>change(eras.id)}
-          aria-label={'Abrir ERAs de '+community.title}
-          style={community.cover?{'--community-cover':'url("/api/images/'+community.cover+'")'}:undefined}>
-          <b title={community.title}>{community.title}</b>
-        </button>
+        <div className="cover-carousel">
+          <button type="button" className="cover" disabled={!eras} onClick={()=>change(eras.id)}
+            aria-label={'Abrir ERAs de '+community.title}
+            style={showGroupCover?{'--community-cover':'url("/api/images/'+community.cover+'")'}:undefined}>
+            <b title={community.title}>{community.title}</b>
+          </button>
+          {community.cover && <button type="button" className={'cover-arrow '+(showGroupCover?'cover-arrow-right':'cover-arrow-left')}
+            aria-label={showGroupCover?'Mostrar os peixes':'Mostrar a capa do grupo'}
+            title={showGroupCover?'Mostrar os peixes':'Mostrar a capa do grupo'} onClick={changeCover}>
+            <span>{showGroupCover?<ChevronRight/>:<ChevronLeft/>}</span>
+          </button>}
+        </div>
         {eras && <button type="button" className={'channel '+(!viewingCall && current===eras.id?'active':'')}
           onClick={()=>change(eras.id)}><ImageIcon/><span>ERAs</span>{unread.includes(eras.id) && <i/>}</button>}
         {['text','voice'].map(kind=><div className="block" key={kind}>
@@ -286,7 +306,7 @@ function Room({state,refresh,theme,toggleTheme}) {
     {modal==='profile' && <Profile user={me} call={call} updated={u=>setMembers(old=>upsert(old,u))} report={report} logout={logout} close={close}/>}
     {modal==='invite' && <Invite close={close}/>}
     {modal==='community' && (me.owner || permit('renameServer')) && <CommunitySettings title={community.title} roles={community.roles}
-      members={members} owner={!!me.owner} canRename={permit('renameServer')} close={close}/>}
+      members={members} updateMember={updated=>setMembers(old=>upsert(old,updated))} owner={!!me.owner} canRename={permit('renameServer')} close={close}/>}
     {modal==='member' && details && <Modal title="Perfil" close={close} cls="detail">
       <Avatar user={details} size={128} online={!!status[detail]}/>
       <h2>{details.name}</h2><small>{roleName(details,community.roles)}</small><p>{details.bio || (status[detail]?'Online':'Offline')}</p>
@@ -341,7 +361,7 @@ function ScreenChoice() {
     </div>
   return <Modal title={switching?'Trocar tela transmitida':'Compartilhar tela'} close={()=>choose(null)} cls="screen-choice" header={tabs}>
     {screens.some(screen=>screen.canAudio) && <label className="screen-audio-choice">
-      <input type="checkbox" role="switch" aria-label="Incluir áudio do computador" checked={withAudio} onChange={event=>setWithAudio(event.target.checked)}/>
+      <input type="checkbox" aria-label="Incluir áudio do computador" checked={withAudio} onChange={event=>setWithAudio(event.target.checked)}/>
       <span><b>Incluir áudio do computador</b><small>Você continua ouvindo a call. O som do Resenhax fica fora da live.</small></span>
     </label>}
     {['screen','window'].map(kind=>{
