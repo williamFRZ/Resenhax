@@ -18,11 +18,7 @@ No chat, use `@` para sugerir um apelido, passe o cursor sobre uma mensagem para
 
 Em **Configurações de áudio → Transmissão**, defina a qualidade da próxima transmissão. A aba **Áudio** oferece **Pressionar para falar**. Com a opção ligada, segure Espaço enquanto o Resenhax está em foco. No Windows, o ícone da bandeja permite ocultar o aplicativo com a chamada aberta.
 
-Na chamada, abra **DJ da chamada** no topo e clique em **Tocar arquivo**. Envie até 10 MP3 ou WAV de até 12 MB cada. A primeira faixa inicia a reprodução compartilhada e as outras entram na fila. Use os botões do player para mudar a posição, pausar ou pular. Digite `/dj ajuda` no chat para ver os comandos.
-
-No app Windows, entre na call e abra **Fila do DJ → Adicionar link do YouTube**. Também dá para enviar um vídeo em **#música** e usar **Adicionar ao DJ da call**. Cada participante que quiser ouvir clica em **Ouvir YouTube** uma vez. Use os controles **Tocar para a sala**, **Pausar para a sala** e **Tempo da sala** para sincronizar os players oficiais. Use vídeos individuais autorizados e que permitam incorporação.
-
-No canal **#música**, `@DJ` seguido de um link de vídeo ou playlist adiciona o endereço à fila do canal e `@DJ próxima` avança essa fila. Nas configurações da chamada, letras simples e botões do mouse podem acionar atalhos dentro do aplicativo.
+Nas configurações da chamada, letras simples e botões do mouse podem acionar atalhos dentro do aplicativo.
 
 Em **Configurações de áudio**, selecione o microfone e a saída da chamada. As escolhas ficam salvas no dispositivo. A saída selecionada recebe tanto o áudio dos participantes quanto o das transmissões.
 

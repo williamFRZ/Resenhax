@@ -5,7 +5,6 @@ const {spawn}=require('node:child_process')
 const {randomBytes,createHash}=require('node:crypto')
 const {createUpdater,newerInstalled,pruneOldVersions}=require('./updater.cjs')
 const {confirmUpdate}=require('./update-dialog.cjs')
-const {showYoutubePlayer,updateYoutubeRoom}=require('./youtube-lab.cjs')
 const root = path.resolve(__dirname,'..')
 const preview = process.env.BRASA_TEST_DIR && process.argv.includes('--user-data-dir='+process.env.BRASA_TEST_DIR) ? process.env.BRASA_TEST_DIR : ''
 // Keep the existing database, server identity and Electron sessions on upgrade.
@@ -270,30 +269,6 @@ function registerSwitch(){
     }
     event.returnValue=preference
   })
-  ipcMain.handle('youtube-player',async(event,url)=>{
-    if(!primary(event))return false
-    const {youtubeVideoId}=await import('../server/music.mjs')
-    const video=youtubeVideoId(url)
-    if(!video)throw Error('Link de vídeo inválido.')
-    const accepted=await confirmPrompt(event.sender,{
-      title:'Abrir no player do Resenhax?',
-      message:'Use o player interno para vídeos sem música protegida. Para ouvir música do YouTube, abra no navegador.',
-      detail:'https://www.youtube.com/watch?v='+video,accept:'Abrir vídeo'
-    })
-    if(!accepted || !primary(event))return false
-    await showYoutubePlayer(win,video)
-    return true
-  })
-  ipcMain.handle('youtube-room',(event,room,track,open)=>{
-    if(!primary(event) || !Number.isSafeInteger(room) || room<1)return false
-    if(track!==null && (!track || !/^[\w-]{11}$/.test(track.video) || !/^[\w-]{16}$/.test(track.id) ||
-      !Number.isSafeInteger(track.generation) || !Number.isFinite(track.position) || track.position<0 ||
-      typeof track.paused!=='boolean' || !Number.isInteger(track.volume) || track.volume<0 || track.volume>100 ||
-      !(track.duration===null || Number.isFinite(track.duration) && track.duration>0 && track.duration<=7200)))return false
-    if(open===true && track)return showYoutubePlayer(win,track.video,room,track).then(()=>true)
-    updateYoutubeRoom(win,room,track)
-    return true
-  })
   ipcMain.handle('screen-audio', (event,reuse)=>{
     if(!primary(event))return false
     if(reuse===false){clearScreenCapture(event.sender);return true}
@@ -311,7 +286,7 @@ function registerSwitch(){
     return capture?{preview:capture.preview,monitor:capture.monitor,withAudio:capture.withAudio,canAudio:isolatedScreenAudio}:null
   })
   ipcMain.handle('playback-volume',(event,kind,value)=>{
-    if(!primary(event) || !['dj','soundboard'].includes(kind))throw Error('Preferência de volume inválida.')
+    if(!primary(event) || kind!=='soundboard')throw Error('Preferência de volume inválida.')
     const file=path.join(data,'volumes.json')
     let settings={}
     try{settings=JSON.parse(fs.readFileSync(file,'utf8')) || {}}catch{}

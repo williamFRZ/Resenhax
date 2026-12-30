@@ -1,7 +1,6 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Mic, MicOff, ArrowDown, ArrowUp, Headphones, HeadphoneOff, Video, VideoOff, PhoneOff, MonitorUp, ScreenShareOff, ChevronDown, AudioLines, Maximize2, Minimize2, LoaderCircle, Settings2, Volume2, VolumeX, Activity } from 'lucide-react'
+import React, { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { Mic, MicOff, ArrowDown, ArrowUp, Headphones, HeadphoneOff, Video, VideoOff, PhoneOff, MonitorUp, ScreenShareOff, ChevronDown, AudioLines, Maximize2, Minimize2, LoaderCircle, Settings2, Volume1, Volume2, VolumeX, Activity } from 'lucide-react'
 import {Soundboard} from './Soundboard'
-import {CallDj} from './CallDj'
 import {ShortcutRecorder} from './ShortcutRecorder'
 import {AudioDeviceSettings,useAudioDevices} from './AudioDevices'
 import {voiceEffect} from './voice-effect'
@@ -421,10 +420,11 @@ export function useCall(report, send, connected, memberId) {
       if(room===live.current)report('Não foi possível alterar o áudio da transmissão.')
     }finally{if(room===live.current)setPending(false)}
   }
+  const handleDesktopMute=useEffectEvent(action=>toggle(action==='deaf'?'deaf':'mic'))
   useEffect(()=>{
     if (!room) return
-    return window.brasa?.onMute(action=>toggle(action==='deaf'?'deaf':'mic'))
-  },[room,mic,deaf,pending,noise,effect,pushShortcut])
+    return window.brasa?.onMute(action=>handleDesktopMute(action))
+  },[room])
   useLocalShortcuts(room,action=>toggle(action==='deaf'?'deaf':'mic'))
   return { room, channel, join, leave, toggle, switchScreen, toggleScreenAudio, mic, deaf, suspendingPlayback, pending, noise, configureMic, effect, report,
     settings,setSettings,volumes,muted,audio,speaking,screenInfo,quality,changeQuality,pushToTalk,pushShortcut,changePushToTalk,
@@ -459,10 +459,10 @@ export function PeerAudio({call,id,name,compact=false}) {
   const percent=Math.round((call.volumes[id] ?? 1)*100)
   return <div className="peer-audio-controls">
     <label className="peer-volume">
-      {compact ? <span className="peer-volume-mark" aria-hidden="true"><Mic/><ArrowDown/></span> : <span>Volume</span>}
+      {compact ? <span className="peer-volume-mark" aria-hidden="true"><Volume1/><ArrowDown/></span> : <span>Volume</span>}
       <input type="range" min="0" max="200" value={percent} aria-valuetext={percent+'%'}
         aria-label={'Volume de '+name} onChange={e=>call.setVolume(id,Number(e.target.value)/100)}/>
-      {compact ? <span className="peer-volume-mark" aria-hidden="true"><Mic/><ArrowUp/></span> : <output>{percent}%</output>}
+      {compact ? <span className="peer-volume-mark" aria-hidden="true"><Volume2/><ArrowUp/></span> : <output>{percent}%</output>}
     </label>
     <button className="peer-mute btn secondary" aria-label={label} title={label} aria-pressed={muted} onClick={()=>call.toggleMute(id)}>
       {muted?<VolumeX/>:<Volume2/>}<span>{label}</span>
@@ -663,7 +663,6 @@ export function CallPanel({call, people, visible, onShow}) {
     </div>
   }
   return <section className={'call '+(visible?'call-view':'call-dock')} aria-label="Chamada">
-    {room && <CallDj key={channel.id} room={channel.id} visible={visible} deaf={call.suspendingPlayback} output={call.audio.output} report={call.report}/>}
     {visible && room?.state!=='connected' && <div className="call-status" role="status"><LoaderCircle className="spin"/>{room || call.retrying?'Reconectando…':'Conectando…'}</div>}
     {room && <>
       {visible && <>

@@ -205,27 +205,18 @@ test('Arquivos do chat exigem sessão e somem quando a mensagem é excluída',as
   assert.equal((await fetch(url,{headers:{cookie:owner.cookie}})).status,404)
 })
 
-test('DJ aceita links do YouTube no canal fixo e mantém a fila em ordem',async t=>{
-  const {admin,call}=await start(t)
+test('Canal de música guarda links como mensagens comuns enquanto o DJ está desativado',async t=>{
+  const {admin}=await start(t)
   const channel=(await admin('state')).body.channels.find(c=>c.music)
   assert.ok(channel)
-  const video='https://youtu.be/abcdefghijk'
-  const playlist='https://www.youtube.com/playlist?list=PL123456'
-  await admin('message',{channel:1,text:'@DJ '+video})
-  assert.deepEqual((await admin('music')).body,[])
-  await admin('message',{channel:channel.id,text:video})
-  await admin('message',{channel:channel.id,text:'@DJ '+playlist})
-  await admin('message',{channel:channel.id,text:'@DJ https://example.test/watch?v=abcdefghijk'})
-  await admin('message',{channel:channel.id,text:'https://www.youtube.com.example.test/watch?v=abcdefghijk'})
-  await admin('message',{channel:channel.id,text:'Veja outro vídeo https://youtu.be/12345678901'})
-  const queue=(await admin('music')).body
-  assert.deepEqual(queue.map(row=>row.url),['https://www.youtube.com/watch?v=abcdefghijk',playlist])
-  const bot=(await admin('state')).body.members.find(user=>user.username==='resenhax-music-bot')
-  assert.ok((await admin('messages?channel='+channel.id)).body.some(message=>message.author===bot.id))
-  assert.equal((await call('music')).status,401)
+  const link='https://youtu.be/abcdefghijk'
+  assert.equal((await admin('message',{channel:channel.id,text:link})).status,200)
+  assert.equal((await admin('message',{channel:channel.id,text:'/dj fila'})).status,200)
+  const history=(await admin('messages?channel='+channel.id)).body
+  assert.deepEqual(history.map(message=>message.text),[link,'/dj fila'])
+  for(const route of ['music','call-dj?room=4','call-dj/audio?room=4&id=audio'])
+    assert.equal((await admin(route)).status,404)
   assert.equal((await admin('channel/remove',{id:channel.id})).status,409)
-  await admin('message',{channel:channel.id,text:'@DJ próxima'})
-  assert.deepEqual((await admin('music')).body.map(row=>row.url),[playlist])
 })
 
 test('Entrada com apelido, convite reutilizável e dispositivo persistente',async t=>{
@@ -338,7 +329,7 @@ test('Conversas diretas, mídia, digitação e fixadas só chegam aos participan
   assert.equal((await b('messages?channel=1')).body.length,1)
 })
 
-test('O DJ entrega áudio e intervalos de bytes somente aos participantes da sala',async t=>{
+test('A mesa de sons entrega efeitos aos participantes da sala',async t=>{
   const {s,call,admin,owner}=await start(t)
   const invite=(await admin('invite',{})).body.code
   const guest=await call('enter',{name:'Convidado',device:guestDevice(),invite})
@@ -351,7 +342,6 @@ test('O DJ entrega áudio e intervalos de bytes somente aos participantes da sal
   }))
   speaker.send(JSON.stringify({type:'voice',channel:4}))
   await ready
-  assert.equal((await admin('call-dj?room=4')).status,200)
   const sound=Buffer.alloc(52)
   sound.write('RIFF');sound.write('WAVE',8)
   const effect=(await admin('soundboard/add',{name:'Bordão',data:sound.toString('base64')})).body
@@ -363,22 +353,4 @@ test('O DJ entrega áudio e intervalos de bytes somente aos participantes da sal
   }))
   assert.equal((await admin('soundboard/play',{id:effect.id})).status,200)
   assert.equal((await heard).room,4)
-  assert.equal((await call('call-dj?room=4',undefined,guest.cookie)).status,403)
-  assert.equal((await admin('call-dj?room=4',{action:'stop'})).status,409)
-  const buffer=Buffer.alloc(50)
-  buffer.write('RIFF')
-  buffer.write('WAVE',8)
-  const upload=await fetch(s.origin+'/api/call-dj/upload?room=4&name=Teste.wav',{
-    method:'POST',headers:{Cookie:owner.cookie,Origin:s.origin},body:buffer
-  })
-  assert.equal(upload.status,200)
-  const {track}=await upload.json()
-  const audio=s.origin+'/api/call-dj/audio?room=4&id='+track.id
-  const slice=await fetch(audio,{headers:{Cookie:owner.cookie,Range:'bytes=8-11'}})
-  assert.equal(slice.status,206)
-  assert.equal(await slice.text(),'WAVE')
-  assert.equal((await fetch(audio,{headers:{Cookie:guest.cookie}})).status,403)
-  assert.equal((await fetch(audio,{headers:{Cookie:owner.cookie,Range:'bytes=300-400'}})).status,416)
-  assert.equal((await admin('call-dj?room=4',{id:track.id,action:'stop'})).body.track,null)
-  assert.equal((await fetch(audio,{headers:{Cookie:owner.cookie}})).status,404)
 })

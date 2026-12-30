@@ -25,15 +25,19 @@ Resource.IconGroupEntry.replaceIconsForResource(resources.entries,group.id,group
 resources.outputResource(exe)
 writeFileSync(join(out,'Resenhax.exe'),Buffer.from(exe.generate()))
 
-for(const file of ['package.json','package-lock.json','dist','server/music.mjs','bin/screen-audio.exe','desktop/main.cjs','desktop/preload.cjs','desktop/updater.cjs','desktop/update-dialog.cjs','desktop/youtube-lab.cjs','desktop/release-notes.md']){
+for(const file of ['package.json','package-lock.json','dist','bin/screen-audio.exe','desktop/main.cjs','desktop/preload.cjs','desktop/updater.cjs','desktop/update-dialog.cjs','desktop/release-notes.md']){
   cpSync(file,join(src,file),{recursive:true})
 }
 const lock = JSON.parse(readFileSync('package-lock.json'))
+// The packaged client loads the UI from the community. Only its ZIP updater needs external Node modules.
+for (const name of ['yauzl','pend']) {
+  const dependency=join('node_modules',name)
+  cpSync(dependency,join(src,dependency),{recursive:true})
+}
 const notices=join(out,'Licencas')
 mkdirSync(notices)
 for (const [pkg,item] of Object.entries(lock.packages)){
   if (!pkg || !existsSync(pkg))continue
-  if (!item.dev)cpSync(pkg,join(src,pkg),{recursive:true})
   if (item.dev && !/node_modules\/(react|react-dom|scheduler|lucide-react|livekit-client|@livekit\/(mutex|protocol)|machina|jose|events|loglevel|sdp|sdp-transform|webrtc-adapter|rxjs|tslib|typed-emitter|@sapphi-red\/web-noise-suppressor|@fontsource-variable\/[^/]+)$/.test(pkg)) continue
   for(const file of readdirSync(pkg).filter(x=>/^(licen[sc]e|notice|copyright)([.-]|$)/i.test(x))){
     copyFileSync(join(pkg,file),join(notices,pkg.slice(13).replaceAll('/','-')+'-'+file.replace(/\.txt$/i,'')+'.txt'))

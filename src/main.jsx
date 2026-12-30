@@ -131,7 +131,6 @@ function Room({state,refresh,theme,toggleTheme}) {
         if(data.type==='member'){setMembers(prev=>upsert(prev,data.user));refreshSocial()}
         if(data.type==='social')refreshSocial()
         if(data.type==='soundboard')window.dispatchEvent(new CustomEvent('resenhax-soundboard',{detail:data}))
-        if(data.type==='call-dj')window.dispatchEvent(new CustomEvent('resenhax-dj',{detail:data}))
         if(data.type==='community')refresh()
         if(data.type==='presence')presence(data.online)
         if(data.type==='message' && data.fresh && data.message.author!==state.me && (data.message.channel!==selected.current || voiceVisible.current)) {

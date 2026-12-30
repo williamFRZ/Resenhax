@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef, useLayoutEffect, useMemo, lazy, Suspense } from 'react'
-import { X, SendHorizontal, SmilePlus, Reply, Pencil, Trash2, UserRoundPlus, Volume2, Check, Smile, Sticker, ChevronDown, ImagePlus, ChartColumn, Copy, Plus, FileText, Download, Music2, ExternalLink, Pin, Mic } from 'lucide-react'
+import { X, SendHorizontal, SmilePlus, Reply, Pencil, Trash2, UserRoundPlus, Volume2, Check, Smile, Sticker, ChevronDown, ImagePlus, ChartColumn, Copy, Plus, FileText, Download, Music2, Pin, Mic } from 'lucide-react'
 import { Avatar, api, Icon, Modal, upsert } from './common'
 import { Stickers } from './Stickers'
 import { VoiceNote } from './VoiceNote'
@@ -168,29 +168,6 @@ function ComposerDrawer({actions}) {
   </div>
 }
 
-function MusicQueue({queue,report,room}) {
-  return <section className="music-queue" aria-label="Fila do DJ Resenhax">
-    <span className="music-avatar" aria-hidden="true"><Music2/></span>
-    <div>
-      <b>DJ Resenhax</b>
-      <small>Cole um link do YouTube neste canal. Use <strong>@DJ próxima</strong> para avançar.</small>
-      {queue.length>0 && <details>
-        <summary>Fila · {queue.length} {queue.length===1?'item':'itens'}</summary>
-        <ol>{queue.map(item=><li key={item.id}>
-          <a href={item.url} target="_blank" rel="noopener noreferrer">{item.kind} · Abrir no YouTube <ExternalLink size={13}/></a>
-          {item.kind==='Vídeo' && window.brasa?.youtubePlayer && <button type="button" className="btn secondary youtube-open" onClick={async()=>{
-            try{await window.brasa.youtubePlayer(item.url)}catch{report('Não foi possível abrir o player do YouTube.')}
-          }}>Ver no Resenhax</button>}
-          {room && item.kind==='Vídeo' && window.brasa?.youtubeRoom && <button type="button" className="btn secondary"
-            onClick={()=>window.dispatchEvent(new CustomEvent('resenhax-dj-panel',{detail:{room,panel:'youtube',url:item.url}}))}>
-            Adicionar ao DJ da call
-          </button>}
-        </li>)}</ol>
-      </details>}
-    </div>
-  </section>
-}
-
 export function Chat({channel, me, people, search, reset, online, send, receive, report, onUser, ...opts}) {
   const [messages,show] = useState([])
   const [loading,wait] = useState(true)
@@ -207,7 +184,6 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
   const [busy,setBusy] = useState(false)
   const [attachment,setAttachment] = useState(null)
   const [preview,setPreview] = useState('')
-  const [music,setMusic]=useState([])
   const [pinList,showPins]=useState(false)
   const [pins,setPins]=useState([])
   const [pinVersion,refreshPins]=useState(0)
@@ -239,7 +215,6 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
     wait(true)
     const changes = []
     let ready = false
-    let musicChanged=false
     const update = action => {
       if (!ready) changes.push(action)
       else show(action)
@@ -254,9 +229,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
       } catch(e) { if(active) report(e.message) }
       finally { ready=true; if(active) wait(false) }
     },q?220:0)
-    if(channel.music)api('music').then(queue=>{if(active && !musicChanged)setMusic(queue)}).catch(()=>{})
     receive.current = event => {
-      if(channel.music && event.type==='music'){musicChanged=true;setMusic(event.queue)}
       const m = event.message
       if (event.type==='message' && m.channel===channel.id) {
         const node = scroller.current
@@ -278,7 +251,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
       }
     }
     return ()=>{ active=false; receive.current=null; clearTimeout(timer); clearTimeout(start); setTyping(null) }
-  },[path,online,channel.music])
+  },[path,online])
   useLayoutEffect(()=>{
     if (loading) return
     if (scroll.current==='end') last()
@@ -299,16 +272,6 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
     if (!draft.trim()) return
     setBusy(true)
     try {
-      if(/^\/dj(?:\s|$)/iu.test(draft.trim())) {
-        const room=opts.call?.channel?.id
-        if(!room || !opts.call.room)throw Error('Entre em uma sala de voz para usar o DJ.')
-        const word=draft.trim().toLocaleLowerCase()
-        if(word==='/dj' || word==='/dj ajuda' || word==='/dj fila') {
-          window.dispatchEvent(new CustomEvent('resenhax-dj-panel',{detail:{room,panel:word==='/dj fila'?'queue':'help'}}))
-        } else await api('call-dj?room='+room,{command:draft.trim()})
-        write('');pick(false);setMention(null)
-        return
-      }
       const message=await api('message',{channel:channel.id,text:draft,reply:target?.id})
       scroll.current='end'
       show(prev=>upsert(prev,message))
@@ -456,7 +419,6 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
         }}>Desafixar</button>}
       </li>)}</ul>
     </Modal>}
-    {channel.music && !q && <MusicQueue queue={music} report={report} room={opts.call?.room && opts.call.channel?.id}/>}
     {q && <div className="filter">Busca em {channel.direct?channel.name:'#'+channel.name}<button onClick={reset}>Limpar busca <X/></button></div>}
     <div className="scroller" ref={scroller} onScroll={e=>{const n=e.target;if(n.scrollHeight-n.scrollTop-n.clientHeight<60)newBelow(false)}}>
       {loading ? <p className="quiet">Carregando…</p> : !messages.length ?

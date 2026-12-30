@@ -2,22 +2,34 @@ import { WebSocketServer, WebSocket } from 'ws'
 
 export function realtime(http, db, validOrigin, session) {
   const hub = new WebSocketServer({ noServer: true, maxPayload: 512, perMessageDeflate: false })
-  const send = (client, data) => {
+  const send = (client, payload) => {
     if (client.bufferedAmount > 1024 * 1024 || client.until <= Date.now()) return client.terminate()
-    if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify(data))
+    if (client.readyState === WebSocket.OPEN) client.send(payload)
   }
   const broadcast = (data, recipients) => {
-    const channel=data.message?.channel ?? data.channel
+    const channel = data.message?.channel ?? data.channel
+    const perUser = data.type==='channels' || channel!==undefined ? new Map() : null
+    const payload = data.type==='channels' ? null : JSON.stringify(data)
     for (const client of hub.clients) {
-      if(recipients && !recipients.includes(client.user))continue
-      if(channel!==undefined && !db.visibleChannel(client.user,channel))continue
-      send(client,data.type==='channels'?{type:'channels',channels:db.channels(client.user)}:data)
+      const {user} = client
+      if (recipients && !recipients.includes(user)) continue
+      if (!perUser) {
+        send(client,payload)
+        continue
+      }
+      if (!perUser.has(user)) {
+        const permitted = channel===undefined || db.visibleChannel(user,channel)
+        perUser.set(user,!permitted ? null : payload ?? JSON.stringify({type:'channels',channels:db.channels(user)}))
+      }
+      const message = perUser.get(user)
+      if (message!==null)send(client,message)
     }
   }
   function onlineMembers() {
     const online = new Map()
+    const now = Date.now()
     for (const c of hub.clients) {
-      if (c.readyState===WebSocket.OPEN && c.until>Date.now() && (!online.has(c.user) || c.voice))
+      if (c.readyState===WebSocket.OPEN && c.until>now && (!online.has(c.user) || c.voice))
         online.set(c.user, { id:c.user, voice:c.voice, muted:c.muted, sharing:!!c.voice && !!c.sharing })
     }
     return [...online.values()]
@@ -39,8 +51,6 @@ export function realtime(http, db, validOrigin, session) {
         try { data = JSON.parse(raw.toString()) } catch { return }
         const now = Date.now()
         if (data?.type === 'typing' && Number.isSafeInteger(data.channel) && now - lastTyping > 1000) {
-          const channel=db.visibleChannel(s.user,data.channel)
-          if(!channel || channel.kind==='voice')return
           try{db.textChannel(s.user,data.channel)}catch{return}
           lastTyping = now
           broadcast({ type:'typing', user:s.user, channel:data.channel })
@@ -48,14 +58,16 @@ export function realtime(http, db, validOrigin, session) {
         // Presence is a display hint. LiveKit itself checks signed room grants.
         if (data?.type === 'voice' && now - lastVoice > 80) {
           lastVoice = now
-          client.voice = Number.isSafeInteger(data.channel) &&
+          const voice = Number.isSafeInteger(data.channel) &&
             db.get("SELECT id FROM channels WHERE kind='voice' AND id=?", data.channel)?.id || null
-          client.muted = !!data.muted
-          client.sharing = data.sharing===true
+          const muted = !!data.muted
+          const sharing = !!voice && data.sharing===true
+          if(client.voice===voice && client.muted===muted && !!client.sharing===sharing)return
+          Object.assign(client,{voice,muted,sharing})
           presence()
         }
       })
-      send(client, { type:'sync', members:db.members(), channels:db.channels(s.user), gallery:db.gallery() })
+      send(client, JSON.stringify({ type:'sync', members:db.members(), channels:db.channels(s.user), gallery:db.gallery() }))
       presence()
     })
   })
@@ -70,7 +82,8 @@ export function realtime(http, db, validOrigin, session) {
     broadcast,
     onlineMembers,
     broadcastVoice(room,data) {
-      for(const client of hub.clients)if(client.voice===room)send(client,data)
+      const payload = JSON.stringify(data)
+      for(const client of hub.clients)if(client.voice===room)send(client,payload)
     },
     removeVoice(id) {
       for(const client of hub.clients) if(client.voice===id) client.voice=null

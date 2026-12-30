@@ -1,12 +1,5 @@
 const {contextBridge,ipcRenderer}=require('electron')
 contextBridge.exposeInMainWorld('brasa',{
-  youtubePlayer: (url) => ipcRenderer.invoke('youtube-player',url),
-  youtubeRoom: (room,track,open=false) => ipcRenderer.invoke('youtube-room',room,track,open),
-  onYoutubeRoomAction: (fn) => {
-    const listener=(_event,action)=>fn(action)
-    ipcRenderer.on('youtube-room-action',listener)
-    return ()=>ipcRenderer.removeListener('youtube-room-action',listener)
-  },
   deviceKey: () => ipcRenderer.invoke('device-key'),
   soundSettings: (value) => ipcRenderer.invoke('sound-settings',value),
   playbackVolume: (kind,value) => ipcRenderer.invoke('playback-volume',kind,value),

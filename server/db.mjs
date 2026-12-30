@@ -139,9 +139,17 @@ export function openDatabase(file) {
   `)
   if (fresh) db.exec("INSERT INTO channels(id,name,kind,topic) VALUES\n      (1,'geral','text','O ponto de encontro da galera'),\n      (2,'partidas','text','Combine os jogos e horários'),\n      (3,'clipes','text','Compartilhe os links das melhores jogadas'),\n      (4,'Fogueira','voice',''), (5,'Em jogo','voice','');")
   db.exec('INSERT OR IGNORE INTO channel_sequence(id,last) SELECT 1,COALESCE(MAX(id),0) FROM channels')
-  const get = (sql, ...p) => db.prepare(sql).get(...p)
-  const all = (sql, ...p) => db.prepare(sql).all(...p)
-  const run = (sql, ...p) => db.prepare(sql).run(...p)
+  const statements = new Map()
+  function statement(sql) {
+    if (statements.has(sql)) return statements.get(sql)
+    const next = db.prepare(sql)
+    if (statements.size >= 128) statements.delete(statements.keys().next().value)
+    statements.set(sql,next)
+    return next
+  }
+  const get = (sql, ...params) => statement(sql).get(...params)
+  const all = (sql, ...params) => statement(sql).all(...params)
+  const run = (sql, ...params) => statement(sql).run(...params)
   function tx(fn) {
     db.exec('BEGIN IMMEDIATE')
     try { const result = fn(); db.exec('COMMIT'); return result }
@@ -202,17 +210,27 @@ export function openDatabase(file) {
       WHERE ms.sticker=s.id AND (c.kind<>'direct' OR d.first=? OR d.second=?)
     ))`,id,user,user,user)
   }
-  const messageSQL = `SELECT m.*, (SELECT sticker FROM message_stickers WHERE message=m.id) AS sticker, EXISTS(SELECT 1 FROM message_pins WHERE message=m.id) AS pinned, COALESCE((
-    SELECT json_group_array(json_object('user',r.user,'emoji',r.emoji))
-    FROM reactions r WHERE r.message=m.id),'[]') AS reacts FROM messages m`
-  const unpack = row => {
-    const poll = get('SELECT message FROM polls WHERE message=?',row.id)
-    const image = !!get('SELECT message FROM message_images WHERE message=?',row.id)
-    const voiceNote=!!get('SELECT message FROM message_voice_notes WHERE message=?',row.id)
-    const attachment = get('SELECT name,size FROM message_attachments WHERE message=?',row.id)
-    return { ...row, image, ...(voiceNote?{voiceNote}:{}), ...(attachment?{attachment}:{}), reacts:JSON.parse(row.reacts), ...(poll ? {poll:all(
-      "SELECT o.id,o.label,COALESCE((SELECT json_group_array(user) FROM poll_votes WHERE option=o.id),'[]') AS voters FROM poll_options o WHERE o.poll=? ORDER BY o.id",row.id
-    ).map(option=>({...option,voters:JSON.parse(option.voters)}))} : {}) }
+  const messageSQL = `SELECT m.*, ms.sticker,
+    EXISTS(SELECT 1 FROM message_pins WHERE message=m.id) AS pinned,
+    img.message IS NOT NULL AS image, vn.message IS NOT NULL AS voiceNote,
+    polls.message IS NOT NULL AS hasPoll, ma.name AS attachmentName, ma.size AS attachmentSize,
+    COALESCE((SELECT json_group_array(json_object('user',r.user,'emoji',r.emoji))
+      FROM reactions r WHERE r.message=m.id),'[]') AS reacts
+    FROM messages m
+    LEFT JOIN message_stickers ms ON ms.message=m.id
+    LEFT JOIN message_images img ON img.message=m.id
+    LEFT JOIN message_voice_notes vn ON vn.message=m.id
+    LEFT JOIN polls ON polls.message=m.id
+    LEFT JOIN message_attachments ma ON ma.message=m.id`
+  const unpack = ({image,voiceNote,hasPoll,attachmentName,attachmentSize,reacts,...message}) => {
+    const result = {...message,image:!!image,reacts:JSON.parse(reacts)}
+    if(voiceNote)result.voiceNote=true
+    if(attachmentName!==null)result.attachment={name:attachmentName,size:attachmentSize}
+    if(hasPoll)result.poll=all(`SELECT o.id,o.label,COALESCE((
+      SELECT json_group_array(user) FROM poll_votes WHERE option=o.id
+      ),'[]') AS voters FROM poll_options o WHERE o.poll=? ORDER BY o.id`,message.id)
+      .map(option=>({...option,voters:JSON.parse(option.voters)}))
+    return result
   }
   const message = id => unpack(get(messageSQL + ' WHERE m.id=?', id))
   const history = (id, before, q) => all(messageSQL +

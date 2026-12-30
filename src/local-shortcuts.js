@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react'
+import {useEffect,useEffectEvent,useState} from 'react'
 
 export const mouseShortcut=event=>event.button>=0 && event.button<5?'Mouse'+(event.button+1):''
 
@@ -32,6 +32,7 @@ export function saveHoldShortcut(code) {
 
 export function useLocalShortcuts(room,toggle) {
   const [keys,setKeys]=useState(null)
+  const runAction=useEffectEvent(toggle)
   useEffect(()=>{
     if(!room || !window.brasa?.shortcuts)return
     let active=true
@@ -49,7 +50,7 @@ export function useLocalShortcuts(room,toggle) {
       if(!action || !activeTarget(event,mouse))return
       event.preventDefault()
       event.stopPropagation()
-      toggle(action)
+      runAction(action)
     }
     const keydown=event=>{
       if(event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.shiftKey || event.metaKey)return
@@ -65,5 +66,5 @@ export function useLocalShortcuts(room,toggle) {
       window.removeEventListener('pointerdown',mouse,true)
       window.removeEventListener('contextmenu',context,true)
     }
-  },[room,keys,toggle])
+  },[room,keys])
 }

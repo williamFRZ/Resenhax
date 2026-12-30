@@ -11,10 +11,8 @@ import { openDatabase, ensure, field, picture, random, serverName } from './db.m
 import { accounts } from './accounts.mjs'
 import { hostVpn } from './radmin.mjs'
 import { realtime } from './realtime.mjs'
-import { musicCommand, musicQueue, respondToMusic } from './music.mjs'
 import { maxAttachmentBytes, maxVoiceBytes, validAttachmentName } from './attachments.mjs'
 import { validEmoji } from './emoji.mjs'
-import { callDj } from './call-dj.mjs'
 import { socialRoutes } from './social.mjs'
 
 const types = { '.js':'text/javascript', '.css':'text/css', '.html':'text/html',
@@ -55,8 +53,6 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
   let vpn, changing=false, closing=false
   const guestAuth = local && radmin ? accounts(db,{local:false,bootstrap:''}) : null
   const admissions=new Map()
-  const dj=callDj((room,state)=>hub.broadcastVoice(room,{type:'call-dj',room,state}))
-  let djUploads=0
   function cleanAdmissions() {
     const now=Date.now()
     for(const [key,request] of admissions)if(request.expires<=now)admissions.delete(key)
@@ -155,29 +151,6 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       if (path === '/api/login' || path === '/api/register') return json({error:'Use a entrada por apelido.'},410)
       ensure(s, 'Entre de novo para continuar.', 401)
       const user = db.member(s.user)
-      if(['/api/call-dj','/api/call-dj/upload','/api/call-dj/audio'].includes(path)) {
-        const room=number(url.searchParams.get('room'))
-        const currentRoom=()=>hub.onlineMembers().some(peer=>peer.id===user.id && peer.voice===room)
-        const check=()=>ensure(currentRoom() && db.visibleChannel(user.id,room)?.kind==='voice','Entre na sala de voz para usar o DJ.',403)
-        check()
-        if(!post && path==='/api/call-dj')return json(dj.snapshot(room))
-        if(!post && path==='/api/call-dj/audio')return dj.stream(room,url.searchParams.get('id'),req,res)
-        ensure(post && path!=='/api/call-dj/audio','Método inválido.',405)
-        let state
-        if(path==='/api/call-dj/upload'){
-          rate('dj-upload:'+user.id,12)
-          ensure(djUploads<3,'Aguarde os outros envios terminarem.',429)
-          djUploads++
-          const duration=url.searchParams.get('duration')
-          try{state=await dj.upload(room,req,url.searchParams.get('name'),check,duration===null?null:Number(duration))}finally{djUploads--}
-        } else {
-          rate('dj-control:'+user.id,60)
-          const command=await payload(req)
-          check()
-          state=dj.control(room,command)
-        }
-        return json(state)
-      }
       if(!post && path==='/api/soundboard')return json(db.all('SELECT id,name,owner FROM soundboard ORDER BY id'))
       if(!post && path.startsWith('/api/soundboard/audio/')){
         const item=db.get('SELECT mime,bytes FROM soundboard WHERE id=?',number(path.split('/').at(-1)))
@@ -270,7 +243,6 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         res.setHeader('Content-Type','image/jpeg')
         return res.end(photo.image)
       }
-      if (!post && path === '/api/music') return json(musicQueue(db))
       if (!post && (path === '/api/messages' || path === '/api/pins')) {
         const p = url.searchParams
         const channel=number(p.get('channel'))
@@ -371,7 +343,6 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
           }
           db.run('DELETE FROM channels WHERE id=?',id)
         })
-        dj.remove(id)
         hub.removeVoice(id)
         hub.broadcast({type:'channels'})
         return json({})
@@ -527,23 +498,16 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         const sticker=body.sticker === undefined ? null : number(body.sticker)
         if (body.sticker !== undefined) ensure(sticker && db.get('SELECT id FROM stickers WHERE id=? AND owner=? AND slot IS NOT NULL',sticker,user.id),'Figurinha não encontrada.',404)
         const text = sticker ? 'Figurinha' : field(body.text,1,2000,'A mensagem')
-        const command=!sticker && channel.id===db.musicChannel?musicCommand(text):null
-        if(command)rate('music:'+user.id,20)
         const reply = number(body.reply) || null
         if (reply) ensure(db.get('SELECT id FROM messages WHERE id=? AND channel=?',reply,channel.id),'Resposta inválida.')
-        const {id,bot} = db.tx(()=>{
+        const id = db.tx(()=>{
           const messageId=db.run('INSERT INTO messages(author,channel,text,sent,reply) VALUES(?,?,?,?,?)',
             user.id,channel.id,text,Date.now(),reply).lastInsertRowid
           if(sticker) db.run('INSERT INTO message_stickers(message,sticker) VALUES(?,?)',messageId,sticker)
-          return {id:messageId,bot:respondToMusic(db,channel.id,messageId,command)}
+          return messageId
         })
         const message = db.message(id)
         hub.broadcast({ type:'message', message, fresh:true })
-        if(bot){
-          hub.broadcast({type:'member',user:bot.user})
-          hub.broadcast({type:'message',message:bot.message,fresh:true})
-          hub.broadcast({type:'music',queue:musicQueue(db)})
-        }
         return json(message)
       }
       if (['/api/edit','/api/delete','/api/react','/api/pins'].includes(path)) {
@@ -572,7 +536,6 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
               if(sticker) db.run('DELETE FROM stickers WHERE id=? AND slot IS NULL AND NOT EXISTS(SELECT 1 FROM message_stickers WHERE sticker=?)',sticker,sticker)
             })
             hub.broadcast({ type:'remove', id, channel:msg.channel })
-            if(msg.channel===db.musicChannel)hub.broadcast({type:'music',queue:musicQueue(db)})
             return json({})
           }
           ensure(!db.get('SELECT message FROM message_stickers WHERE message=?',id) && !db.get('SELECT message FROM polls WHERE message=?',id) && !db.get('SELECT message FROM message_images WHERE message=?',id) && !db.get('SELECT message FROM message_attachments WHERE message=?',id) && !db.get('SELECT message FROM message_voice_notes WHERE message=?',id),'Esta mensagem não pode ser editada.')
@@ -609,7 +572,6 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
     return title
   }, async close() {
     closing=true
-    dj.close()
     vpn?.stop()
     hub.stop()
     await new Promise(resolve => { http.close(resolve); http.closeAllConnections() })
