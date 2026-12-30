@@ -354,3 +354,66 @@ test('A mesa de sons entrega efeitos aos participantes da sala',async t=>{
   assert.equal((await admin('soundboard/play',{id:effect.id})).status,200)
   assert.equal((await heard).room,4)
 })
+
+test('ERAs, cargos delegados e nome persistem sem conceder acesso de proprietário',async t=>{
+  const directory=await mkdtemp(join(resolve('test-results'),'community-'))
+  const file=join(directory,'community.sqlite')
+  const {s,admin,call,owner}=await start(t,{file,title:'Turma do Resenhax'})
+  const initial=(await admin('state')).body
+  assert.equal(initial.title,'Waifu Eaters')
+  const channel=initial.channels.find(row=>row.eras).id
+  const invite=(await admin('invite',{})).body.code
+  const {body,cookie}=await call('enter',{name:'Vera',device:guestDevice(),invite})
+  const guest=(path,data)=>call(path,data,cookie)
+  assert.equal((await guest('state')).body.members.find(member=>member.id===body.id).role,'ltn')
+  const imageData=jpeg.encode({data:Buffer.alloc(16*16*4,180),width:16,height:16},85).data
+  const image='data:image/jpeg;base64,'+imageData.toString('base64')
+
+  assert.equal((await guest('image/send',{channel,image})).status,403)
+  assert.equal((await guest('message',{channel,text:'Post de convidado'})).status,403)
+  assert.equal((await guest('roles/assign',{role:'chad',member:body.id})).status,403)
+  assert.equal((await admin('roles/assign',{role:'chad',member:owner.body.id})).status,403)
+  assert.equal((await admin('roles/configure',{role:'chad',name:'Elite',permissions:['owner']})).status,400)
+  const permissions=['createChannels','renameServer','moderateMessages']
+  assert.equal((await admin('roles/configure',{role:'chad',name:'Elite',permissions})).status,200)
+  assert.equal((await admin('roles/assign',{role:'chad',member:body.id})).status,200)
+  assert.equal((await guest('community/name',{name:'Resenha de teste'})).status,200)
+  const created=await guest('channel',{kind:'text',name:'canal novo'})
+  assert.equal(created.status,200)
+  assert.equal((await guest('channel/remove',{id:created.body.id})).status,403)
+  assert.equal((await guest('invite',{})).status,403)
+  assert.equal((await guest('roles/configure',{role:'chad',name:'Elite',permissions:['invites']})).status,403)
+
+  const socket=new WebSocket(s.origin.replace('http','ws')+'/events',{headers:{Cookie:cookie,Origin:s.origin}})
+  t.after(()=>socket.terminate())
+  await once(socket,'message')
+  const covering=once(socket,'message')
+  const first=await admin('image/send',{channel,image})
+  assert.equal(first.status,200)
+  assert.equal(JSON.parse((await covering)[0]).type,'message')
+  assert.equal((await guest('state')).body.cover,first.body.id)
+  assert.equal((await guest('image/send',{channel,image})).status,403)
+  assert.equal((await guest('delete',{id:first.body.id})).status,403)
+  assert.equal((await guest('react',{id:first.body.id,emoji:'🔥'})).status,403)
+  const second=await admin('image/send',{channel,image})
+  assert.equal(second.status,200)
+  assert.equal((await guest('state')).body.cover,second.body.id)
+  const history=(await guest('messages?channel='+channel)).body
+  assert.deepEqual(history.map(message=>message.id),[first.body.id,second.body.id])
+  const cover=await fetch(s.origin+'/api/images/'+second.body.id,{headers:{cookie}})
+  assert.equal(cover.status,200)
+  assert.equal(cover.headers.get('content-type'),'image/webp')
+  assert.equal((await admin('delete',{id:second.body.id})).status,200)
+  assert.equal((await guest('state')).body.cover,first.body.id)
+  assert.equal((await admin('roles/assign',{role:'ltn',member:body.id})).status,200)
+  assert.equal((await guest('community/name',{name:'Tentativa'})).status,403)
+
+  const persisted=openDatabase(file)
+  try{
+    assert.equal(persisted.currentCover(),first.body.id)
+    assert.equal(persisted.erasChannel,channel)
+    assert.equal(persisted.member(body.id).role,'ltn')
+    assert.equal(persisted.get("SELECT value FROM settings WHERE key='community-title'").value,'Resenha de teste')
+    assert.deepEqual(JSON.parse(persisted.get("SELECT value FROM settings WHERE key='server-roles'").value).chad.permissions,permissions)
+  }finally{persisted.close()}
+})

@@ -5,7 +5,7 @@ import {api,Icon,Modal} from './common'
 import {usePlaybackVolume} from './playback-volume'
 const soundUrl=id=>'/api/soundboard/audio/'+id
 
-export function Soundboard({room,user,silent,output,report}) {
+export function Soundboard({room,user,silent,output,report,canManageSounds}) {
   const [open,setOpen]=useState(false)
   const [sounds,setSounds]=useState([])
   const [volume,setVolume]=usePlaybackVolume('soundboard','resenhax-mesa-volume',50)
@@ -73,7 +73,7 @@ export function Soundboard({room,user,silent,output,report}) {
       </label>
       <ul>{sounds.map(sound=><li key={sound.id}>
         <button type="button" className="btn secondary" onClick={()=>act('play',sound.id)}><Play/>{sound.name}</button>
-        {(user.id===sound.owner || !!user.owner) && <Icon label={'Excluir '+sound.name} onClick={()=>act('remove',sound.id)}><Trash2/></Icon>}
+        {(user.id===sound.owner || !!user.owner || canManageSounds) && <Icon label={'Excluir '+sound.name} onClick={()=>act('remove',sound.id)}><Trash2/></Icon>}
       </li>)}</ul>
       <input ref={input} hidden type="file" accept=".mp3,.wav,.webm" onChange={add}/>
       <button type="button" className="btn primary" disabled={pending || sounds.length>=20} onClick={()=>input.current?.click()}>

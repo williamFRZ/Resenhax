@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Users, UserRoundPlus, Plus, Volume2, MicOff, Hash, X, Copy, Check, Crown,
-  Search, Menu, WifiOff, Monitor, AppWindow, Trash2, MessageCircle, Pencil } from 'lucide-react'
+  Search, Menu, WifiOff, Monitor, AppWindow, Trash2, MessageCircle, Pencil, ImageIcon, Settings } from 'lucide-react'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/plus-jakarta-sans'
 import './style.css'
@@ -15,6 +15,8 @@ import { useCall, CallPanel, PeerAudio } from './Call'
 import {SoundSettings} from './SoundSettings'
 import {installUiSounds} from './sounds'
 import {UpdateButton} from './UpdateButton'
+import {CommunitySettings} from './CommunitySettings'
+import {canManage,roleName} from '../server/roles.mjs'
 
 function CopyLink({value,label}) {
   const [copied,copy]=useState(false)
@@ -66,6 +68,7 @@ function NewChannel({kind,close,change,existing}) {
 
 function Room({state,refresh,theme,toggleTheme}) {
   const [members,setMembers]=useState(state.members)
+  const [community,setCommunity]=useState(()=>({title:state.title,cover:state.cover,roles:state.roles ?? []}))
   const [channels,setChannels]=useState(state.channels)
   const [current,choose]=useState(()=>channels.find(channel=>channel.kind==='text').id)
   const [peers,presence]=useState([])
@@ -97,6 +100,8 @@ function Room({state,refresh,theme,toggleTheme}) {
   const status=Object.fromEntries(peers.map(p=>[p.id,p]))
   const me=people[state.me], selectedChannel=channels.find(c=>c.id===current && c.kind==='text') || channels.find(c=>c.kind==='text')
   const channel=selectedChannel.direct?{...selectedChannel,name:people[selectedChannel.peer]?.name || selectedChannel.name}:selectedChannel
+  const permit=permission=>canManage(me,community.roles,permission)
+  const eras=channels.find(item=>item.eras)
   latestName.current=me.name
   const incoming=social.friends.filter(friend=>friend.status==='incoming').length
   const close=()=>open('')
@@ -126,12 +131,12 @@ function Room({state,refresh,theme,toggleTheme}) {
       conn.onmessage=e=>{
         if(!active)return
         const data=JSON.parse(e.data)
-        if(data.type==='sync'){setMembers(data.members);setChannels(data.channels);connect(true);backoff=750;refreshSocial()}
+        if(data.type==='sync'){if(data.community)setCommunity(data.community);setMembers(data.members);setChannels(data.channels);connect(true);backoff=750;refreshSocial()}
         if(data.type==='channels')setChannels(data.channels)
         if(data.type==='member'){setMembers(prev=>upsert(prev,data.user));refreshSocial()}
         if(data.type==='social')refreshSocial()
         if(data.type==='soundboard')window.dispatchEvent(new CustomEvent('resenhax-soundboard',{detail:data}))
-        if(data.type==='community')refresh()
+        if(data.type==='community')setCommunity(prev=>({...prev,...data}))
         if(data.type==='presence')presence(data.online)
         if(data.type==='message' && data.fresh && data.message.author!==state.me && (data.message.channel!==selected.current || voiceVisible.current)) {
           const message=data.message
@@ -189,19 +194,25 @@ function Room({state,refresh,theme,toggleTheme}) {
     <aside className="sidebar">
       <div className="side-head"><Brand/></div>
       <div className="nav-scroll">
-        <div className="cover"><b title={state.title}>{state.title}</b></div>
+        <button type="button" className="cover" disabled={!eras} onClick={()=>change(eras.id)}
+          aria-label={'Abrir ERAs de '+community.title}
+          style={community.cover?{'--community-cover':'url("/api/images/'+community.cover+'")'}:undefined}>
+          <b title={community.title}>{community.title}</b>
+        </button>
+        {eras && <button type="button" className={'channel '+(!viewingCall && current===eras.id?'active':'')}
+          onClick={()=>change(eras.id)}><ImageIcon/><span>ERAs</span>{unread.includes(eras.id) && <i/>}</button>}
         {['text','voice'].map(kind=><div className="block" key={kind}>
-          <div className="heading">{kind==='text'?'Canais de texto':'Salas de voz'}{!!me.owner && <Icon label={kind==='text'?'Novo canal de texto':'Nova sala de voz'} onClick={()=>open(kind)}><Plus/></Icon>}</div>
-          {channels.filter(c=>c.kind===kind && !c.direct).map(c=>{
+          <div className="heading">{kind==='text'?'Canais de texto':'Salas de voz'}{permit('createChannels') && <Icon label={kind==='text'?'Novo canal de texto':'Nova sala de voz'} onClick={()=>open(kind)}><Plus/></Icon>}</div>
+          {channels.filter(c=>c.kind===kind && !c.direct && !c.eras).map(c=>{
             const participants=kind==='voice'?peers.filter(p=>p.voice===c.id).map(p=>people[p.id]).filter(Boolean):[]
             return <React.Fragment key={c.id}>
               <div className="channel-row"><button className={'channel ' + ((viewingCall?call.channel.id:current)===c.id?'active ':'') + (call.channel?.id===c.id?'speaking':'')}
                 onClick={()=>{ if(kind==='text')change(c.id);else openCall(c) }}>
                 {kind==='text'?<Hash/>:<Volume2/>}<span>{c.name}</span>{mentions.includes(c.id)?<small className="mention-mark" aria-label="Você foi mencionado">@</small>:unread.includes(c.id) && <i/>}
                 {!!participants.length && <small>{participants.length}</small>}
-              </button>{!!me.owner && !c.music && <>
-                <Icon className="delete-channel" label={'Renomear '+c.name} onClick={()=>setEditingChannel(c)}><Pencil/></Icon>
-                <Icon className="delete-channel" label={'Excluir '+c.name} onClick={()=>{setDeleteError('');setDeleting(c)}}><Trash2/></Icon>
+              </button>{!c.music && <>
+                {permit('renameChannels') && <Icon className="delete-channel" label={'Renomear '+c.name} onClick={()=>setEditingChannel(c)}><Pencil/></Icon>}
+                {permit('deleteChannels') && <Icon className="delete-channel" label={'Excluir '+c.name} onClick={()=>{setDeleteError('');setDeleting(c)}}><Trash2/></Icon>}
               </>}</div>
               {!!participants.length && <ul className="voice-members" aria-label={'Participantes de '+c.name}>
                 {participants.map(user=><li key={user.id}><button className={'voice-member '+(call.speaking.has(String(user.id))?'talking':'')} onClick={()=>{
@@ -228,7 +239,8 @@ function Room({state,refresh,theme,toggleTheme}) {
           </button>)}
         </div>
       </div>
-      {!!me.owner && <button className="invite btn secondary" onClick={invite}><UserRoundPlus/>
+      {(me.owner || permit('renameServer')) && <button className="invite btn secondary" onClick={()=>open('community')}><Settings/>Configurações do servidor</button>}
+      {permit('invites') && <button className="invite btn secondary" onClick={invite}><UserRoundPlus/>
         Convidar amigos</button>}
       <div className="account">
         <button className="person" aria-label="Editar perfil" onClick={()=>open('profile')}><Avatar user={me} online={connected} size={38}/>
@@ -238,7 +250,7 @@ function Room({state,refresh,theme,toggleTheme}) {
     <div className="content">
       <header className="top">
         <Icon className="nav-toggle" label="Abrir canais" onClick={()=>{showRoster(false);showNav(true)}}><Menu/></Icon>
-        <b>{viewingCall?<Volume2/>:channel.direct?<MessageCircle/>:<Hash/>}{viewingCall?callName:channel.name}</b>
+        <b>{viewingCall?<Volume2/>:channel.eras?<ImageIcon/>:channel.direct?<MessageCircle/>:<Hash/>}{viewingCall?callName:channel.eras?'ERAs':channel.name}</b>
         <div className="right">
           {!viewingCall && <label className="finder"><Search/><input value={search} maxLength={100} type="search" placeholder="Buscar" aria-label="Buscar no canal" onChange={e=>query(e.target.value)}/></label>}
           <SoundSettings/><ThemeToggle theme={theme} onToggle={toggleTheme}/><UpdateButton/>
@@ -249,9 +261,9 @@ function Room({state,refresh,theme,toggleTheme}) {
       <div className="text-view" hidden={viewingCall}>
         <Chat key={channel.id} channel={channel} people={people} me={me} search={search} reset={()=>query('')}
           online={connected} receive={receive} send={send} invite={invite} firstVoice={channels.find(c=>c.kind==='voice')}
-          call={call} openCall={openCall} report={report} onUser={onUser}/>
+          call={call} openCall={openCall} report={report} onUser={onUser} permit={permit}/>
       </div>
-      <CallPanel call={call} people={people} visible={viewingCall} onShow={()=>showVoice(true)}/>
+      <CallPanel call={call} people={people} canManageSounds={permit('soundboard')} visible={viewingCall} onShow={()=>showVoice(true)}/>
     </div>
     {roster && !viewingCall && <aside className="members">
       <div className="member-head"><b>Membros</b><span>{peers.length}</span><Icon label="Fechar membros" onClick={()=>showRoster(false)}><X/></Icon></div>
@@ -273,9 +285,11 @@ function Room({state,refresh,theme,toggleTheme}) {
     {editingChannel && <NewChannel kind={editingChannel.kind} existing={editingChannel} close={()=>setEditingChannel(null)}/>}
     {modal==='profile' && <Profile user={me} call={call} updated={u=>setMembers(old=>upsert(old,u))} report={report} logout={logout} close={close}/>}
     {modal==='invite' && <Invite close={close}/>}
+    {modal==='community' && (me.owner || permit('renameServer')) && <CommunitySettings title={community.title} roles={community.roles}
+      members={members} owner={!!me.owner} canRename={permit('renameServer')} close={close}/>}
     {modal==='member' && details && <Modal title="Perfil" close={close} cls="detail">
       <Avatar user={details} size={128} online={!!status[detail]}/>
-      <h2>{details.name}</h2><p>{details.bio || (status[detail]?'Online':'Offline')}</p>
+      <h2>{details.name}</h2><small>{roleName(details,community.roles)}</small><p>{details.bio || (status[detail]?'Online':'Offline')}</p>
     </Modal>}
     {modal==='member-audio' && details && <Modal title={'Áudio de '+details.name} close={close} cls="member-audio">
       <PeerAudio call={call} id={details.id} name={details.name}/>

@@ -48,7 +48,7 @@ export function openDatabase(file) {
       id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
       salt TEXT NOT NULL, hash BLOB NOT NULL, owner INTEGER DEFAULT 0 NOT NULL,
       avatar INTEGER NOT NULL DEFAULT 0, image BLOB, version INTEGER NOT NULL DEFAULT 0,
-      bio TEXT NOT NULL DEFAULT ''
+      bio TEXT NOT NULL DEFAULT '', role TEXT NOT NULL DEFAULT 'ltn'
     );
     CREATE TABLE IF NOT EXISTS gallery (
       id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT NOT NULL CHECK(category IN ('group','meme')),
@@ -137,6 +137,8 @@ export function openDatabase(file) {
       user INTEGER NOT NULL REFERENCES users(id), emoji TEXT NOT NULL, PRIMARY KEY (message,user,emoji)
     );
   `)
+  if(!db.prepare('PRAGMA table_info(users)').all().some(column=>column.name==='role'))
+    db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'ltn'")
   if (fresh) db.exec("INSERT INTO channels(id,name,kind,topic) VALUES\n      (1,'geral','text','O ponto de encontro da galera'),\n      (2,'partidas','text','Combine os jogos e horários'),\n      (3,'clipes','text','Compartilhe os links das melhores jogadas'),\n      (4,'Fogueira','voice',''), (5,'Em jogo','voice','');")
   db.exec('INSERT OR IGNORE INTO channel_sequence(id,last) SELECT 1,COALESCE(MAX(id),0) FROM channels')
   const statements = new Map()
@@ -171,13 +173,26 @@ export function openDatabase(file) {
       run("INSERT INTO app_migrations(name) VALUES('guest-entry')")
     })
   }
-  const publicFields = 'id,username,name,owner,avatar,version,bio'
+  const erasChannel=tx(()=>{
+    const saved=get("SELECT value FROM settings WHERE key='eras-channel'")
+    if(saved)return Number(saved.value)
+    let label='eras'
+    for(let suffix=2;get("SELECT id FROM channels WHERE kind='text' AND name=? COLLATE NOCASE",label);suffix++)
+      label='eras-'+suffix
+    const id=get('UPDATE channel_sequence SET last=last+1 WHERE id=1 RETURNING last').last
+    run("INSERT INTO channels(id,name,kind) VALUES(?,?,'text')",id,label)
+    run("INSERT INTO settings(key,value) VALUES('eras-channel',?)",String(id))
+    return id
+  })
+  const currentCover=()=>get(`SELECT m.id FROM messages m JOIN message_images img ON img.message=m.id
+    WHERE m.channel=? ORDER BY m.id DESC LIMIT 1`,erasChannel)?.id ?? null
+  const publicFields = 'id,username,name,owner,avatar,version,bio,role'
   const member = id => get('SELECT ' + publicFields + ' FROM users WHERE id=?', id)
   const members = () => all('SELECT ' + publicFields + ' FROM users ORDER BY id')
   const gallery = () => all('SELECT id+8 AS avatar,category,label FROM gallery ORDER BY id DESC')
   const channels = user => {
     const publicChannels=all("SELECT * FROM channels WHERE kind<>'direct' ORDER BY id")
-      .map(channel=>channel.id===musicChannel?{...channel,music:true}:channel)
+      .map(channel=>channel.id===musicChannel?{...channel,music:true}:channel.id===erasChannel?{...channel,eras:true}:channel)
     if(!user)return publicChannels
     const direct=all(`SELECT c.id,'text' AS kind,1 AS direct,u.id AS peer,u.name,
       COALESCE(f.accepted,0) AS writable FROM direct_threads d
@@ -194,6 +209,7 @@ export function openDatabase(file) {
   function textChannel(user,id) {
     const channel=visibleChannel(user,id)
     ensure(channel && channel.kind!=='voice','Canal de texto não encontrado.')
+    if(id===erasChannel)ensure(member(user)?.owner,'Só o proprietário pode publicar nas ERAs.',403)
     if(channel.kind==='direct')ensure(get(`SELECT 1 FROM direct_threads d
       JOIN friendships f USING(first,second) WHERE d.channel=? AND f.accepted=1`,id),
       'A conversa está disponível somente para leitura.',403)
@@ -246,5 +262,5 @@ export function openDatabase(file) {
     run('DELETE FROM invites WHERE expires<=?', now)
   }
   clean()
-  return { get, all, run, tx, member, members, gallery, channels, visibleChannel, textChannel, visibleMessage, visibleSticker, musicChannel, message, history, archiveHistory, backup, pinned, clean, close: () => db.close() }
+  return { get, all, run, tx, member, members, gallery, channels, visibleChannel, textChannel, visibleMessage, visibleSticker, musicChannel, erasChannel, currentCover, message, history, archiveHistory, backup, pinned, clean, close: () => db.close() }
 }

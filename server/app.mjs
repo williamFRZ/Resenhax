@@ -14,6 +14,7 @@ import { realtime } from './realtime.mjs'
 import { maxAttachmentBytes, maxVoiceBytes, validAttachmentName } from './attachments.mjs'
 import { validEmoji } from './emoji.mjs'
 import { socialRoutes } from './social.mjs'
+import { roleTiers, permissions, canManage } from './roles.mjs'
 
 const types = { '.js':'text/javascript', '.css':'text/css', '.html':'text/html',
   '.woff2':'font/woff2', '.svg':'image/svg+xml', '.png':'image/png', '.jpg':'image/jpeg', '.wav':'audio/wav', '.wasm':'application/wasm' }
@@ -35,7 +36,7 @@ async function payload(req, maxBytes=220000) {
 }
 
 export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, bootstrap='',
-  title='Turma do Resenhax', media, radmin } = {}) {
+  title='Waifu Eaters', media, radmin } = {}) {
   const local = !origin
   ensure(local ? host === '127.0.0.1' : /^https:\/\//.test(origin) && new URL(origin).origin === origin &&
     bootstrap.length >= 20, 'Use PUBLIC_ORIGIN em HTTPS sem barra final e BOOTSTRAP_CODE de pelo menos 20 caracteres.')
@@ -48,7 +49,22 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
   db.run("INSERT OR IGNORE INTO settings(key,value) VALUES('archive-id',?)",random(12))
   const archiveId=db.get("SELECT value FROM settings WHERE key='archive-id'").value
   let archiveRevision=random(8)
-  if(local)title=db.get("SELECT value FROM settings WHERE key='community-title'")?.value || title
+  const setting=key=>db.get('SELECT value FROM settings WHERE key=?',key)?.value
+  const saveSetting=(key,value)=>db.run(`INSERT INTO settings(key,value) VALUES(?,?)
+    ON CONFLICT(key) DO UPDATE SET value=excluded.value`,key,value)
+  title=setting('community-title') || (title==='Turma do Resenhax'?'Waifu Eaters':title)
+  const savedRoles=JSON.parse(setting('server-roles') || '{}')
+  const roles=roleTiers.map(tier=>({...tier,permissions:[],...savedRoles[tier.id]}))
+  const community=()=>({title,roles,cover:db.currentCover()})
+  function renameCommunity(value) {
+    const next=serverName(value)
+    if(next===title)return title
+    saveSetting('community-title',next)
+    title=next
+    archiveRevision=random(8)
+    hub.broadcast({type:'community',...community()})
+    return title
+  }
   const auth = accounts(db, { local, bootstrap })
   let vpn, changing=false, closing=false
   const guestAuth = local && radmin ? accounts(db,{local:false,bootstrap:''}) : null
@@ -138,7 +154,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       if (!post && path === '/api/state') return json({ ...account.info(), title, media:!!call,
         vpn:!!vpn, vpnAdmission:guest && !!vpn, canHost:!!(local && radmin && !guest && s && db.member(s.user).owner),
         ...(local && !guest && vpn && s && db.member(s.user).owner ? {address:vpn.address} : {}),
-        ...(s ? { me:s.user, members:db.members(), channels:db.channels(s.user), gallery:db.gallery() } : {}) })
+        ...(s ? { me:s.user, members:db.members(), channels:db.channels(s.user), gallery:db.gallery(), ...community() } : {}) })
       if(post && path==='/api/enter') {
         rate('entry:'+req.socket.remoteAddress,40)
         const user=await account.enter(await payload(req),res,s,local && !guest,guest && vpn ? admit : undefined)
@@ -151,6 +167,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       if (path === '/api/login' || path === '/api/register') return json({error:'Use a entrada por apelido.'},410)
       ensure(s, 'Entre de novo para continuar.', 401)
       const user = db.member(s.user)
+      const permit=permission=>canManage(db.member(user.id),roles,permission)
       if(!post && path==='/api/soundboard')return json(db.all('SELECT id,name,owner FROM soundboard ORDER BY id'))
       if(!post && path.startsWith('/api/soundboard/audio/')){
         const item=db.get('SELECT mime,bytes FROM soundboard WHERE id=?',number(path.split('/').at(-1)))
@@ -262,7 +279,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         return json({id})
       }
       if(path==='/api/soundboard/remove'){
-        ensure(db.run('DELETE FROM soundboard WHERE id=? AND (owner=? OR ?=1)',number(body.id),user.id,user.owner).changes,
+        ensure(db.run('DELETE FROM soundboard WHERE id=? AND (owner=? OR ?=1)',number(body.id),user.id,Number(permit('soundboard'))).changes,
           'Som indisponível para excluir.',404)
         return json({})
       }
@@ -328,15 +345,42 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         else if(vpn){vpn.stop();vpn=null;admissions.clear()}
         return json({enabled:!!vpn})
       }
+      if(path==='/api/community/name'){
+        ensure(permit('renameServer'),'Você não pode mudar o nome do servidor.',403)
+        return json({title:renameCommunity(body.name)})
+      }
+      if(path==='/api/roles/configure' || path==='/api/roles/assign'){
+        ensure(user.owner,'Só o proprietário pode administrar cargos.',403)
+        const role=roles.find(candidate=>candidate.id===body.role)
+        ensure(role,'Cargo inválido.')
+        if(path==='/api/roles/assign'){
+          const member=db.member(number(body.member))
+          ensure(member && !member.owner && member.username!=='resenhax-music-bot','Este membro não pode receber um cargo.',403)
+          db.run('UPDATE users SET role=? WHERE id=?',role.id,member.id)
+          const updated=db.member(member.id)
+          hub.broadcast({type:'member',user:updated})
+          return json(updated)
+        }
+        const name=field(body.name,2,32,'O cargo')
+        ensure(Array.isArray(body.permissions) && body.permissions.length<=Object.keys(permissions).length &&
+          body.permissions.every(permission=>typeof permission==='string' && Object.hasOwn(permissions,permission)),
+          'Permissões inválidas.')
+        const updated={id:role.id,name,permissions:[...new Set(body.permissions)]}
+        const entries=roles.map(candidate=>candidate===role?updated:candidate)
+        saveSetting('server-roles',JSON.stringify(Object.fromEntries(entries.map(candidate=>[candidate.id,candidate]))))
+        Object.assign(role,updated)
+        hub.broadcast({type:'community',...community()})
+        return json(updated)
+      }
       if (path === '/api/channel/remove') {
-        ensure(user.owner,'Só o administrador pode excluir canais.',403)
+        ensure(permit('deleteChannels'),'Você não pode excluir canais.',403)
         const id=number(body.id)
         const channel=db.get('SELECT id,kind FROM channels WHERE id=?',id)
         ensure(channel && channel.kind!=='direct','Canal não encontrado.',404)
-        ensure(id!==db.musicChannel,'O canal de música é fixo.',409)
+        ensure(id!==db.musicChannel && id!==db.erasChannel,'Este canal é fixo.',409)
         db.tx(()=>{
           if(channel.kind==='text') {
-            ensure(db.get("SELECT count(*) AS total FROM channels WHERE kind='text' AND id<>?",db.musicChannel).total>1,
+            ensure(db.get("SELECT count(*) AS total FROM channels WHERE kind='text' AND id NOT IN (?,?)",db.musicChannel,db.erasChannel).total>1,
               'Mantenha pelo menos um canal de texto.',409)
             db.run('DELETE FROM messages WHERE channel=?',id)
             db.run('DELETE FROM stickers WHERE slot IS NULL AND NOT EXISTS(SELECT 1 FROM message_stickers WHERE sticker=stickers.id)')
@@ -348,13 +392,13 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         return json({})
       }
       if (path === '/api/invite' || path === '/api/channel') {
-        ensure(user.owner, 'Só a pessoa que criou o servidor pode fazer isso.', 403)
+        ensure(permit(path==='/api/invite'?'invites':body.id===undefined?'createChannels':'renameChannels'), 'Você não tem permissão para esta ação.', 403)
         if (path === '/api/invite') {
           const invite = auth.invite()
           return json({ ...invite, ...(vpn ? {address:vpn.address} : {}) })
         }
         const editing=body.id===undefined?null:db.visibleChannel(user.id,number(body.id))
-        if(body.id!==undefined)ensure(editing && editing.kind!=='direct' && editing.id!==db.musicChannel,'Canal não encontrado.',404)
+        if(body.id!==undefined)ensure(editing && editing.kind!=='direct' && editing.id!==db.musicChannel && editing.id!==db.erasChannel,'Canal não encontrado.',404)
         const kind=editing?.kind ?? body.kind
         ensure(['text','voice'].includes(kind), 'Escolha o tipo de canal.')
         let label = field(body.name,2,26,'O canal').replace(/\s+/g,' ')
@@ -371,7 +415,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         return json({ id })
       }
       if (path === '/api/gallery' || path === '/api/gallery/remove') {
-        ensure(user.owner,'Só o administrador pode editar a galeria.',403)
+        ensure(permit('gallery'),'Você não pode editar a galeria.',403)
         rate('gallery:'+user.id,30)
         if (path === '/api/gallery') {
           const label = field(body.label,1,32,'O título')
@@ -444,12 +488,14 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         } catch(e) {if(e.status)throw e;ensure(false,'Não foi possível ler a imagem.')}
         const id=db.tx(()=>{
           db.textChannel(user.id,channel.id)
-          const id=db.run('INSERT INTO messages(author,channel,text,sent) VALUES(?,?,?,?)',user.id,channel.id,'Imagem',Date.now()).lastInsertRowid
+          const id=db.run('INSERT INTO messages(author,channel,text,sent) VALUES(?,?,?,?)',
+            user.id,channel.id,channel.id===db.erasChannel?'Capa da ERA':'Imagem',Date.now()).lastInsertRowid
           db.run('INSERT INTO message_images(message,mime,image) VALUES(?,?,?)',id,mime,decoded)
           return id
         })
         const message=db.message(id)
         hub.broadcast({type:'message',message,fresh:true})
+        if(channel.id===db.erasChannel)hub.broadcast({type:'community',...community()})
         return json(message)
       }
       if (path === '/api/poll/create') {
@@ -516,7 +562,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         ensure(msg,'Mensagem não encontrada.',404)
         const channel=path==='/api/delete'?db.visibleChannel(user.id,msg.channel):db.textChannel(user.id,msg.channel)
         if(path==='/api/pins') {
-          ensure(channel.kind==='direct' || user.owner,'Só o anfitrião pode fixar mensagens neste canal.',403)
+          ensure(channel.kind==='direct' || permit('pinMessages'),'Só o anfitrião pode fixar mensagens neste canal.',403)
           ensure(typeof body.pinned==='boolean','Informe se a mensagem deve ser fixada.')
           if(body.pinned) {
             ensure(db.get('SELECT COUNT(*) AS total FROM message_pins p JOIN messages m ON m.id=p.message WHERE m.channel=? AND p.message<>?',msg.channel,id).total<50,'O canal já tem 50 mensagens fixadas.',409)
@@ -528,7 +574,8 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
           const del = db.run('DELETE FROM reactions WHERE message=? AND user=? AND emoji=?',id,user.id,emoji)
           if (!del.changes) db.run('INSERT INTO reactions VALUES(?,?,?)',id,user.id,emoji)
         } else {
-          ensure(msg.author === user.id || (user.owner && channel.kind!=='direct' && path === '/api/delete'), 'Sem permissão.', 403)
+          if(channel.id===db.erasChannel)ensure(user.owner,'Só o proprietário pode editar as ERAs.',403)
+          ensure(msg.author === user.id || (permit('moderateMessages') && channel.kind!=='direct' && path === '/api/delete'), 'Sem permissão.', 403)
           if (path === '/api/delete') {
             db.tx(()=>{
               const sticker=db.get('SELECT sticker FROM message_stickers WHERE message=?',id)?.sticker
@@ -536,6 +583,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
               if(sticker) db.run('DELETE FROM stickers WHERE id=? AND slot IS NULL AND NOT EXISTS(SELECT 1 FROM message_stickers WHERE sticker=?)',sticker,sticker)
             })
             hub.broadcast({ type:'remove', id, channel:msg.channel })
+            if(msg.channel===db.erasChannel)hub.broadcast({type:'community',...community()})
             return json({})
           }
           ensure(!db.get('SELECT message FROM message_stickers WHERE message=?',id) && !db.get('SELECT message FROM polls WHERE message=?',id) && !db.get('SELECT message FROM message_images WHERE message=?',id) && !db.get('SELECT message FROM message_attachments WHERE message=?',id) && !db.get('SELECT message FROM message_voice_notes WHERE message=?',id),'Esta mensagem não pode ser editada.')
@@ -551,7 +599,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       json({ error:err.status ? err.message : 'O servidor não conseguiu concluir a ação.' }, err.status || 500)
     }
   })
-  const hub = realtime(http, db, validOrigin, session)
+  const hub = realtime(http, db, validOrigin, session, community)
   try {
     await new Promise((resolve,reject) => http.once('error',reject).listen(port,host,resolve))
     origin ||= 'http://127.0.0.1:' + http.address().port
@@ -563,13 +611,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
     return !!vpn
   }, rename(value) {
     ensure(local && !closing,'O nome só pode ser alterado no computador anfitrião.',403)
-    const next=serverName(value)
-    if(next===title)return title
-    db.run("INSERT INTO settings(key,value) VALUES('community-title',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",next)
-    title=next
-    archiveRevision=random(8)
-    hub.broadcast({type:'community',title})
-    return title
+    return renameCommunity(value)
   }, async close() {
     closing=true
     vpn?.stop()

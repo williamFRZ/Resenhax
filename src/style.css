@@ -699,8 +699,6 @@ dialog.picker { width: min(554px, 94vw); }
 
 .screen-options { display: grid; grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); gap: 10px; margin-bottom: 14px; }
 .screen-options .btn { min-height: 76px; flex-direction: column; }
-.stream-stats{position:relative}
-.stream-stats output{position:absolute;top:calc(100% + 5px);right:0;z-index:3;white-space:nowrap;padding:5px 8px;font-size:12px;border-radius:8px;background:#102233;color:#e9f8ff}
 .screen-thumb { aspect-ratio: 16/9; width: 100%; object-fit: contain; background: #06101b; border-radius: 6px; }
 .call-ptt.btn {
   display: flex; justify-content: flex-start; align-items: center; gap: 8px;
@@ -789,3 +787,10 @@ dialog .profile-noise input { width: 17px; height: 17px; margin: 0; flex: none; 
 
 label select { display: block; width: 100%; margin-top: 7px; height: 46px; padding: 0 14px; border: 1px solid var(--border); border-radius: 11px; background: var(--glass-input); color: var(--ink); font: inherit; }
 label select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.community-settings { width: min(540px, calc(100vw - 24px)); }
+.community-settings-tabs { margin-bottom: 16px; }
+.community-settings-tabs button[aria-pressed='true'] { background: var(--glass-active); border-color: var(--accent); }
+.role-permissions { display: grid; gap: 9px; padding: 10px 14px; border: 1px solid var(--border-water); border-radius: 12px; }
+.role-permissions label { display: flex; align-items: center; gap: 8px; }
+.role-permissions input { width: auto; }

@@ -1,5 +1,5 @@
 import React, { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
-import { Mic, MicOff, ArrowDown, ArrowUp, Headphones, HeadphoneOff, Video, VideoOff, PhoneOff, MonitorUp, ScreenShareOff, ChevronDown, AudioLines, Maximize2, Minimize2, LoaderCircle, Settings2, Volume1, Volume2, VolumeX, Activity } from 'lucide-react'
+import { Mic, MicOff, ArrowDown, ArrowUp, Headphones, HeadphoneOff, Video, VideoOff, PhoneOff, MonitorUp, ScreenShareOff, ChevronDown, AudioLines, Maximize2, Minimize2, LoaderCircle, Settings2, Volume1, Volume2, VolumeX } from 'lucide-react'
 import {Soundboard} from './Soundboard'
 import {ShortcutRecorder} from './ShortcutRecorder'
 import {AudioDeviceSettings,useAudioDevices} from './AudioDevices'
@@ -470,39 +470,6 @@ export function PeerAudio({call,id,name,compact=false}) {
   </div>
 }
 
-function StreamStats({track,own}) {
-  const [shown,setShown]=useState(false)
-  const [info,setInfo]=useState('')
-  useEffect(()=>{
-    if(!shown)return
-    let active=true, previous
-    async function sample() {
-      try {
-        const report=await track.getRTCStatsReport()
-        if(!active || !report)return
-        const candidates=[...report.values()].filter(metric=>metric.type===(own?'outbound-rtp':'inbound-rtp') &&
-          (metric.kind==='video' || metric.mediaType==='video') && metric.frameWidth)
-        const metric=candidates.sort((a,b)=>b.frameWidth-a.frameWidth)[0]
-        if(!metric){setInfo('Aguardando vídeo…');return}
-        const bytes=own?metric.bytesSent:metric.bytesReceived
-        const rate=previous?.id===metric.id && metric.timestamp>previous.timestamp && bytes>=previous.bytes
-          ?Math.round(8*(bytes-previous.bytes)/(metric.timestamp-previous.timestamp)):null
-        previous={id:metric.id,bytes,timestamp:metric.timestamp}
-        setInfo([metric.frameWidth+' × '+metric.frameHeight,metric.framesPerSecond && Math.round(metric.framesPerSecond)+' FPS',
-          rate===null?null:rate+' kb/s'].filter(Boolean).join(' · '))
-      } catch{if(active)setInfo('Dados indisponíveis')}
-    }
-    sample()
-    const timer=setInterval(sample,1500)
-    return ()=>{active=false;clearInterval(timer)}
-  },[track,own,shown])
-  return <div className="stream-stats">
-    <Icon label={shown?'Ocultar dados da transmissão':'Dados da transmissão'} aria-expanded={shown}
-      onClick={()=>setShown(value=>!value)}><Activity/></Icon>
-    {shown && <output>{info || 'Aguardando vídeo…'}</output>}
-  </div>
-}
-
 function CallSettings({call}) {
   const [active,setActive]=useState('audio')
   const tabs=[['audio','Áudio'],['shortcuts','Atalhos'],['effects','Efeitos de voz'],['stream','Transmissão']]
@@ -549,7 +516,7 @@ function CallSettings({call}) {
   </Modal>
 }
 
-export function CallPanel({call, people, visible, onShow}) {
+export function CallPanel({call, people, visible, onShow, canManageSounds=false}) {
   const { channel,room,leave,toggle,mic,deaf,pending,volumes,muted,settings,setSettings } = call
   const [ownPreview,setOwnPreview]=useState(false)
   useEffect(()=>{if(!call.screenInfo?.preview)setOwnPreview(false)},[call.screenInfo])
@@ -641,12 +608,11 @@ export function CallPanel({call, people, visible, onShow}) {
       </div> :
         active ? <Stream track={track} mirror={!sharing && peer === local}/> :
         <Avatar user={person} size={largeTiles?'clamp(52px, 32cqmin, 170px)':44}/>}
-      {ownShare && <div className="share-actions"><StreamStats track={track} own/>
-        {ownPreview && <Icon label={fullscreen===peer.identity?'Sair da tela cheia':'Tela cheia'}
-          onClick={e=>toggleFullscreen(e.currentTarget.closest('.tile'))}>{fullscreen===peer.identity?<Minimize2/>:<Maximize2/>}</Icon>}
+      {ownShare && ownPreview && <div className="share-actions">
+        <Icon label={fullscreen===peer.identity?'Sair da tela cheia':'Tela cheia'}
+          onClick={e=>toggleFullscreen(e.currentTarget.closest('.tile'))}>{fullscreen===peer.identity?<Minimize2/>:<Maximize2/>}</Icon>
       </div>}
       {sharing && !ownShare && <div className="share-actions">
-        <StreamStats track={track} own={false}/>
         <Icon label={fullscreen===peer.identity?'Sair da tela cheia':'Tela cheia'} onClick={e=>toggleFullscreen(e.currentTarget.closest('.tile'))}>{fullscreen===peer.identity?<Minimize2/>:<Maximize2/>}</Icon>
         {peer.getTrackPublication('screen_share_audio')?.track && <div className="share-mixer">
           <Icon label={screenMute[peer.identity]?'Ouvir tela':'Mutar tela'} onClick={()=>setScreenMute(v=>({...v,[peer.identity]:!v[peer.identity]}))}>{screenMute[peer.identity]?<VolumeX/>:<Volume2/>}</Icon>
@@ -709,7 +675,7 @@ export function CallPanel({call, people, visible, onShow}) {
         </div>:visible && <Icon disabled={pending} label="Compartilhar tela" onClick={()=>toggle('screen')}><MonitorUp/></Icon>}
       </>}
       {focused && visible && <button className="btn secondary" onClick={()=>changeFocus(null)}>Voltar à grade</button>}
-      {room && <Soundboard key={channel.id} room={channel.id} user={people[local.identity] || {id:Number(local.identity)}} silent={call.suspendingPlayback}
+      {room && <Soundboard key={channel.id} room={channel.id} canManageSounds={canManageSounds} user={people[local.identity] || {id:Number(local.identity)}} silent={call.suspendingPlayback}
         output={call.audio.output} report={call.report}/>}
       <Icon label="Configurações de áudio" onClick={()=>setSettings(true)}><Settings2/></Icon>
       <Icon label="Sair da chamada" className="hangup" onClick={leave}><PhoneOff/></Icon>

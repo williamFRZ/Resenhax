@@ -85,7 +85,8 @@
 .cover {
   height: 106px;
   background: linear-gradient(180deg, transparent 48%, rgba(5, 23, 41, 0.82) 100%),
-    url('/resenhax-aero-cover.jpg') center / cover no-repeat, #0a4261;
+    var(--community-cover, url('/resenhax-aero-cover.jpg')) center / cover no-repeat, #0a4261;
+  width: calc(100% - 6px); text-align: left;
   border-radius: 15px;
   display: flex;
   align-items: flex-end;

@@ -121,7 +121,7 @@ export function Login({state,refresh,theme,toggleTheme}) {
       let invite=String(form.get('invite') || '').trim()
       if(/^https?:\/\//i.test(invite)){
         const link=new URL(invite)
-        if(link.origin!==location.origin || link.pathname!=='/' || link.search)throw Error('Use um convite da Turma do Resenhax.')
+        if(link.origin!==location.origin || link.pathname!=='/' || link.search)throw Error('Use um convite deste servidor.')
         invite=new URLSearchParams(link.hash.slice(1)).get('convite') || ''
         if(!invite)throw Error('Cole o código ou o link completo do convite.')
       }

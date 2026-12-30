@@ -1,9 +1,8 @@
 ## Novidades
 
-- A aba **Participantes** recolhe o painel com um movimento para baixo e o abre com um movimento para cima. Ela fica visível nos dois estados.
-- A barra de volume fica dentro do cartão de cada participante, com ícones de microfone indicando os extremos.
-- O volume individual de cada pessoa é restaurado ao voltar à sala ou reabrir o Resenhax no mesmo dispositivo.
-
-## Atualização
-
-Quem está na v1.0.2 pode instalar pelo botão **Atualizar** do aplicativo. Para instalação manual, extraia o ZIP completo e abra **Resenhax.exe**.
+- **ERAs** guarda as capas do grupo. A última capa enviada aparece no banner da barra lateral. Todos os membros podem ver o histórico, e o proprietário publica as capas e mensagens.
+- **Waifu Eaters** é o nome padrão da comunidade. O nome pode ser alterado em **Configurações do servidor**.
+- O proprietário pode atribuir cargos aos membros, renomear os cargos e escolher quais permissões cada cargo recebe.
+- A barra de volume usa ícones de alto-falante e o painel de desempenho saiu do topo da transmissão.
+- O DJ foi desativado. O canal de música continua disponível para a turma, com seu histórico.
+- O pacote Windows ficou mais leve e a leitura do histórico do chat faz menos trabalho no servidor.

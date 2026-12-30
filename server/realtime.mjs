@@ -1,6 +1,6 @@
 import { WebSocketServer, WebSocket } from 'ws'
 
-export function realtime(http, db, validOrigin, session) {
+export function realtime(http, db, validOrigin, session, community) {
   const hub = new WebSocketServer({ noServer: true, maxPayload: 512, perMessageDeflate: false })
   const send = (client, payload) => {
     if (client.bufferedAmount > 1024 * 1024 || client.until <= Date.now()) return client.terminate()
@@ -67,7 +67,7 @@ export function realtime(http, db, validOrigin, session) {
           presence()
         }
       })
-      send(client, JSON.stringify({ type:'sync', members:db.members(), channels:db.channels(s.user), gallery:db.gallery() }))
+      send(client, JSON.stringify({ type:'sync', members:db.members(), channels:db.channels(s.user), gallery:db.gallery(), community:community() }))
       presence()
     })
   })

@@ -56,7 +56,7 @@ async function clipboardPng(id) {
     },'image/png'))
   } finally {bitmap.close()}
 }
-function Message({msg,me,person,people,answer,short,reply,report,onUser,channel}) {
+function Message({msg,me,person,people,answer,short,reply,report,onUser,channel,permit}) {
   const [mode,setMode] = useState(null)
   const [draft,write] = useState(msg.text)
   const mine = me.id === msg.author
@@ -100,15 +100,15 @@ function Message({msg,me,person,people,answer,short,reply,report,onUser,channel}
             onClick={()=>change('react',{emoji})}>{emoji} <small>{rows.length}</small></button>)}</div>}
       </div>
     </div>
-    {mode!=='edit' && (!channel.direct || !!channel.writable || mine) && <div className="tools">
+    {mode!=='edit' && (!channel.eras || me.owner) && (!channel.direct || !!channel.writable || mine) && <div className="tools">
       {msg.image && <Icon label="Copiar imagem" onClick={copyImage}><Copy/></Icon>}
       <>{msg.sticker && <Icon label="Salvar figurinha" onClick={async()=>{try{await api('stickers/copy',{id:msg.sticker});report('Figurinha salva.')}catch(e){report(e.message)}}}><Sticker/></Icon>}</>{(!channel.direct || !!channel.writable) && <>
         <Icon label="Reagir" onClick={()=>setMode('react')}><SmilePlus/></Icon>
         <Icon label="Responder" onClick={()=>reply(msg)}><Reply/></Icon>
-        {(channel.direct || me.owner) && <Icon label={msg.pinned?'Desafixar':'Fixar mensagem'} onClick={()=>change('pins',{pinned:!msg.pinned})}><Pin/></Icon>}
+        {(channel.direct || permit('pinMessages')) && <Icon label={msg.pinned?'Desafixar':'Fixar mensagem'} onClick={()=>change('pins',{pinned:!msg.pinned})}><Pin/></Icon>}
       </>}
       {(!channel.direct || !!channel.writable) && mine && !msg.sticker && !msg.image && !msg.poll && !msg.attachment && !msg.voiceNote && <Icon label="Editar" onClick={()=>{write(msg.text);setMode('edit')}}><Pencil/></Icon>}
-      {(mine || (!channel.direct && !!me.owner)) && <Icon label="Excluir" className="danger" onClick={()=>setMode('delete')}><Trash2/></Icon>}
+      {(mine || (!channel.direct && permit('moderateMessages'))) && <Icon label="Excluir" className="danger" onClick={()=>setMode('delete')}><Trash2/></Icon>}
     </div>}
     {mode==='react' && <Suspense fallback={null}><EmojiPicker title="Reagir à mensagem" close={close} choose={emoji=>change('react',{emoji})}/></Suspense>}
     {mode==='delete' && <Modal title="Excluir mensagem?" close={close}>
@@ -119,12 +119,15 @@ function Message({msg,me,person,people,answer,short,reply,report,onUser,channel}
   </article>
 }
 
-function Welcome({channel, me, invite, firstVoice, call, openCall}) {
+function Welcome({channel, me, invite, firstVoice, call, openCall, permit}) {
+  if(channel.eras)return <div className="welcome"><h2>ERAs</h2>
+    <p>{me.owner?'Envie uma capa para atualizar o banner do grupo.':'As capas da turma aparecem aqui.'}</p>
+  </div>
   return <div className="welcome">
     <h2>{channel.direct?'Conversa com '+channel.name:'Boas-vindas ao #'+channel.name+'!'}</h2>
     <p>{channel.direct?'Aqui começa a conversa privada.':'Escreva a primeira mensagem ou entre em uma sala de voz.'}</p>
     {!channel.direct && <div className="welcome-actions">
-      {!!me.owner && <button className="btn primary" onClick={invite}><UserRoundPlus/>Convidar amigos</button>}
+      {permit('invites') && <button className="btn primary" onClick={invite}><UserRoundPlus/>Convidar amigos</button>}
       {!call.channel && firstVoice && <button className="btn secondary" onClick={()=>openCall(firstVoice)}><Volume2/>Entrar na {firstVoice.name}</button>}
     </div>}
   </div>
@@ -168,7 +171,7 @@ function ComposerDrawer({actions}) {
   </div>
 }
 
-export function Chat({channel, me, people, search, reset, online, send, receive, report, onUser, ...opts}) {
+export function Chat({channel, me, people, search, reset, online, send, receive, report, onUser, permit, ...opts}) {
   const [messages,show] = useState([])
   const [loading,wait] = useState(true)
   const [more,loadMore] = useState(false)
@@ -190,7 +193,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
   const [dragging,setDragging]=useState(false)
   const dragDepth=useRef(0)
   const [mention,setMention]=useState(null)
-  const canWrite=!channel.direct || !!channel.writable
+  const canWrite=channel.eras ? !!me.owner : !channel.direct || !!channel.writable
   const mentionChoices=mention && Object.values(people)
     .filter(person=>person.id!==me.id && person.username!=='resenhax-music-bot' &&
       (!channel.direct || person.id===channel.peer) &&
@@ -322,6 +325,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
   }
   function stageFile(file,kind) {
     if(!file || busy || !online || !canWrite)return
+    if(channel.eras && kind!=='image'){report('Escolha uma imagem para a capa.');return}
     const image=kind==='image'
     if(image && !validImage(file))return
     if(!image && (!file.size || file.size>maxAttachmentBytes || !validAttachmentName(file.name))){
@@ -403,7 +407,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
       const file=event.dataTransfer.files[0]
       stageFile(file,file.type.startsWith('image/')?'image':'document')
     }}>
-    {dragging && <div className="chat-drop" role="status">Solte a imagem ou documento para revisar</div>}
+    {dragging && <div className="chat-drop" role="status">{channel.eras?'Solte a capa para revisar':'Solte a imagem ou documento para revisar'}</div>}
     <div className="chat-actions"><button type="button" className="btn secondary" onClick={()=>showPins(true)}><Pin/>Fixadas</button></div>
     {pinList && <Modal title="Mensagens fixadas" close={()=>showPins(false)} cls="friends-dialog">
       {pins.length===0 && <p className="quiet">Nenhuma mensagem fixada.</p>}
@@ -414,7 +418,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
           message.sticker?<img className="chat-sticker" src={'/api/stickers/'+message.sticker} alt="Figurinha fixada"/>:
           message.attachment?<a href={'/api/attachments/'+message.id} download={message.attachment.name}>{message.attachment.name}</a>:
           <div className="msg-text">{textParts(message.text)}</div>}
-        {canWrite && (channel.direct || me.owner) && <button className="btn secondary" onClick={async()=>{
+        {canWrite && (channel.direct || permit('pinMessages')) && <button className="btn secondary" onClick={async()=>{
           try{await api('pins',{id:message.id,pinned:false});refreshPins(v=>v+1)}catch(e){report(e.message)}
         }}>Desafixar</button>}
       </li>)}</ul>
@@ -422,7 +426,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
     {q && <div className="filter">Busca em {channel.direct?channel.name:'#'+channel.name}<button onClick={reset}>Limpar busca <X/></button></div>}
     <div className="scroller" ref={scroller} onScroll={e=>{const n=e.target;if(n.scrollHeight-n.scrollTop-n.clientHeight<60)newBelow(false)}}>
       {loading ? <p className="quiet">Carregando…</p> : !messages.length ?
-        (q?<p className="quiet">Nenhuma mensagem encontrada.</p>:<Welcome channel={channel} me={me} {...opts}/>) :
+        (q?<p className="quiet">Nenhuma mensagem encontrada.</p>:<Welcome channel={channel} me={me} permit={permit} {...opts}/>) :
         <div className="history">
           {more && <button className="older" onClick={older}>Carregar anteriores</button>}
           {messages.map((m,i)=>{
@@ -430,7 +434,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
             const date=!prev || dateKey(prev.sent)!==dateKey(m.sent)
             return <React.Fragment key={m.id}>
               {date && <div className="date">{dateLabel(m.sent)}</div>}
-              <Message msg={m} me={me} channel={channel} people={people} person={people[m.author]} answer={byId[m.reply]} report={report}
+              <Message msg={m} me={me} channel={channel} permit={permit} people={people} person={people[m.author]} answer={byId[m.reply]} report={report}
                 short={!q && !date && !m.reply && prev.author===m.author && m.sent-prev.sent<180000}
                 reply={m=>{reply(m);reset();area.current?.focus()}} onUser={onUser}/>
             </React.Fragment>
@@ -438,7 +442,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
         </div>}
     </div>
     {below && <button className="jump" onClick={last}>Novas mensagens <ChevronDown/></button>}
-    {!q && !canWrite && <p className="quiet">Conversa disponível para leitura. Uma amizade ativa permite enviar novas mensagens.</p>}
+    {!q && !canWrite && <p className="quiet">{channel.eras?'Só o proprietário publica nas ERAs.':'Conversa disponível para leitura. Uma amizade ativa permite enviar novas mensagens.'}</p>}
     {!q && canWrite && <div className="write">
       {attachment && <div className="paste-preview" role="group" aria-label="Confirmar anexo">
         {preview?<img src={preview} alt="Prévia da imagem"/>:attachment.kind==='document' && <FileText aria-hidden="true"/>}
@@ -453,14 +457,15 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
           onMouseDown={e=>e.preventDefault()} onClick={()=>insertMention(person)}><Avatar user={person} size={22}/>{person.name}</button>)}
       </div>}
       <form className="composer" onSubmit={submit}>
-        <ComposerDrawer actions={[
+        {channel.eras ? <button type="button" className="btn secondary" disabled={!online || busy}
+          onClick={()=>chooseFile('image')}><ImagePlus/>Enviar capa</button> : <ComposerDrawer actions={[
           {label:'Inserir emoji',icon:Smile,action:()=>pick(true)},
           {label:'Enviar mídia',icon:ImagePlus,action:()=>chooseFile('image'),disabled:!online || busy},
           {label:'Criar enquete',icon:ChartColumn,action:()=>{setPollError('');showPoll(true)},disabled:!online || busy},
           {label:'Gravar áudio',icon:Mic,action:()=>showVoiceNote(true),disabled:!online || busy},
           {label:'Enviar documento',icon:FileText,action:()=>chooseFile('document'),disabled:!online || busy},
           {label:'Figurinhas',icon:Sticker,action:()=>showStickers(true)}
-        ]}/>
+        ]}/>}
         <input ref={upload} className="sticker-file" type="file" aria-label="Arquivo da mensagem" tabIndex={-1} onChange={e=>{
           const file=e.target.files?.[0]
           e.target.value=''
