@@ -2,6 +2,7 @@ import React,{useEffect,useState} from 'react'
 import {ArrowDownToLine,Sparkles} from 'lucide-react'
 import {Icon,Modal} from './common'
 import {messageTokens} from './message-text'
+import updateHistory from './update-history.md?raw'
 
 function NotesText({text}) {
   const blocks=[]
@@ -50,24 +51,26 @@ export function UpdateButton() {
   }
   return <>
     <button className={'btn secondary update-notes-button'+(available?' has-news':'')} type="button"
-      onClick={()=>setNotesView(available?'next':'installed')}>
+      onClick={()=>setNotesView('history')}>
       <Sparkles aria-hidden="true"/>O que há de novo?
     </button>
     <Icon className={available?'update-available':''} disabled={!available || busy} label={labels[state.phase]} onClick={install}>
       <ArrowDownToLine/>{available && <span>Atualizar</span>}{state.phase==='downloading' && <span>{state.progress}%</span>}
     </Icon>
     {notesView && <Modal title="O que há de novo?" close={()=>setNotesView('')} cls="update-notes">
-      {state.availableNotes && <div className="update-notes-nav" role="group" aria-label="Notas por versão">
+      <div className="update-notes-nav" role="group" aria-label="Notas por versão">
+        <button className="btn secondary" type="button" aria-pressed={notesView==='history'}
+          onClick={()=>setNotesView('history')}>Últimas 5 versões</button>
         <button className="btn secondary" type="button" aria-pressed={notesView==='installed'}
           onClick={()=>setNotesView('installed')}>Instalada</button>
-        <button className="btn secondary" type="button" aria-pressed={notesView==='next'}
-          onClick={()=>setNotesView('next')}>Disponível</button>
-      </div>}
-      <p className="update-notes-version">Versão {release.version}</p>
-      <div className="update-notes-body">
-        {release.text ? <NotesText text={release.text}/> : <p>Esta versão ainda não tem notas disponíveis.</p>}
+        {state.availableNotes && <button className="btn secondary" type="button" aria-pressed={notesView==='next'}
+          onClick={()=>setNotesView('next')}>Disponível</button>}
       </div>
-      {release.url && <a className="btn secondary" href={release.url} target="_blank" rel="noopener noreferrer">Ver release no GitHub</a>}
+      {notesView!=='history' && <p className="update-notes-version">Versão {release.version}</p>}
+      <div className="update-notes-body">
+        {notesView==='history' ? <NotesText text={updateHistory}/> : release.text ? <NotesText text={release.text}/> : <p>Esta versão ainda não tem notas disponíveis.</p>}
+      </div>
+      {notesView!=='history' && release.url && <a className="btn secondary" href={release.url} target="_blank" rel="noopener noreferrer">Ver release no GitHub</a>}
       {available && notesView==='next' && <button className="btn primary" type="button" disabled={busy}
         onClick={()=>{setNotesView('');install()}}>Atualizar agora</button>}
     </Modal>}

@@ -85,8 +85,8 @@
 .cover-carousel { position: relative; margin: 0 3px 20px; }
 .cover {
   aspect-ratio: 1;
-  background: linear-gradient(180deg, transparent 48%, rgba(5, 23, 41, 0.82) 100%),
-    var(--community-cover, url('/resenhax-aero-cover.jpg')) center / cover no-repeat, #0a4261;
+  --cover-image: var(--community-cover, url('/resenhax-aero-cover.jpg'));
+  background: #0a4261;
   width: 100%; text-align: left;
   border-radius: 15px;
   display: flex;
@@ -114,12 +114,20 @@
 @media (hover: none) {
   .cover-arrow span { opacity: 1; }
 }
-.cover::after {
+.cover::before, .cover::after {
   content: '';
   position: absolute;
-  inset: 0 0 54% 0;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, transparent 100%);
+  inset: 0;
   pointer-events: none;
+}
+.cover::before {
+  background: var(--cover-image) center / cover no-repeat;
+  filter: blur(18px) brightness(.62);
+  transform: scale(1.18);
+}
+.cover::after {
+  background: linear-gradient(180deg, transparent 62%, rgba(5, 23, 41, .82) 100%),
+    var(--cover-image) center / contain no-repeat;
 }
 .cover b {
   color: #fff;

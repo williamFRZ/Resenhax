@@ -187,7 +187,7 @@ function Room({state,refresh,theme,toggleTheme}) {
   const invite=()=>open('invite')
   function profileButton(user,active) {
     const voice = channels.find(c=>c.id===status[user.id]?.voice)
-    const tag=roleName(user,community.roles)
+    const tag=user.owner?'Gigachad':roleName(user,community.roles)
     return <button key={user.id} className={'person ' + (active?'':'offline')} onClick={()=>onUser(user)}>
       <Avatar user={user} size={36} online={active}/>
       <span className="names"><b>{user.name}{!!user.owner && <Crown/>}</b>
