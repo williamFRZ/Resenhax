@@ -1,5 +1,5 @@
 ## Novidades
 
-- **O que há de novo?** abre nas mudanças da versão disponível ou instalada. Os botões ficam lado a lado, com **Últimas 5 versões** à direita.
-- O cartão do participante fica vermelho suave quando o microfone está mutado, nos temas claro e escuro.
-- No tema claro, o cartão com microfone ativo ganhou um degradê azul-claro.
+- A capa do grupo fica fixa acima da lista de canais. **Amigos** aparece logo abaixo de **ERAs**. A barra lateral não alterna mais para a imagem dos peixes.
+- **Configurações** mantém o tamanho ao trocar de aba. Se a tela for pequena, o conteúdo rola dentro da janela.
+- As abas e subabas ganharam ícones, destaque em vidro e um efeito suave de gaveta ao trocar de seção. O efeito respeita a preferência de movimento reduzido.

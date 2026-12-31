@@ -782,12 +782,18 @@ dialog .profile-noise { display: flex; flex-direction: row; align-items: center;
 label select { display: block; width: 100%; margin-top: 7px; height: 46px; padding: 0 14px; border: 1px solid var(--border); border-radius: 11px; background: var(--glass-input); color: var(--ink); font: inherit; }
 label select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-dialog.profile-settings { width: min(800px, calc(100vw - 24px)); }
-.profile-settings-layout { display: grid; grid-template-columns: minmax(85px, 108px) minmax(0, 1fr); gap: 14px; }
+dialog.profile-settings {
+  width: min(800px, calc(100vw - 24px));
+  height: min(600px, calc(100dvh - 24px));
+  overflow: hidden;
+}
+.profile-settings > section { height: 100%; display: flex; flex-direction: column; }
+.profile-settings .modal-header { flex: none; }
+.profile-settings-layout { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(85px, 108px) minmax(0, 1fr); gap: 14px; }
 .profile-settings-nav { display: grid; align-content: start; gap: 7px; padding-right: 10px; border-right: 1px solid var(--border); }
 .profile-settings-nav .btn { justify-content: flex-start; padding-inline: 9px; }
 .profile-settings-nav .btn[aria-pressed='true'] { background: var(--glass-active); border-color: var(--accent); }
-.profile-settings-content { min-width: 0; }
+.profile-settings-content { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 @media (max-width: 640px) {
   .profile-settings .call-settings-layout, .profile-settings .community-settings-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .profile-settings .call-settings-nav, .profile-settings .community-settings-nav {
@@ -805,6 +811,45 @@ dialog.profile-settings { width: min(800px, calc(100vw - 24px)); }
 .community-settings-nav { display: grid; align-content: start; gap: 7px; padding-right: 10px; border-right: 1px solid var(--border); }
 .community-settings-nav .btn { justify-content: flex-start; padding-inline: 9px; }
 .community-settings-content { min-width: 0; }
+
+:is(.profile-settings-nav, .call-settings-nav, .community-settings-nav) .btn {
+  position: relative; gap: 8px; min-height: 39px;
+  border-color: transparent; border-radius: 9px; box-shadow: none;
+  background: transparent; color: var(--muted);
+}
+:is(.profile-settings-nav, .call-settings-nav, .community-settings-nav) .btn svg {
+  width: 15px; height: 15px; flex: none;
+}
+:is(.profile-settings-nav, .call-settings-nav, .community-settings-nav) .btn:hover {
+  background: var(--glass-hover); color: var(--ink);
+}
+:is(.profile-settings-nav, .call-settings-nav, .community-settings-nav) .btn:is([aria-pressed='true'], [aria-selected='true']) {
+  background: linear-gradient(135deg, var(--accent-soft), transparent), var(--glass-active);
+  border-color: var(--border-water); color: var(--ink);
+  box-shadow: inset 0 1px 0 var(--bevel-top);
+}
+:is(.profile-settings-nav, .call-settings-nav, .community-settings-nav) .btn:is([aria-pressed='true'], [aria-selected='true'])::before {
+  content: ''; position: absolute; left: 0; inset-block: 9px;
+  width: 3px; border-radius: 3px; background: var(--accent);
+}
+:is(.profile-settings-nav, .call-settings-nav, .community-settings-nav) .btn:is([aria-pressed='true'], [aria-selected='true']) svg {
+  color: var(--accent-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.profile-settings-nav, .call-settings-nav, .community-settings-nav) .btn {
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+  }
+  .profile-settings-content > section:not([hidden]),
+  .profile-settings :is(.call-settings-nav, .community-settings-nav),
+  .call-settings-content > section:not([hidden]),
+  .community-settings-content {
+    animation: settings-drawer-in 220ms cubic-bezier(.2,.65,.25,1) both;
+  }
+}
+@keyframes settings-drawer-in {
+  from { opacity: .55; transform: translateX(-10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
 .community-role-actions { flex-wrap: wrap; gap: 8px; }
 .community-roster { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .community-roster li {

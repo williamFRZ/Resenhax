@@ -1,3 +1,9 @@
+## v1.0.9
+
+- A capa do grupo fica fixa acima da lista de canais. **Amigos** aparece logo abaixo de **ERAs**. A barra lateral não alterna mais para a imagem dos peixes.
+- **Configurações** mantém o tamanho ao trocar de aba. Se a tela for pequena, o conteúdo rola dentro da janela.
+- As abas e subabas ganharam ícones, destaque em vidro e um efeito suave de gaveta ao trocar de seção. O efeito respeita a preferência de movimento reduzido.
+
 ## v1.0.8
 
 - **O que há de novo?** abre nas mudanças da versão disponível ou instalada. Os botões ficam lado a lado, com **Últimas 5 versões** à direita.
@@ -22,10 +28,3 @@
 - Banner 1:1 com carrossel entre a capa do grupo e os peixes Frutiger Aero, com a escolha salva no aparelho.
 - Configurações do servidor com navegação vertical, seletor de cargo por membro e tags salvas no painel lateral. Dá para criar ou remover cargos e deixar um membro sem cargo.
 - Caixas de seleção padronizadas em todo o app.
-
-## v1.0.4
-
-- Canal **ERAs** com histórico das capas do grupo e publicação reservada ao proprietário.
-- **Waifu Eaters** virou o nome padrão da comunidade e pode ser alterado nas configurações.
-- Cargos personalizáveis com permissões para delegar tarefas do servidor.
-- Ícones de alto-falante nos controles de volume e remoção do painel de desempenho da transmissão.

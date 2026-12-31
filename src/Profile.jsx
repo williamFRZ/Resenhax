@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react'
-import { Camera, LogOut, Check } from 'lucide-react'
+import { Camera, LogOut, Check, UserRound, SlidersHorizontal, Server } from 'lucide-react'
 import { api, Avatar, Brand, Modal, ThemeToggle } from './common'
 import {UpdateButton} from './UpdateButton'
 import {GeneralSettings} from './Call'
@@ -82,8 +82,8 @@ export function Profile({ user, call, close, updated, logout, report, serverSett
   return <Modal title="Configurações" close={close} cls="profile-settings">
     <div className="profile-settings-layout">
       <nav className="profile-settings-nav" aria-label="Seções das configurações">
-        {[["profile","Perfil"],["general","Geral"],...(serverSettings?[["server","Servidor"]]:[])].map(([id,label])=>
-          <button key={id} type="button" className="btn secondary" aria-pressed={section===id} onClick={()=>setSection(id)}>{label}</button>)}
+        {[['profile','Perfil',UserRound],['general','Geral',SlidersHorizontal],...(serverSettings?[['server','Servidor',Server]]:[])].map(([id,label,Symbol])=>
+          <button key={id} type="button" className="btn secondary" aria-pressed={section===id} onClick={()=>setSection(id)}><Symbol aria-hidden="true"/>{label}</button>)}
       </nav>
       <div className="profile-settings-content">
         <section hidden={section!=='profile'} aria-label="Meu perfil">

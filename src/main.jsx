@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Users, UserRoundPlus, Plus, Volume2, MicOff, Hash, X, Copy, Check, Crown,
-  Search, Menu, WifiOff, Monitor, AppWindow, Trash2, MessageCircle, Pencil, ImageIcon, Settings, ChevronLeft, ChevronRight } from 'lucide-react'
+  Search, Menu, WifiOff, Monitor, AppWindow, Trash2, MessageCircle, Pencil, ImageIcon, Settings } from 'lucide-react'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/plus-jakarta-sans'
 import './style.css'
@@ -68,7 +68,6 @@ function NewChannel({kind,close,change,existing}) {
 function Room({state,refresh,theme,toggleTheme}) {
   const [members,setMembers]=useState(state.members)
   const [community,setCommunity]=useState(()=>({title:state.title,cover:state.cover,roles:state.roles ?? []}))
-  const [coverChoice,setCoverChoice]=useState(()=>localStorage.getItem('resenhax-cover-choice') || 'group')
   const [channels,setChannels]=useState(state.channels)
   const [current,choose]=useState(()=>channels.find(channel=>channel.kind==='text').id)
   const [peers,presence]=useState([])
@@ -198,16 +197,21 @@ function Room({state,refresh,theme,toggleTheme}) {
     </button>
   }
   const details=people[detail]
-  const showGroupCover=!!community.cover && coverChoice==='group'
-  function changeCover(){
-    const next=showGroupCover?'aero':'group'
-    localStorage.setItem('resenhax-cover-choice',next)
-    setCoverChoice(next)
-  }
   return <main className={'app ' + (roster && !viewingCall?'has-roster ':'') + (nav?'has-nav':'')}>
     <button className="scrim" onClick={()=>{showNav(false);showRoster(false)}} aria-label="Fechar painel"/>
     <aside className="sidebar">
       <div className="side-head"><Brand/></div>
+      <div className="sidebar-fixed">
+        <button type="button" className="cover" disabled={!eras} onClick={()=>change(eras.id)}
+          aria-label={eras?'Abrir ERAs de '+community.title:community.title}
+          style={community.cover?{'--community-cover':'url("/api/images/'+community.cover+'")'}:undefined}>
+          <b title={community.title}>{community.title}</b>
+        </button>
+        {eras && <button type="button" className={'channel '+(!viewingCall && current===eras.id?'active':'')}
+          onClick={()=>change(eras.id)}><ImageIcon/><span>ERAs</span>{unread.includes(eras.id) && <i/>}</button>}
+        <button className="channel friends-button" onClick={()=>open('friends')}><Users/><span>Amigos</span>
+          {incoming>0 && <small>{incoming}</small>}</button>
+      </div>
       <div className="nav-scroll" onWheel={event=>{
         const box=event.currentTarget
         const bottom=box.scrollHeight-box.clientHeight
@@ -218,20 +222,6 @@ function Room({state,refresh,theme,toggleTheme}) {
           [{transform:'translateY(0)'},{transform:'translateY('+direction*9+'px)',offset:.34},{transform:'translateY(0)'}],
           {duration:300,easing:'cubic-bezier(.22,.65,.35,1)'})
       }}><div ref={sidebarScroll}>
-        <div className="cover-carousel">
-          <button type="button" className="cover" disabled={!eras} onClick={()=>change(eras.id)}
-            aria-label={'Abrir ERAs de '+community.title}
-            style={showGroupCover?{'--community-cover':'url("/api/images/'+community.cover+'")'}:undefined}>
-            <b title={community.title}>{community.title}</b>
-          </button>
-          {community.cover && <button type="button" className={'cover-arrow '+(showGroupCover?'cover-arrow-right':'cover-arrow-left')}
-            aria-label={showGroupCover?'Mostrar os peixes':'Mostrar a capa do grupo'}
-            title={showGroupCover?'Mostrar os peixes':'Mostrar a capa do grupo'} onClick={changeCover}>
-            <span>{showGroupCover?<ChevronRight/>:<ChevronLeft/>}</span>
-          </button>}
-        </div>
-        {eras && <button type="button" className={'channel '+(!viewingCall && current===eras.id?'active':'')}
-          onClick={()=>change(eras.id)}><ImageIcon/><span>ERAs</span>{unread.includes(eras.id) && <i/>}</button>}
         {['text','voice'].map(kind=><div className="block" key={kind}>
           <div className="heading">{kind==='text'?'Canais de texto':'Salas de voz'}{permit('createChannels') && <Icon label={kind==='text'?'Novo canal de texto':'Nova sala de voz'} onClick={()=>open(kind)}><Plus/></Icon>}</div>
           {channels.filter(c=>c.kind===kind && !c.direct && !c.eras).map(c=>{
@@ -259,16 +249,14 @@ function Room({state,refresh,theme,toggleTheme}) {
             </React.Fragment>
           })}
         </div>)}
-        <div className="block">
-          <button className="channel friends-button" onClick={()=>open('friends')}><Users/><span>Amigos</span>
-            {incoming>0 && <small>{incoming}</small>}</button>
-          {channels.some(c=>c.direct) && <div className="heading">Conversas diretas</div>}
+        {channels.some(c=>c.direct) && <div className="block">
+          <div className="heading">Conversas diretas</div>
           {channels.filter(c=>c.direct).map(c=><button key={c.id} className={'channel direct-channel '+(!viewingCall && current===c.id?'active':'')}
             onClick={()=>change(c.id)}><Avatar user={people[c.peer]} size={22} online={!!status[c.peer]}/>
             <span>{people[c.peer]?.name || c.name}</span>
             {mentions.includes(c.id)?<small className="mention-mark" aria-label="Você foi mencionado">@</small>:unread.includes(c.id) && <i/>}
           </button>)}
-        </div>
+        </div>}
       </div></div>
       {permit('invites') && <button className="invite btn secondary" onClick={invite}><UserRoundPlus/>
         Convidar amigos</button>}

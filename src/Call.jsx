@@ -1,5 +1,5 @@
 import React, { useEffect, useEffectEvent, useLayoutEffect, useId, useRef, useState } from 'react'
-import { Mic, MicOff, ArrowDown, ArrowUp, Headphones, HeadphoneOff, Video, VideoOff, PhoneOff, MonitorUp, ScreenShareOff, ChevronDown, AudioLines, Maximize2, Minimize2, LoaderCircle, Settings2, Volume1, Volume2, VolumeX } from 'lucide-react'
+import { Mic, MicOff, ArrowDown, ArrowUp, Headphones, HeadphoneOff, Video, VideoOff, PhoneOff, MonitorUp, ScreenShareOff, ChevronDown, AudioLines, Maximize2, Minimize2, LoaderCircle, Settings2, Keyboard, WandSparkles, Bell, Volume1, Volume2, VolumeX } from 'lucide-react'
 import {Soundboard} from './Soundboard'
 import {SoundSettings} from './SoundSettings'
 import {ShortcutRecorder} from './ShortcutRecorder'
@@ -507,10 +507,10 @@ function ShareQualityFields({call}) {
 export function GeneralSettings({call}) {
   const idPrefix=useId()
   const [active,setActive]=useState('audio')
-  const tabs=[['audio','Áudio'],['shortcuts','Atalhos'],['effects','Efeitos de voz'],['stream','Transmissão'],['sounds','Sons']]
+  const tabs=[['audio','Áudio',Headphones],['shortcuts','Atalhos',Keyboard],['effects','Efeitos de voz',WandSparkles],['stream','Transmissão',MonitorUp],['sounds','Sons',Bell]]
   return <div className="call-settings-layout">
       <div className="call-settings-nav" role="tablist" aria-label="Configurações da chamada" aria-orientation="vertical">
-        {tabs.map(([id,label],index)=><button type="button" role="tab" className="btn secondary"
+        {tabs.map(([id,label,Symbol],index)=><button type="button" role="tab" className="btn secondary"
           key={id} id={idPrefix+'-tab-'+id} aria-selected={active===id} aria-controls={idPrefix+'-panel-'+id}
           tabIndex={active===id?0:-1} onClick={()=>setActive(id)} onKeyDown={event=>{
             const offsets={ArrowUp:-1,ArrowDown:1,ArrowLeft:-1,ArrowRight:1}
@@ -519,7 +519,7 @@ export function GeneralSettings({call}) {
             event.preventDefault()
             setActive(target)
             document.getElementById(idPrefix+'-tab-'+target)?.focus()
-          }}>{label}</button>)}
+          }}><Symbol aria-hidden="true"/>{label}</button>)}
       </div>
       <div className="call-settings-content">
         <section role="tabpanel" id={idPrefix+'-panel-audio'} aria-labelledby={idPrefix+'-tab-audio'} hidden={active!=='audio'}>

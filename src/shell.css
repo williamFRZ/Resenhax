@@ -80,15 +80,15 @@
 }
 
 .nav-scroll, .inside { flex: 1; overflow: auto; min-height: 0; }
-.nav-scroll { padding: 14px 13px 24px; scrollbar-width: none; overscroll-behavior-y: contain; }
+.nav-scroll { padding: 0 13px 24px; scrollbar-width: none; overscroll-behavior-y: contain; }
 .nav-scroll::-webkit-scrollbar { display: none; }
 
-.cover-carousel { position: relative; margin: 0 3px 20px; }
+.sidebar-fixed { flex: none; padding: 12px 13px 0; }
 .cover {
   aspect-ratio: 1;
-  --cover-image: var(--community-cover, url('/resenhax-aero-cover.jpg'));
-  background: #0a4261;
-  width: 100%; text-align: left;
+  --cover-image: var(--community-cover, none);
+  background: linear-gradient(180deg, #1a597e, #092f47);
+  width: min(100%, 28dvh); margin: 0 auto 9px; text-align: left;
   border-radius: 15px;
   display: flex;
   align-items: flex-end;
@@ -97,23 +97,6 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 8px 20px var(--shadow-panel);
   position: relative;
   overflow: hidden;
-}
-.cover-arrow {
-  position: absolute; z-index: 2; top: 50%; transform: translateY(-50%);
-  display: grid; place-items: center; width: 42px; height: 56px;
-  padding: 0; border: 0; background: transparent; color: #fff; cursor: pointer;
-}
-.cover-arrow-left { left: 0; }
-.cover-arrow-right { right: 0; }
-.cover-arrow span {
-  display: grid; place-items: center; width: 30px; height: 30px;
-  border-radius: 50%; border: 1px solid #d9f7ff99; background: #0a365bdb;
-  opacity: 0; transition: opacity 150ms ease;
-}
-.cover-arrow svg { width: 18px; height: 18px; }
-.cover-arrow:hover span, .cover-arrow:focus-visible span { opacity: 1; }
-@media (hover: none) {
-  .cover-arrow span { opacity: 1; }
 }
 .cover::before, .cover::after {
   content: '';
@@ -324,7 +307,6 @@
   .finder { width: 112px; }
 }
 @media(max-height: 660px) {
-  .cover-carousel { margin-bottom: 14px; }
   .block + .block { margin-top: 14px; }
   .nav-scroll { padding-bottom: 8px; }
   .channel { height: 36px; }

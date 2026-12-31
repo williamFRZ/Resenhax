@@ -1,4 +1,5 @@
 import React,{useState} from 'react'
+import {Pencil,Shield,Users} from 'lucide-react'
 import {api,Avatar} from './common'
 import {ownerRole,permissions} from '../server/roles.mjs'
 
@@ -51,10 +52,10 @@ export function CommunitySettings({title,roles,members,owner,canRename,updateMem
   }
   return <div className={owner?'community-settings-layout':''}>
       {owner && <nav className="community-settings-nav" aria-label="Seções do servidor">
-        {[['name','Nome'],['roles','Cargos'],['members','Membros']].map(([id,label])=><button type="button"
-          key={id} className="btn secondary" disabled={busy} aria-pressed={tab===id} onClick={()=>changeTab(id)}>{label}</button>)}
+        {[['name','Nome',Pencil],['roles','Cargos',Shield],['members','Membros',Users]].map(([id,label,Symbol])=><button type="button"
+          key={id} className="btn secondary" disabled={busy} aria-pressed={tab===id} onClick={()=>changeTab(id)}><Symbol aria-hidden="true"/>{label}</button>)}
       </nav>}
-      <div className="community-settings-content">
+      <div className="community-settings-content" key={tab}>
         {tab==='name' && canRename && <form className="stack" onSubmit={event=>{
           event.preventDefault()
           save('community/name',{name:new FormData(event.currentTarget).get('name')},'Nome atualizado.')
