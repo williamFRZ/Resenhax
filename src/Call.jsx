@@ -124,14 +124,15 @@ export function useCall(report, send, connected, memberId) {
       }
       client.on(RoomEvent.ParticipantConnected,peer=>participantNotice(peer,'join'))
       client.on(RoomEvent.ParticipantDisconnected,peer=>participantNotice(peer,'leave'))
-      const mediaNotice=(source,kind)=>(publication,peer)=>{
+      const mediaNotice=(source,kind,includeSelf=false)=>(publication,peer)=>{
         if(publication.source===source && live.current===client && ready.current &&
-          client.state==='connected' && client.remoteParticipants.has(peer.identity) && !quiet.current)playSound(kind)
+          client.state==='connected' && !quiet.current &&
+          (client.remoteParticipants.has(peer.identity) || includeSelf && peer===client.localParticipant))playSound(kind)
       }
       client.on(RoomEvent.TrackPublished,mediaNotice('screen_share','shareStart'))
       client.on(RoomEvent.TrackUnpublished,mediaNotice('screen_share','shareStop'))
-      client.on(RoomEvent.TrackMuted,mediaNotice('microphone','micMute'))
-      client.on(RoomEvent.TrackUnmuted,mediaNotice('microphone','micUnmute'))
+      client.on(RoomEvent.TrackMuted,mediaNotice('microphone','micMute',true))
+      client.on(RoomEvent.TrackUnmuted,mediaNotice('microphone','micUnmute',true))
       client.on(RoomEvent.Reconnecting,()=>{ready.current=false;resetCallSounds()})
       client.on(RoomEvent.Reconnected,()=>{if(live.current===client)ready.current=true})
       for (const event of ['ParticipantConnected','ParticipantDisconnected','TrackSubscribed','TrackUnsubscribed',

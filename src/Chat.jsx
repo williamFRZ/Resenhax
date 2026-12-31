@@ -3,6 +3,7 @@ import { X, SendHorizontal, SmilePlus, Reply, Pencil, Trash2, UserRoundPlus, Vol
 import { Avatar, api, Icon, Modal, upsert } from './common'
 import { Stickers } from './Stickers'
 import { VoiceNote } from './VoiceNote'
+import { ChatImage } from './ChatImage'
 import {messageTokens} from './message-text'
 import { attachmentExtensions,maxAttachmentBytes,validAttachmentName } from '../server/attachments.mjs'
 
@@ -86,7 +87,7 @@ function Message({msg,me,person,people,answer,short,reply,report,onUser,channel,
             ?msg.attachment.size+' B':msg.attachment.size<1024*1024
               ?fileSize.format(msg.attachment.size/1024)+' KB':fileSize.format(msg.attachment.size/1024/1024)+' MB'}</small></span>
           <Download aria-hidden="true"/>
-        </a> : msg.image ? <img className="chat-image" src={'/api/images/'+msg.id} alt="Imagem enviada" loading="lazy"/> : msg.poll ? <div className="poll">
+        </a> : msg.image ? <ChatImage id={msg.id}/> : msg.poll ? <div className="poll">
           <b>{msg.text}</b>
           {msg.poll.map(option=><button key={option.id} className={option.voters.includes(me.id)?'voted':''} onClick={()=>change('poll/vote',{option:option.id})}>
             <span>{option.label}</span><small>{option.voters.length} {option.voters.length===1?'voto':'votos'}</small>
@@ -414,7 +415,7 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
       <ul className="pin-list">{pins.map(message=><li key={message.id}>
         <b>{people[message.author]?.name}</b> <Clock ts={message.sent}/>
         {message.voiceNote?<audio className="voice-note-player" controls preload="none" src={'/api/voice-notes/'+message.id} aria-label="Mensagem de voz fixada"/>:
-          message.image?<img className="chat-image" src={'/api/images/'+message.id} alt="Imagem fixada"/>:
+          message.image?<ChatImage id={message.id} alt="Imagem fixada"/>:
           message.sticker?<img className="chat-sticker" src={'/api/stickers/'+message.sticker} alt="Figurinha fixada"/>:
           message.attachment?<a href={'/api/attachments/'+message.id} download={message.attachment.name}>{message.attachment.name}</a>:
           <div className="msg-text">{textParts(message.text)}</div>}

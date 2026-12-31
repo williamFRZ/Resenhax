@@ -131,10 +131,14 @@ function Room({state,refresh,theme,toggleTheme}) {
   const close=()=>open('')
   const onUser=user=>{ if(user.id===me.id)open('profile');else{person(user.id);open('member')} }
   const change=id=>{ choose(id); selected.current=id; query(''); showNav(false); mark(u=>u.filter(c=>c!==id)); setMentions(list=>list.filter(c=>c!==id)); showVoice(false) }
+  const selectDirect=id=>{
+    change(id)
+    if(window.matchMedia('(max-width: 1059px)').matches)showRoster(false)
+  }
   async function openDirect(id) {
     const next=await api('state')
     setChannels(next.channels)
-    change(id)
+    selectDirect(id)
     close()
   }
   const openCall=room=>{
@@ -256,11 +260,6 @@ function Room({state,refresh,theme,toggleTheme}) {
         {eras && <button type="button" className={'channel '+(!viewingCall && current===eras.id?'active':'')}
           onClick={()=>change(eras.id)}><ImageIcon/><span>ERAs</span>{unread.includes(eras.id) && <i/>}</button>}
         <button type="button" className="channel" onClick={()=>{showNav(false);open('events')}}><CalendarDays/><span>Eventos</span></button>
-        <button className="channel friends-button" onClick={()=>open('friends')}><Users/><span>Amigos</span>
-          {incoming>0 && <small>{incoming}</small>}</button>
-        {permit('viewServerLog') && <button type="button" className="channel" onClick={()=>{showNav(false);open('server-log')}}>
-          <ServerLog.Icon/><span>Log do servidor</span>
-        </button>}
       </div>
       <div className="nav-scroll" onWheel={event=>{
         const box=event.currentTarget
@@ -299,14 +298,6 @@ function Room({state,refresh,theme,toggleTheme}) {
             </React.Fragment>
           })}
         </div>)}
-        {channels.some(c=>c.direct) && <div className="block">
-          <div className="heading">Conversas diretas</div>
-          {channels.filter(c=>c.direct).map(c=><button key={c.id} className={'channel direct-channel '+(!viewingCall && current===c.id?'active':'')}
-            onClick={()=>change(c.id)}><Avatar user={people[c.peer]} size={22} online={!!status[c.peer]}/>
-            <span>{people[c.peer]?.name || c.name}</span>
-            {mentions.includes(c.id)?<small className="mention-mark" aria-label="Você foi mencionado">@</small>:unread.includes(c.id) && <i/>}
-          </button>)}
-        </div>}
       </div></div>
       {permit('invites') && <button className="invite btn secondary" onClick={invite}><UserRoundPlus/>
         Convidar amigos</button>}
@@ -343,6 +334,23 @@ function Room({state,refresh,theme,toggleTheme}) {
           return <div key={String(active)}><div className="heading">{active?'Online':'Offline'} — {list.length}</div>{list.map(p=>profileButton(p,active))}</div>
         })}
       </div>
+      <div className="member-social">
+        <button type="button" className="channel friends-button" onClick={()=>open('friends')}><Users/><span>Amigos</span>
+          {incoming>0 && <small aria-label={incoming+' solicitações recebidas'}>{incoming}</small>}</button>
+        {channels.some(c=>c.direct) && <section className="member-conversations" aria-label="Conversas diretas">
+          <div className="heading">Conversas diretas</div>
+          {channels.filter(c=>c.direct).map(c=><button type="button" key={c.id} className={'channel direct-channel '+(current===c.id?'active':'')}
+            onClick={()=>selectDirect(c.id)}><Avatar user={people[c.peer]} size={22} online={!!status[c.peer]}/>
+            <span>{people[c.peer]?.name || c.name}</span>
+            {mentions.includes(c.id)?<small className="mention-mark" aria-label="Você foi mencionado">@</small>:unread.includes(c.id) && <i/>}
+          </button>)}
+        </section>}
+      </div>
+      {permit('viewServerLog') && <div className="member-footer">
+        <button type="button" className="channel" onClick={()=>open('server-log')}>
+          <ServerLog.Icon/><span>Log do servidor</span>
+        </button>
+      </div>}
     </aside>}
     {deleting && <Modal title={deleting.kind==='text'?'Excluir canal de texto?':'Excluir sala de voz?'} close={()=>{if(!deletingBusy)setDeleting(null)}}>
       <p>{deleting.kind==='text'?'O canal #'+deleting.name+' e todas as mensagens dele serão excluídos permanentemente.':'A sala '+deleting.name+' será excluída e os participantes serão desconectados.'}</p>

@@ -48,6 +48,7 @@ export function SoundTrim({clip,close,save,volume,output}){
   const duration=buffer.duration
   const [start,setStart]=useState(0)
   const [length,setLength]=useState(maxSoundSeconds)
+  const [title,setTitle]=useState(name)
   const [playing,setPlaying]=useState(false)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
@@ -106,15 +107,17 @@ export function SoundTrim({clip,close,save,volume,output}){
   return <Modal title="Cortar áudio" close={close} cls="sound-trim">
     <form className="stack" onSubmit={async event=>{
       event.preventDefault()
-      if(busy)return
+      if(busy || !title.trim())return
       stop()
       setPlaying(false)
       setBusy(true)
       setError('')
-      try{await save(name,await soundExcerpt(buffer,start,selected));close()}
+      try{await save(title.trim(),await soundExcerpt(buffer,start,selected));close()}
       catch(error){setError(error.message);setBusy(false)}
     }}>
-      <p><strong>{name}</strong> · Selecione até {maxSoundSeconds} segundos.</p>
+      <label>Nome do áudio<input value={title} maxLength={40} required disabled={busy}
+        onChange={event=>setTitle(event.target.value)}/></label>
+      <p>Selecione até {maxSoundSeconds} segundos.</p>
       <label className="sound-trim-wave">
         <span>Início do trecho</span>
         <span className="sound-trim-bars" aria-hidden="true">
@@ -132,7 +135,7 @@ export function SoundTrim({clip,close,save,volume,output}){
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row">
         <button type="button" className="btn secondary" disabled={busy} onClick={preview}>{playing?'Parar prévia':'Ouvir trecho'}</button>
-        <button className="btn primary" disabled={busy}>{busy?'Enviando…':'Enviar trecho'}</button>
+        <button className="btn primary" disabled={busy || !title.trim()}>{busy?'Enviando…':'Enviar trecho'}</button>
       </div>
     </form>
   </Modal>

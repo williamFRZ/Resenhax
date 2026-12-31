@@ -322,6 +322,13 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
           'Som indisponível para excluir.',404)
         return json({})
       }
+      if(path==='/api/soundboard/rename'){
+        const id=number(body.id)
+        const name=field(body.name,1,40,'O nome do som')
+        ensure(db.run('UPDATE soundboard SET name=? WHERE id=? AND (owner=? OR ?=1)',name,id,user.id,Number(permit('soundboard'))).changes,
+          'Som indisponível para renomear.',404)
+        return json({id,name})
+      }
       if(path==='/api/soundboard/play'){
         rate('soundboard-play:'+user.id,5,5000)
         const peer=hub.onlineMembers().find(item=>item.id===user.id)

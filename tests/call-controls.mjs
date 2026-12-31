@@ -14,6 +14,27 @@ try{
   p.setDefaultTimeout(20000)
   await p.addInitScript(()=>{
     window.soundboardPlayers=[]
+    window.micNotices=[]
+    const bytesToNotice=new WeakMap(),audioToNotice=new WeakMap()
+    const arrayBuffer=Response.prototype.arrayBuffer
+    Response.prototype.arrayBuffer=async function(){
+      const bytes=await arrayBuffer.call(this)
+      const notice=/\/mic-(mute|unmute)-[\w-]+\.wav$/.exec(this.url)?.[1]
+      if(notice)bytesToNotice.set(bytes,notice)
+      return bytes
+    }
+    const decode=AudioContext.prototype.decodeAudioData
+    AudioContext.prototype.decodeAudioData=function(bytes,...callbacks){
+      const notice=bytesToNotice.get(bytes)
+      const task=decode.call(this,bytes,...callbacks)
+      return notice?task.then(buffer=>{audioToNotice.set(buffer,notice);return buffer}):task
+    }
+    const start=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(...args){
+      const notice=audioToNotice.get(this.buffer)
+      if(notice)window.micNotices.push(notice)
+      return start.apply(this,args)
+    }
     const originalAudio=window.Audio
     window.Audio=function(url){
       const player=new originalAudio(url)
@@ -51,6 +72,13 @@ try{
  }
  await a.getByRole('button',{name:'Mostrar membros',exact:true}).click()
  await a.getByText('Online — 2',{exact:true}).waitFor()
+ const memberPanel=a.locator('.members')
+ await memberPanel.getByRole('button',{name:'Amigos',exact:true}).waitFor()
+ await memberPanel.locator('.member-footer').getByRole('button',{name:'Log do servidor',exact:true}).waitFor()
+ assert.ok(await memberPanel.locator('.member-social').evaluate(section=>{
+   const panel=section.parentElement.getBoundingClientRect()
+   return section.getBoundingClientRect().top>=panel.top+panel.height*.48
+ }))
  await a.getByRole('button',{name:'Ocultar membros',exact:true}).click()
  const draft=a.getByRole('textbox',{name:'Enviar mensagem'})
  await draft.fill('rascunho preservado')
@@ -77,6 +105,11 @@ try{
  await b.getByLabel('Copiar imagem',{exact:true}).click()
  await b.getByText('Imagem copiada.',{exact:true}).waitFor()
  assert.deepEqual(await b.evaluate(()=>window.copiedImage),['image/png',32,32])
+ await b.getByRole('button',{name:'Ampliar imagem enviada'}).click()
+ const imageFocus=b.getByRole('dialog',{name:'Imagem ampliada'})
+ await imageFocus.getByRole('img',{name:'Imagem enviada'}).waitFor()
+ await imageFocus.getByRole('button',{name:'Fechar imagem ampliada'}).click()
+ await imageFocus.waitFor({state:'detached'})
  assert.equal(await draft.inputValue(),'rascunho preservado')
  const tray=a.getByRole('button',{name:'Opções da mensagem'})
  await tray.hover()
@@ -116,6 +149,11 @@ try{
   }
  }
  assert.equal(await a.getByLabel('Ampliar chamada',{exact:true}).count(),0)
+ for(const p of [a,b])await p.evaluate(()=>{window.micNotices=[]})
+ await a.getByLabel('Silenciar microfone',{exact:true}).click()
+ for(const p of [a,b])await p.waitForFunction(()=>window.micNotices.includes('mute'))
+ await a.getByLabel('Ativar microfone',{exact:true}).click()
+ for(const p of [a,b])await p.waitForFunction(()=>window.micNotices.includes('unmute'))
  assert.ok((await a.locator('.participant-grid .tile').first().boundingBox()).height>=150)
  await a.getByRole('button',{name:'geral',exact:true}).click()
  await draft.waitFor()
@@ -363,6 +401,12 @@ try{
  for(const page of [a,b])assert.equal(await page.getByRole('region',{name:'DJ da chamada'}).count(),0)
  await a.getByLabel('Mesa de sons',{exact:true}).click()
  const board=a.getByRole('dialog',{name:'Mesa de sons',exact:true})
+ const boardVolume=board.getByRole('slider',{name:'Meu volume da mesa'})
+ await boardVolume.fill('24')
+ await board.getByRole('button',{name:'Redefinir volume da mesa para 100%'}).click()
+ assert.equal(await boardVolume.inputValue(),'100')
+ assert.equal(await board.getByRole('button',{name:'Adicionar efeito',exact:true}).evaluate(button=>
+   Boolean(button.compareDocumentPosition(button.parentElement.querySelector('ul')) & Node.DOCUMENT_POSITION_FOLLOWING)),true)
  const effect=a.waitForEvent('filechooser')
  await board.getByRole('button',{name:'Adicionar efeito',exact:true}).click()
  await (await effect).setFiles({name:'Som de teste.wav',mimeType:'audio/wav',buffer:silentWav})
@@ -376,15 +420,20 @@ try{
  assert.ok(excerpt.length<=512*1024)
  assert.ok(excerpt.readInt16LE(244)>500,'o corte deve começar dentro da região selecionada')
  await trim.waitFor({state:'detached'})
+ await board.getByRole('button',{name:'Renomear Som de teste'}).click()
+ const rename=a.getByRole('dialog',{name:'Renomear áudio',exact:true})
+ await rename.getByLabel('Nome do áudio').fill('Som revisado')
+ await rename.getByRole('button',{name:'Salvar nome'}).click()
+ await rename.waitFor({state:'detached'})
  const played=b.waitForResponse(res=>res.url().includes('/api/soundboard/audio/') && res.ok())
- await board.getByRole('button',{name:'Som de teste',exact:true}).click()
+ await board.getByRole('button',{name:'Som revisado',exact:true}).click()
  await played
  await b.waitForFunction(()=>window.soundboardPlayers.some(player=>!player.paused && player.currentTime>0))
- await board.getByRole('button',{name:'Som de teste',exact:true}).click()
+ await board.getByRole('button',{name:'Som revisado',exact:true}).click()
  await b.waitForFunction(()=>window.soundboardPlayers.filter(player=>!player.paused && player.currentTime>0).length===2)
  await b.getByLabel('Mesa de sons',{exact:true}).click()
  const otherBoard=b.getByRole('dialog',{name:'Mesa de sons',exact:true})
- await otherBoard.getByRole('button',{name:'Som de teste',exact:true}).click()
+ await otherBoard.getByRole('button',{name:'Som revisado',exact:true}).click()
  await a.waitForFunction(()=>window.soundboardPlayers.filter(player=>!player.paused && player.currentTime>0).length===3)
  await b.keyboard.press('Escape')
  await otherBoard.waitFor({state:'detached'})
@@ -398,8 +447,7 @@ try{
  await member.getByRole('button',{name:'Aceitar solicitação'}).click()
  await member.getByText('Já é seu amigo',{exact:true}).waitFor()
  await member.getByRole('button',{name:'Fechar',exact:true}).click()
- await b.getByRole('button',{name:'Ocultar membros',exact:true}).click()
- await b.getByRole('button',{name:'Amigos',exact:true}).click()
+ await b.locator('.members').getByRole('button',{name:'Amigos',exact:true}).click()
  const friendB=b.getByRole('dialog',{name:'Amigos',exact:true})
  await friendB.getByRole('button',{name:'Conversar',exact:true}).click()
  await friendB.waitFor({state:'detached'})
@@ -409,9 +457,13 @@ try{
  const sentPrivate=b.waitForResponse(res=>res.url().endsWith('/api/message') && res.request().method()==='POST')
  await privateDraft.press('Enter')
  assert.equal((await sentPrivate).status(),200)
- const avatarBox=await a.locator('.direct-channel .avatar').boundingBox()
+ await a.getByRole('button',{name:'Mostrar membros',exact:true}).click()
+ const threadPanel=a.getByRole('region',{name:'Conversas diretas'})
+ await threadPanel.locator('.direct-channel .avatar').waitFor()
+ const avatarBox=await threadPanel.locator('.direct-channel .avatar').boundingBox()
  assert.ok(avatarBox && avatarBox.width===22 && avatarBox.height===22)
- await a.locator('.direct-channel').getByText('Amigo B',{exact:true}).click()
+ await threadPanel.locator('.direct-channel').getByText('Amigo B',{exact:true}).click()
+ await a.getByRole('button',{name:'Ocultar membros',exact:true}).click()
  await a.locator('article strong').filter({hasText:/^Mensagem privada$/}).waitFor()
  await a.getByRole('button',{name:'Mostrar spoiler',exact:true}).click()
  await a.getByRole('button',{name:'surpresa',exact:true}).waitFor()

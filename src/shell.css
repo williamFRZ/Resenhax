@@ -255,6 +255,15 @@
 .inside { padding: 20px 11px; }
 .inside .heading { margin-bottom: 6px; }
 .inside > div + div { margin-top: 22px; }
+.members > .inside, .member-social { flex: 1 1 0; min-height: 0; }
+.member-social {
+  display: flex; flex-direction: column; gap: 5px; padding: 10px 11px 6px;
+  border-top: 1px solid var(--border-water);
+}
+.member-social > .friends-button { flex: none; }
+.member-conversations { min-height: 0; overflow: auto; }
+.member-conversations .heading { margin-bottom: 6px; }
+.member-footer { flex: none; padding: 8px 11px; border-top: 1px solid var(--border-water); }
 
 .top > b {
   gap: 9px;

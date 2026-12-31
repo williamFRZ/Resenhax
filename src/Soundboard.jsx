@@ -1,10 +1,32 @@
 import React,{useEffect,useEffectEvent,useId,useRef,useState} from 'react'
-import {Music2,Play,Trash2,X} from 'lucide-react'
-import {api,Icon} from './common'
+import {Music2,Pencil,Play,RotateCcw,Trash2,X} from 'lucide-react'
+import {api,Icon,Modal} from './common'
 
 import {usePlaybackVolume} from './playback-volume'
 import {SoundTrim,decodeSound,maxSoundBytes,maxSoundSeconds,soundExcerpt} from './SoundTrim'
 const soundUrl=id=>'/api/soundboard/audio/'+id
+
+function RenameSound({sound,save,close}){
+  const [name,setName]=useState(sound.name)
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  return <Modal title="Renomear áudio" close={close} cls="sound-edit">
+    <form className="stack" onSubmit={async event=>{
+      event.preventDefault()
+      if(busy || !name.trim())return
+      setBusy(true)
+      setError('')
+      try{await save(name.trim());close()}
+      catch(error){setError(error.message);setBusy(false)}
+    }}>
+      <label>Nome do áudio<input value={name} onChange={event=>setName(event.target.value)} required maxLength={40} disabled={busy}/></label>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="btn primary" disabled={busy || !name.trim() || name.trim()===sound.name}>
+        {busy?'Salvando…':'Salvar nome'}
+      </button>
+    </form>
+  </Modal>
+}
 
 export function Soundboard({room,user,silent,output,report,canManageSounds}) {
   const [open,setOpen]=useState(false)
@@ -12,6 +34,7 @@ export function Soundboard({room,user,silent,output,report,canManageSounds}) {
   const [volume,setVolume]=usePlaybackVolume('soundboard','resenhax-mesa-volume',50)
   const [pending,setPending]=useState(false)
   const [clip,setClip]=useState(null)
+  const [editing,setEditing]=useState(null)
   const input=useRef(), trigger=useRef(), drawer=useRef()
   const players=useRef(new Map())
   const titleId=useId()
@@ -64,7 +87,7 @@ export function Soundboard({room,user,silent,output,report,canManageSounds}) {
   useEffect(()=>{
     if(!open)return
     function outside(event){
-      if(event.target.closest?.('dialog.sound-trim'))return
+      if(event.target.closest?.('dialog.sound-trim, dialog.sound-edit'))return
       if(!drawer.current?.contains(event.target) && !trigger.current?.contains(event.target))setOpen(false)
     }
     function escape(event){
@@ -127,18 +150,28 @@ export function Soundboard({room,user,silent,output,report,canManageSounds}) {
     {open && <section ref={drawer} id={titleId+'-drawer'} className="soundboard soundboard-drawer" role="dialog"
       aria-labelledby={titleId}>
       <header><h2 id={titleId}>Mesa de sons</h2><Icon label="Fechar" onClick={close}><X/></Icon></header>
-      <label>Meu volume da mesa <output>{volume}%</output>
-        <input aria-label="Meu volume da mesa" type="range" min="0" max="100" value={volume} onChange={e=>setVolume(Number(e.target.value))}/>
-      </label>
-      <ul>{sounds.map(sound=><li key={sound.id}>
-        <button type="button" className="btn secondary" onClick={()=>act('play',sound.id)}><Play/>{sound.name}</button>
-        {(user.id===sound.owner || !!user.owner || canManageSounds) && <Icon label={'Excluir '+sound.name} onClick={()=>act('remove',sound.id)}><Trash2/></Icon>}
-      </li>)}</ul>
+      <div className="soundboard-volume">
+        <label>Meu volume da mesa <output>{volume}%</output>
+          <input aria-label="Meu volume da mesa" type="range" min="0" max="100" value={volume} onChange={e=>setVolume(Number(e.target.value))}/>
+        </label>
+        <Icon label="Redefinir volume da mesa para 100%" onClick={()=>setVolume(100)} disabled={volume===100}><RotateCcw/></Icon>
+      </div>
       <input ref={input} hidden type="file" accept=".mp3,.wav,.webm" onChange={add}/>
       <button type="button" className="btn primary" disabled={pending || sounds.length>=20} onClick={()=>input.current?.click()}>
         {pending?'Enviando…':'Adicionar efeito'}
       </button>
+      <ul>{sounds.map(sound=><li key={sound.id}>
+        <button type="button" className="btn secondary" onClick={()=>act('play',sound.id)}><Play/>{sound.name}</button>
+        {(user.id===sound.owner || !!user.owner || canManageSounds) && <>
+          <Icon label={'Renomear '+sound.name} onClick={()=>setEditing(sound)}><Pencil/></Icon>
+          <Icon label={'Excluir '+sound.name} onClick={()=>act('remove',sound.id)}><Trash2/></Icon>
+        </>}
+      </li>)}</ul>
     </section>}
     {clip && <SoundTrim clip={clip} close={()=>setClip(null)} save={upload} volume={silent?0:volume} output={output}/>}
+    {editing && <RenameSound sound={editing} close={()=>setEditing(null)} save={async name=>{
+      const next=await api('soundboard/rename',{id:editing.id,name})
+      setSounds(current=>current.map(sound=>sound.id===next.id?{...sound,name:next.name}:sound))
+    }}/>}
   </>
 }

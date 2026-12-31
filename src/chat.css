@@ -440,6 +440,26 @@ dialog.sticker-dialog { width: min(500px,94vw); }
 .audio-devices { display: grid; gap: 10px; margin-bottom: 14px; }
 
 .chat-image { display: block; max-width: min(420px,100%); max-height: 400px; object-fit: contain; border-radius: 12px; }
+.chat-image-trigger { display: block; max-width: 100%; border: 0; padding: 0; background: none; border-radius: 12px; cursor: zoom-in; }
+dialog.chat-image-focus {
+  position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none;
+  border: 0; border-radius: 0; padding: 44px 24px 24px; background: transparent; box-shadow: none; overflow: hidden;
+}
+.chat-image-focus[open] { display: grid; place-items: center; }
+.chat-image-focus::backdrop { background: rgba(3,14,24,.84); animation: chat-image-backdrop-in 200ms ease both; }
+.chat-image-focus > img {
+  display: block; width: min(100%,1100px); height: calc(100dvh - 68px);
+  border-radius: 12px; object-fit: contain; animation: chat-image-zoom-in 220ms ease-out both;
+}
+.chat-image-focus > .icon { position: absolute; top: 10px; right: 12px; }
+.chat-image-focus[data-closing="true"] > img { animation: chat-image-zoom-out 170ms ease-in both; }
+.chat-image-focus[data-closing="true"]::backdrop { animation: chat-image-backdrop-in 170ms ease-in reverse both; }
+@keyframes chat-image-zoom-in { from { opacity: 0; transform: scale(.84); } to { opacity: 1; transform: scale(1); } }
+@keyframes chat-image-zoom-out { to { opacity: 0; transform: scale(.84); } }
+@keyframes chat-image-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .chat-image-focus > img, .chat-image-focus::backdrop { animation: none; }
+}
 .chat-attachment { display: inline-flex; align-items: center; gap: 10px; padding: 8px 11px; max-width: 100%; border-radius: 10px; background: var(--glass-tile); border: 1px solid var(--border); text-decoration: none; color: var(--ink); }
 .chat-attachment:hover { background: var(--glass-hover); }
 .chat-attachment svg { flex: none; width: 18px; height: 18px; }
@@ -477,9 +497,11 @@ dialog.sticker-dialog { width: min(500px,94vw); }
 .soundboard-drawer header h2 { font-size: 17px; }
 .soundboard-drawer .icon { width: 31px; height: 30px; flex: none; border-radius: 8px; }
 .soundboard-drawer .icon svg { width: 15px; height: 15px; }
-.soundboard-drawer > label { display: flex; align-items: center; gap: 6px; }
-.soundboard-drawer > label output { color: var(--accent-ink); }
-.soundboard-drawer > label input { margin: 0; min-width: 48px; flex: 1; accent-color: var(--accent); }
+.soundboard-volume { display: flex; align-items: center; gap: 6px; margin-block: 6px 10px; }
+.soundboard-volume label { display: flex; align-items: center; flex: 1; min-width: 0; gap: 6px; }
+.soundboard-volume output { color: var(--accent-ink); }
+.soundboard-volume input { margin: 0; min-width: 34px; width: auto; flex: 1; accent-color: var(--accent); }
+.soundboard-drawer > .btn.primary { width: 100%; }
 @media (prefers-reduced-motion: no-preference) {
   .soundboard-drawer { animation: soundboard-rise 180ms ease-out both; }
 }
@@ -532,4 +554,5 @@ dialog.sticker-dialog { width: min(500px,94vw); }
 .eras-chat .composer > .btn svg { width: 16px; height: 16px; flex: none; }
 .eras-chat .composer textarea { min-width: 0; }
 .eras-chat .chat-image { width: min(420px, 100%); aspect-ratio: 1; max-height: none; object-fit: contain; }
+.eras-chat .chat-image-trigger { width: min(420px, 100%); }
 .share-quality-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

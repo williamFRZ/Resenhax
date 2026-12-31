@@ -346,6 +346,10 @@ test('A mesa de sons entrega efeitos aos participantes da sala',async t=>{
   sound.write('RIFF');sound.write('WAVE',8)
   const effect=(await admin('soundboard/add',{name:'Bordão',data:sound.toString('base64')})).body
   assert.ok(effect.id)
+  assert.equal((await call('soundboard/rename',{id:effect.id,name:'Outro nome'},guest.cookie)).status,404)
+  assert.equal((await admin('soundboard/rename',{id:effect.id,name:'  '})).status,400)
+  assert.equal((await admin('soundboard/rename',{id:effect.id,name:' Bordão atualizado '})).status,200)
+  assert.equal((await call('soundboard',undefined,guest.cookie)).body[0].name,'Bordão atualizado')
   assert.equal((await call('soundboard/play',{id:effect.id},guest.cookie)).status,403)
   const heard=new Promise(resolve=>speaker.on('message',raw=>{
     const event=JSON.parse(raw)

@@ -1,13 +1,15 @@
-## Transmissão
+## Chat e chamadas
 
-- O mixer da live permite marcar ou desmarcar aplicativos, inclusive minimizados, e aplicar o áudio sem trocar a imagem. Sem apps marcados, a live fica sem som.
-- Se houver falha de captura no Windows, o menu da bandeja oferece **Ativar captura compatível…**, que reinicia o app com a aceleração por hardware desativada.
+- Clique em uma imagem do chat ou das mensagens fixadas para ampliá-la no centro da tela. O foco abre e fecha com zoom.
+- Os avisos de microfone mutado e desmutado tocam para quem fez a ação e para os outros membros da mesma chamada com os avisos ativados.
 
-## Eventos e mesa de sons
+## Painel de membros
 
-- Eventos têm os botões **Vou** e **Não vou**. Os totais são atualizados para a turma e um balão mostra os nomes de quem votou ao passar o mouse ou focar cada opção.
-- Áudios de mais de 12 segundos abrem um editor com forma de onda, seleção do início e da duração e prévia. A mesa recebe apenas o trecho escolhido.
+- Amigos e Conversas diretas ficam na metade inferior do painel, separados da lista de membros por uma divisória.
+- O Log do servidor fica no rodapé direito do painel para quem tem acesso.
 
-## Atualizador
+## Mesa de sons
 
-- O app confere os arquivos essenciais antes de abrir automaticamente uma atualização e ignora instalações incompletas.
+- Adicionar efeito fica acima da lista.
+- O botão de redefinição ao lado do volume volta para 100%.
+- O lápis permite renomear um efeito enviado. No editor de recorte, também é possível alterar o nome antes de enviar.

@@ -14,7 +14,7 @@ export const permissions = {
   gallery:'Editar a galeria de avatares',
   pinMessages:'Fixar mensagens',
   moderateMessages:'Excluir mensagens nos canais públicos',
-  soundboard:'Excluir sons de outros membros',
+  soundboard:'Renomear e excluir sons de outros membros',
   renameServer:'Mudar o nome do servidor',
   viewServerLog:'Ver log do servidor'
 }

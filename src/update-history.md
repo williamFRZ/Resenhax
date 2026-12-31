@@ -1,3 +1,9 @@
+## v1.0.18
+
+- Imagens do chat em foco com zoom e avisos de microfone para o próprio usuário e os demais da call.
+- Amigos e conversas diretas no painel de membros, com o log no rodapé.
+- Renomear efeitos, adicionar pelo topo da mesa e redefinir o volume para 100%.
+
 ## v1.0.17
 
 - Mixer por aplicativo durante a live e modo de captura compatível no Windows.
@@ -20,11 +26,3 @@
 - Volume de cada participante em um controle recolhível e solicitações de amizade pelos painéis laterais.
 - Aba Sons simplificada e botão Eventos fixo abaixo de ERAs.
 - Confetes nos aniversários. Contagem regressiva, saudação e fogos na virada para 2027.
-
-## v1.0.13
-
-- Bolo cartoon 2D com olhos turquesa, velinhas brancas e fundo transparente, centralizado abaixo do avatar.
-- Cone **Happy Birthday** para o aniversariante e cones listrado ou de palhaços para os convidados, apoiados no topo do avatar.
-- Bolinho inteiro no botão **Membros**, inclusive em janelas estreitas.
-- A tela de cadastro de aniversário volta a mostrar os campos de dia e mês acima do fundo.
-- O botão de parabéns agora diz **Bora comemorar!**.
