@@ -45,10 +45,11 @@ dialog .event-summary p { margin: 0; white-space: pre-wrap; }
 .event-creator { color: var(--muted); }
 
 .birthday-setup {
-  min-height: 100dvh; display: grid; place-items: center; padding: 16px; overflow-y: auto;
+  position: relative; z-index: 1; height: 100%;
+  display: grid; padding: 16px; overflow: auto;
 }
 .birthday-setup > section {
-  display: grid; gap: 14px; width: min(480px, 100%); padding: clamp(18px, 4vw, 32px);
+  display: grid; gap: 14px; width: min(480px, 100%); margin: auto; padding: clamp(18px, 4vw, 32px);
   border-radius: 22px; border: 1px solid var(--border-glass); background: var(--glass-modal);
   box-shadow: inset 0 1px 0 var(--bevel-top), 0 12px 36px var(--shadow-panel);
 }
@@ -68,37 +69,41 @@ dialog .event-summary p { margin: 0; white-space: pre-wrap; }
 .birthday-banner svg { flex: none; width: 17px; height: 17px; color: var(--accent-ink); }
 .birthday-banner strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.roster-birthday { position: absolute; right: -3px; top: -3px; pointer-events: none; }
-.top .icon:has(.roster-birthday) { position: relative; }
+.top .icon:has(.roster-birthday) { width: auto; padding-inline: 6px; gap: 4px; }
 .top .icon .roster-birthday {
-  width: 14px; height: 14px; padding: 2px; border-radius: 4px;
-  box-sizing: content-box; color: var(--accent-ink); background: var(--glass-active);
+  width: 15px; height: 15px; color: var(--accent-ink); pointer-events: none;
 }
 .names .member-birthday { color: var(--accent-ink); flex: none; }
 
 .birthday-party { text-align: center; }
 .birthday-party h2 { margin: 12px 0 6px; }
-.birthday-portraits { display: flex; justify-content: center; flex-wrap: wrap; gap: 28px 16px; padding-top: 20px; }
-.party-avatar {
-  position: relative; flex: none; display: grid; place-items: center;
-  width: var(--party-avatar-size); height: var(--party-avatar-size);
+.birthday-portraits { display: flex; justify-content: center; flex-wrap: wrap; gap: 16px; }
+.party-avatar, .tile > .party-avatar {
+  flex: none; display: grid; justify-items: center;
+  width: var(--party-avatar-size);
+  padding-top: calc(var(--party-avatar-size) * .47);
 }
+.party-portrait { display: grid; position: relative; }
 .party-hat {
-  position: absolute; pointer-events: none; z-index: 1; left: 42%; top: -20%;
-  width: 40%; height: 48%; transform: rotate(15deg); transform-origin: center bottom;
-  background: repeating-linear-gradient(160deg, #bafcfb 0% 16%, #46a0de 17% 32%);
-  clip-path: polygon(53% 0, 100% 91%, 83% 100%, 20% 99%, 0 91%);
+  position: absolute; pointer-events: none; z-index: 1;
+  left: 28%; bottom: 93%; width: 52%; height: 52%;
+  object-fit: contain; object-position: center bottom;
+  transform: rotate(13deg); transform-origin: 50% 100%;
+  filter: drop-shadow(0 2px 3px #07112550);
 }
-.birthday-person .party-hat {
-  background: repeating-linear-gradient(160deg, #fff2a8 0% 16%, #e788c4 17% 32%);
-}
+.birthday-person .party-hat { left: 24%; width: 60%; height: 55%; }
 .party-cake {
-  width: 37%; height: 37%; position: absolute; z-index: 1; right: -8%; bottom: -8%;
+  display: block; pointer-events: none; position: relative; z-index: 1;
+  margin-top: calc(var(--party-avatar-size) * -.10);
+}
+.party-cake-toon {
+  width: 68%; height: calc(var(--party-avatar-size) * .43);
+  object-fit: contain; filter: drop-shadow(0 3px 5px #07112560);
+}
+.party-cake-slice, .tile .party-avatar > .party-cake-slice {
+  width: 33%; height: calc(var(--party-avatar-size) * .33);
   color: #eafaff; fill: #2875ae; background: #245481; border: 1px solid #99d8f7;
   border-radius: 28%; padding: 1px; box-shadow: 0 2px 9px #07112570;
-}
-.birthday-person .party-cake {
-  width: 46%; height: 46%; color: #fff2bb; fill: #a63d72; background: #783559; border-color: #ffd18d;
 }
 @media (max-width: 650px) {
   .event-dates { grid-template-columns: minmax(0,1fr); }

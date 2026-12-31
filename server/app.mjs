@@ -18,7 +18,7 @@ import { occasions, maxEventImage } from './occasions.mjs'
 import { roleTiers, permissions, canManage, ownerRole } from './roles.mjs'
 
 const types = { '.js':'text/javascript', '.css':'text/css', '.html':'text/html',
-  '.woff2':'font/woff2', '.svg':'image/svg+xml', '.png':'image/png', '.jpg':'image/jpeg', '.wav':'audio/wav', '.wasm':'application/wasm' }
+  '.woff2':'font/woff2', '.svg':'image/svg+xml', '.png':'image/png', '.jpg':'image/jpeg', '.webp':'image/webp', '.wav':'audio/wav', '.wasm':'application/wasm' }
 const number = value => Number.isSafeInteger(Number(value)) && Number(value)>0 ? Number(value) : 0
 
 async function payload(req, maxBytes=220000) {

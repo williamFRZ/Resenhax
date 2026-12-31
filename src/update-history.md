@@ -1,3 +1,11 @@
+## v1.0.13
+
+- Bolo cartoon 2D com olhos turquesa, velinhas brancas e fundo transparente, centralizado abaixo do avatar.
+- Cone **Happy Birthday** para o aniversariante e cones listrado ou de palhaços para os convidados, apoiados no topo do avatar.
+- Bolinho inteiro no botão **Membros**, inclusive em janelas estreitas.
+- A tela de cadastro de aniversário volta a mostrar os campos de dia e mês acima do fundo.
+- O botão de parabéns agora diz **Bora comemorar!**.
+
 ## v1.0.12
 
 - **Eventos** na barra lateral. Publique um evento com foto, título, data ou período, horário de Brasília, descrição e valor por pessoa. O cartão mostra **Reserve seus X pila** quando há um valor.
@@ -27,9 +35,3 @@
 - A capa do grupo fica fixa acima da lista de canais. **Amigos** aparece logo abaixo de **ERAs**. A barra lateral não alterna mais para a imagem dos peixes.
 - **Configurações** mantém o tamanho ao trocar de aba. Se a tela for pequena, o conteúdo rola dentro da janela.
 - As abas e subabas ganharam ícones, destaque em vidro e um efeito suave de gaveta ao trocar de seção. O efeito respeita a preferência de movimento reduzido.
-
-## v1.0.8
-
-- **O que há de novo?** abre nas mudanças da versão disponível ou instalada. Os botões ficam lado a lado, com **Últimas 5 versões** à direita.
-- O cartão do participante fica vermelho suave quando o microfone está mutado, nos temas claro e escuro.
-- No tema claro, o cartão com microfone ativo ganhou um degradê azul-claro.

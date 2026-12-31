@@ -44,6 +44,12 @@ try{
   await page.getByLabel('Código de convite').fill(origin+'/#convite='+bootstrap)
   await page.getByLabel('Apelido').fill('FrEZ teste')
   await page.getByRole('button',{name:'Entrar',exact:true}).click()
+  const birthdayMonth=page.getByLabel('Mês',{exact:true})
+  await birthdayMonth.waitFor()
+  assert.equal(await birthdayMonth.evaluate(field=>{
+    const box=field.getBoundingClientRect()
+    return document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)===field
+  }),true,'O fundo da tela deve ficar atrás do campo de aniversário.')
   await completeBirthday(page)
   await page.locator('.account').waitFor()
   assert.equal(await page.getByRole('button',{name:'Ver hosts'}).count(),0)

@@ -51,11 +51,14 @@ export function BirthdaySetup({saved}) {
 
 export function PartyAvatar({user,size,celebration=false,birthday=false}) {
   if(!celebration)return <Avatar user={user} size={size}/>
+  const hat=birthday?'happy-birthday':Number(user?.id)%2?'listrado':'palhacos'
   return <span className={'party-avatar'+(birthday?' birthday-person':'')} style={{'--party-avatar-size':typeof size==='number'?size+'px':size}}>
-    <Avatar user={user} size={size}/>
-    <span className="party-hat" aria-hidden="true"/>
-    {birthday?<Cake className="party-cake" role="img" aria-label="Aniversariante"/>:
-      <CakeSlice className="party-cake" aria-hidden="true"/>}
+    <span className="party-portrait">
+      <Avatar user={user} size={size}/>
+      <img className="party-hat" src={'/cone-aniversario-'+hat+'.webp'} alt="" draggable="false"/>
+    </span>
+    {birthday?<img className="party-cake party-cake-toon" src="/bolo-aniversario-aero.webp" alt="Bolo do aniversariante" draggable="false"/>:
+      <CakeSlice className="party-cake party-cake-slice" aria-hidden="true"/>}
   </span>
 }
 
@@ -74,6 +77,6 @@ export function BirthdayParty({celebrants,close}) {
     </div>
     <h2>Feliz aniversário, {people}!</h2>
     <p>Que seu dia tenha bolo, boas risadas e muita resenha. Parabéns da turma!</p>
-    <button type="button" className="btn primary" onClick={close}>Bora comemorar</button>
+    <button type="button" className="btn primary" onClick={close}>Bora comemorar!</button>
   </Modal>
 }
