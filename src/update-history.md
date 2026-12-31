@@ -1,3 +1,9 @@
+## v1.0.8
+
+- **O que há de novo?** abre nas mudanças da versão disponível ou instalada. Os botões ficam lado a lado, com **Últimas 5 versões** à direita.
+- O cartão do participante fica vermelho suave quando o microfone está mutado, nos temas claro e escuro.
+- No tema claro, o cartão com microfone ativo ganhou um degradê azul-claro.
+
 ## v1.0.7
 
 - O botão do perfil tem uma engrenagem indicativa e abre as abas **Perfil**, **Geral** e **Servidor**. A aba Servidor aparece para quem tem permissão.
@@ -23,8 +29,3 @@
 - **Waifu Eaters** virou o nome padrão da comunidade e pode ser alterado nas configurações.
 - Cargos personalizáveis com permissões para delegar tarefas do servidor.
 - Ícones de alto-falante nos controles de volume e remoção do painel de desempenho da transmissão.
-
-## v1.0.3
-
-- Aba **Participantes** para recolher ou abrir a grade durante a transmissão.
-- Volume individual no cartão de cada pessoa, com os níveis salvos ao sair da call ou fechar o app.

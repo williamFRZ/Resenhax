@@ -277,8 +277,9 @@ time, .msg-text small { color: var(--dim); font-size: 11px; }
 .participant-card {
   display: flex; flex-direction: column; flex: 0 0 204px;
   border: 2px solid var(--border-glass); border-radius: 15px;
-  background: var(--glass-tile); box-shadow: inset 0 1px 0 var(--bevel-top), 0 6px 16px var(--shadow-panel);
+  background: var(--glass-tile-participant, var(--glass-tile)); box-shadow: inset 0 1px 0 var(--bevel-top), 0 6px 16px var(--shadow-panel);
 }
+.participant-card[data-mic-muted='true'] { background: var(--glass-tile-muted-mic); }
 .participant-card:has(> .tile.talking) {
   border-color: var(--green); box-shadow: inset 0 1px 0 var(--bevel-top), 0 0 16px rgba(34, 197, 94, 0.35);
 }

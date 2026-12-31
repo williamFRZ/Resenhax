@@ -691,7 +691,7 @@ export function CallPanel({call, people, visible, onShow, canManageSounds=false}
           <div id="call-participant-drawer" className="participant-drawer" inert={hidePeople} aria-hidden={hidePeople}>
             <div className="participant-drawer-clip">
               <div className="participant-strip" style={largeTiles?{'--tiles-across':Math.ceil(Math.sqrt(participantTiles.length))}:undefined}>
-                {participantTiles.map(peer=><div className="participant-card" key={peer.identity}>
+                {participantTiles.map(peer=><div className="participant-card" key={peer.identity} data-mic-muted={!peer.isMicrophoneEnabled}>
                   {tile(peer)}
                   {peer!==local && <PeerAudio call={call} id={peer.identity} name={people[peer.identity]?.name || peer.name} compact/>}
                 </div>)}

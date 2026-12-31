@@ -51,7 +51,7 @@ export function UpdateButton() {
   }
   return <>
     <button className={'btn secondary update-notes-button'+(available?' has-news':'')} type="button"
-      onClick={()=>setNotesView('history')}>
+      onClick={()=>setNotesView(state.availableNotes?'next':'installed')}>
       <Sparkles aria-hidden="true"/>O que há de novo?
     </button>
     <Icon className={available?'update-available':''} disabled={!available || busy} label={labels[state.phase]} onClick={install}>
@@ -59,15 +59,15 @@ export function UpdateButton() {
     </Icon>
     {notesView && <Modal title="O que há de novo?" close={()=>setNotesView('')} cls="update-notes">
       <div className="update-notes-nav" role="group" aria-label="Notas por versão">
-        <button className="btn secondary" type="button" aria-pressed={notesView==='history'}
-          onClick={()=>setNotesView('history')}>Últimas 5 versões</button>
-        <button className="btn secondary" type="button" aria-pressed={notesView==='installed'}
-          onClick={()=>setNotesView('installed')}>Instalada</button>
         {state.availableNotes && <button className="btn secondary" type="button" aria-pressed={notesView==='next'}
           onClick={()=>setNotesView('next')}>Disponível</button>}
+        <button className="btn secondary" type="button" aria-pressed={notesView==='installed'}
+          onClick={()=>setNotesView('installed')}>Instalada</button>
+        <button className="btn secondary" type="button" aria-pressed={notesView==='history'}
+          onClick={()=>setNotesView('history')}>Últimas 5 versões</button>
       </div>
       {notesView!=='history' && <p className="update-notes-version">Versão {release.version}</p>}
-      <div className="update-notes-body">
+      <div className="update-notes-body" key={notesView}>
         {notesView==='history' ? <NotesText text={updateHistory}/> : release.text ? <NotesText text={release.text}/> : <p>Esta versão ainda não tem notas disponíveis.</p>}
       </div>
       {notesView!=='history' && release.url && <a className="btn secondary" href={release.url} target="_blank" rel="noopener noreferrer">Ver release no GitHub</a>}

@@ -41,6 +41,8 @@
   --glass-modal: linear-gradient(180deg, rgba(250, 254, 255, 0.92) 0%, rgba(232, 247, 255, 0.88) 100%);
   --glass-call: linear-gradient(180deg, rgba(220, 245, 255, 0.72) 0%, rgba(228, 250, 247, 0.66) 100%);
   --glass-tile: linear-gradient(180deg, rgba(255, 255, 255, 0.76) 0%, rgba(223, 244, 255, 0.58) 100%);
+  --glass-tile-participant: linear-gradient(180deg, rgba(223, 244, 255, 0.76) 0%, rgba(194, 232, 253, 0.58) 100%);
+  --glass-tile-muted-mic: linear-gradient(180deg, rgba(255, 242, 244, 0.76) 0%, rgba(255, 210, 218, 0.58) 100%);
   --glass-chip: rgba(255, 255, 255, 0.74);
   --glass-toast: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(222, 245, 255, 0.9) 100%);
   --glass-scrim: rgba(8, 34, 56, 0.36);
@@ -97,6 +99,8 @@
   --glass-modal: linear-gradient(180deg, rgba(12, 32, 56, 0.9) 0%, rgba(7, 20, 36, 0.88) 100%);
   --glass-call: linear-gradient(180deg, rgba(6, 20, 38, 0.74) 0%, rgba(5, 18, 32, 0.68) 100%);
   --glass-tile: linear-gradient(180deg, rgba(20, 50, 82, 0.66) 0%, rgba(8, 24, 44, 0.7) 100%);
+  --glass-tile-participant: var(--glass-tile);
+  --glass-tile-muted-mic: linear-gradient(180deg, rgba(77, 39, 53, 0.66) 0%, rgba(39, 19, 32, 0.7) 100%);
   --glass-chip: rgba(10, 28, 50, 0.78);
   --glass-toast: linear-gradient(180deg, rgba(16, 44, 76, 0.92) 0%, rgba(8, 25, 46, 0.92) 100%);
   --glass-scrim: rgba(2, 8, 18, 0.64);
@@ -744,7 +748,8 @@ dialog.picker { width: min(554px, 94vw); }
 .update-progress progress { display: block; width: 100%; accent-color: var(--accent); }
 .update-notes-button { white-space: nowrap; }
 .update-notes-button.has-news svg { color: var(--accent-ink); }
-.update-notes-nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.update-notes-nav { display: flex; gap: 8px; }
+.update-notes-nav .btn { flex: 1 1 0; min-width: 0; width: auto; padding-inline: 6px; text-align: center; white-space: normal; }
 .update-notes-nav [aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: -2px; }
 .update-notes-version { font-weight: 700; margin-block: 12px 6px; }
 .update-notes-body { max-height: 48vh; overflow: auto; overflow-wrap: anywhere; margin-bottom: 12px; }
