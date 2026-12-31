@@ -1,5 +1,4 @@
-## Diagnóstico e interface
+## Compartilhamento de tela
 
-- O log do servidor registra falhas ao iniciar uma transmissão ou trocar de tela. O acesso pode ser delegado com a permissão **Ver log do servidor**.
-- O app Windows usa o caminho de compatibilidade para compartilhar monitores e janelas e mostra mensagens de erro mais específicas.
-- Avisos no topo da tela e separador abaixo dos atalhos da barra lateral.
+- Corrigido o erro que impedia iniciar o compartilhamento de monitores e janelas na v1.0.15, com ou sem áudio.
+- O log registra a falha após a tentativa de captura. A seleção de áudio por aplicativo continua disponível.

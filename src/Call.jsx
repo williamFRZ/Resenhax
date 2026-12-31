@@ -340,7 +340,6 @@ export function useCall(report, send, connected, memberId) {
       }
       if (type==='cam') await local.setCameraEnabled(!local.isCameraEnabled)
       if (type==='screen') {
-        if(!local.isScreenShareEnabled)logScreenError('start',e)
         const {width,height,frameRate,contentHint,publish}=shareQuality(quality)
         const enabled=!local.isScreenShareEnabled
         await local.setScreenShareEnabled(enabled,{
@@ -355,7 +354,10 @@ export function useCall(report, send, connected, memberId) {
       }
     } catch(e) {
       if (type==='screen') {
-        if(!local.isScreenShareEnabled)window.brasa?.screenAudio?.(false).catch(()=>{})
+        if(!local.isScreenShareEnabled){
+          logScreenError('start',e)
+          window.brasa?.screenAudio?.(false).catch(()=>{})
+        }
         if(e.name==='NotReadableError')report('O Windows não conseguiu capturar a fonte selecionada. Confira se a tela está ativa ou a janela está aberta e tente de novo.')
         else if(!['NotAllowedError','AbortError'].includes(e.name))report('Não foi possível iniciar a transmissão. Tente compartilhar novamente.')
       }

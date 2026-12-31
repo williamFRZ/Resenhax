@@ -275,6 +275,19 @@ try{
  await a.getByRole('button',{name:'Desligar áudio do computador'}).waitFor()
  assert.equal(await a.evaluate(()=>window.audioGains.at(-1)),.48)
  await a.getByLabel('Parar de compartilhar',{exact:true}).click()
+ await a.evaluate(()=>{
+   const capture=navigator.mediaDevices.getDisplayMedia
+   navigator.mediaDevices.getDisplayMedia=async()=>{
+     navigator.mediaDevices.getDisplayMedia=capture
+     throw new DOMException('Falha simulada de captura','NotReadableError')
+   }
+ })
+ const captureFailure=a.waitForResponse(response=>response.url().endsWith('/api/server-log/screen-error'))
+ await a.getByLabel('Compartilhar tela',{exact:true}).click()
+ const failure=await captureFailure
+ assert.equal(failure.status(),200)
+ assert.deepEqual(failure.request().postDataJSON(),{event:'start',reason:'NotReadableError'})
+ await a.getByText(/O Windows não conseguiu capturar a fonte/).waitFor()
  await a.evaluate(()=>{window.failScreenAudio=true})
  await a.getByLabel('Compartilhar tela',{exact:true}).click()
  await a.getByText('O Windows não conseguiu capturar o áudio escolhido. A imagem continua sendo compartilhada.',{exact:true}).waitFor()

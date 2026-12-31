@@ -1,3 +1,7 @@
+## v1.0.16
+
+- Corrigida a falha da v1.0.15 que bloqueava o início do compartilhamento de tela.
+
 ## v1.0.15
 
 - Log de falhas de transmissão com acesso por cargo.
@@ -28,11 +32,3 @@
 - **Amigos** com abas laterais e janela de tamanho fixo.
 - **Usar esta foto** salva o avatar na hora, enquanto o nome e o status continuam editáveis.
 - A barra de **ERAs** ficou mais compacta, com **Enviar capa** em uma linha.
-
-## v1.0.11
-
-- A capa desliza para a esquerda ou para a direita ao alternar entre os peixes e a imagem do grupo.
-- A seta mantém a mesma altura ao pressionar. A animação respeita a preferência de movimento reduzido.
-
-
-- O botão **Atualizar** consulta o GitHub ao abrir a confirmação e antes de baixar. Se uma versão mais nova estiver disponível, o Resenhax oferece essa versão e permite pular atualizações intermediárias.
