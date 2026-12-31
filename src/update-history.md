@@ -1,3 +1,9 @@
+## v1.0.17
+
+- Mixer por aplicativo durante a live e modo de captura compatível no Windows.
+- Votação de presença nos eventos, com a lista de quem votou em cada opção.
+- Editor de áudio da mesa de sons e checagem das instalações do atualizador.
+
 ## v1.0.16
 
 - Corrigida a falha da v1.0.15 que bloqueava o início do compartilhamento de tela.
@@ -22,13 +28,3 @@
 - Bolinho inteiro no botão **Membros**, inclusive em janelas estreitas.
 - A tela de cadastro de aniversário volta a mostrar os campos de dia e mês acima do fundo.
 - O botão de parabéns agora diz **Bora comemorar!**.
-
-## v1.0.12
-
-- **Eventos** na barra lateral. Publique um evento com foto, título, data ou período, horário de Brasília, descrição e valor por pessoa. O cartão mostra **Reserve seus X pila** quando há um valor.
-- **Aniversários** com cadastro obrigatório de dia e mês na primeira entrada. No dia da festa, há uma mensagem de parabéns, um bolinho no painel de membros e adereços diferentes para o aniversariante e os convidados na call.
-- **Cargos** com seletor de cor, prévia e opção de voltar à cor padrão.
-- **Remover membro** em Configurações → Servidor → Membros. A remoção encerra a sessão, preserva o histórico e permite voltar com um novo convite.
-- **Amigos** com abas laterais e janela de tamanho fixo.
-- **Usar esta foto** salva o avatar na hora, enquanto o nome e o status continuam editáveis.
-- A barra de **ERAs** ficou mais compacta, com **Enviar capa** em uma linha.

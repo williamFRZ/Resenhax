@@ -37,6 +37,18 @@ dialog .event-summary p { margin: 0; white-space: pre-wrap; }
   background: var(--glass-active); color: var(--ink); font-size: 13px;
 }
 .event-creator { color: var(--muted); }
+.event-attendance { display: flex; flex-wrap: wrap; gap: 8px; }
+.event-attendance-option { position: relative; }
+.event-attendance-option .btn span { margin-inline-start: 4px; font-variant-numeric: tabular-nums; }
+.event-voters {
+  position: absolute; z-index: 2; inset-inline-start: 0; bottom: calc(100% + 6px);
+  width: max-content; max-width: min(170px, 36vw); padding: 6px 9px; border-radius: 8px;
+  border: 1px solid var(--border-water); background: var(--glass-modal); color: var(--ink);
+  box-shadow: 0 4px 14px var(--shadow-panel); font-size: 12px;
+  opacity: 0; pointer-events: none;
+}
+.event-attendance-option:hover .event-voters,
+.event-attendance-option:focus-within .event-voters { opacity: 1; }
 
 .birthday-setup {
   position: relative; z-index: 1; height: 100%;

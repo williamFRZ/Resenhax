@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react'
+import React,{useEffect,useId,useRef,useState} from 'react'
 import {CalendarDays,CalendarPlus,Clock,ImagePlus} from 'lucide-react'
 import {api,Modal} from './common'
 
@@ -79,7 +79,33 @@ function EventForm({today,created}) {
   </form>
 }
 
-function EventCard({event,author}) {
+function EventAttendance({event,member,voted,report}) {
+  const tooltip=useId()
+  const [busy,setBusy]=useState(false)
+  const votes=event.votes ?? []
+  const current=votes.find(vote=>vote.member===member)?.choice
+  async function vote(choice){
+    if(busy || choice===current)return
+    setBusy(true)
+    try{voted(event.id,await api('events/vote',{event:event.id,choice}))}
+    catch(error){report(error.message)}
+    finally{setBusy(false)}
+  }
+  return <div className="event-attendance" role="group" aria-label="Confirmação de presença">
+    {[['going','Vou'],['not-going','Não vou']].map(([choice,label])=>{
+      const names=votes.filter(vote=>vote.choice===choice).map(vote=>vote.name)
+      const id=tooltip+'-'+choice
+      return <div className="event-attendance-option" key={choice}>
+        <button type="button" className={'btn '+(current===choice?'primary':'secondary')}
+          aria-pressed={current===choice} aria-describedby={id} aria-disabled={busy}
+          onClick={()=>vote(choice)}>{label} <span>{names.length}</span></button>
+        <span className="event-voters" role="tooltip" id={id}>{names.length?names.join(', '):'Nenhum voto'}</span>
+      </div>
+    })}
+  </div>
+}
+
+function EventCard({event,author,member,voted,report}) {
   return <li className="event-card">
     {!!event.hasImage && <img className="event-cover" src={'/api/events/photo/'+event.id} alt="" loading="lazy"/>}
     <div className="event-summary">
@@ -91,11 +117,12 @@ function EventCard({event,author}) {
       {event.description && <p>{event.description}</p>}
       {event.costCents!==null && <strong className="event-cost">Reserve seus {(event.costCents%100?fractionalPrice:wholePrice).format(event.costCents/100)} pila</strong>}
       {author && <small className="event-creator">Organizado por {author.name}</small>}
+      <EventAttendance event={event} member={member} voted={voted} report={report}/>
     </div>
   </li>
 }
 
-export function Events({today,people,revision,close,report}) {
+export function Events({today,people,member,revision,close,report}) {
   const [section,setSection]=useState('upcoming')
   const [data,setData]=useState(null)
   const [error,setError]=useState('')
@@ -106,6 +133,10 @@ export function Events({today,people,revision,close,report}) {
     return ()=>{active=false}
   },[revision])
   const events=data?.[section] ?? []
+  function voted(id,votes){
+    const update=event=>event.id===id?{...event,votes}:event
+    setData(previous=>previous && {upcoming:previous.upcoming.map(update),past:previous.past.map(update)})
+  }
   return <Modal title="Eventos" close={close} cls="profile-settings event-settings">
     <div className="profile-settings-layout">
       <nav className="profile-settings-nav" aria-label="Seções de eventos">
@@ -129,7 +160,8 @@ export function Events({today,people,revision,close,report}) {
             {!data && !error && <p role="status">Carregando eventos…</p>}
             {data && events.length===0 && <p className="quiet">{section==='past'?'Nenhum evento anterior.':'Nenhum evento marcado.'}</p>}
             <ul className="events-list">
-              {events.map(event=><EventCard key={event.id} event={event} author={people[event.creator]}/>)}
+              {events.map(event=><EventCard key={event.id} event={event} author={people[event.creator]}
+                member={member} voted={voted} report={report}/>)}
             </ul>
           </>}
         </section>

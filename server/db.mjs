@@ -65,6 +65,12 @@ export function openDatabase(file) {
       description TEXT NOT NULL, cost_cents INTEGER, image BLOB
     );
     CREATE INDEX IF NOT EXISTS community_events_end_day ON community_events(end_day);
+    CREATE TABLE IF NOT EXISTS community_event_votes (
+      event INTEGER NOT NULL REFERENCES community_events(id),
+      member INTEGER NOT NULL REFERENCES users(id),
+      choice TEXT NOT NULL CHECK(choice IN ('going','not-going')),
+      PRIMARY KEY(event,member)
+    );
     CREATE TABLE IF NOT EXISTS gallery (
       id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT NOT NULL CHECK(category IN ('group','meme')),
       label TEXT NOT NULL, image BLOB NOT NULL

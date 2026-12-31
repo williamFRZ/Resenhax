@@ -13,6 +13,7 @@ import {useLocalShortcuts,holdLabel,keyboardHoldShortcut,mouseShortcut,storedHol
 import {shareQuality,defaultShareQuality,shareResolutions,shareFrameRates,applyShareQuality} from './share-quality'
 import {openScreenAudio} from './screen-audio'
 import {usePeerVolumes} from './playback-volume'
+import {ScreenAudioMixer} from './ScreenAudioPicker'
 import {screenErrorReasons} from '../server/roles.mjs'
 
 function logScreenError(event,error) {
@@ -393,7 +394,10 @@ export function useCall(report, send, connected, memberId) {
         if(live.current!==room || local.getTrackPublication('screen_share')!==publication)return
         const changed=info?.audioKey!==screenInfo?.audioKey
         if(info)setScreenInfo(info)
-        if(info && audioTrack && (!info.withAudio || changed))await local.unpublishTrack(audioTrack,true)
+        if(info && audioTrack && (!info.withAudio || changed)){
+          await closeScreenAudio()
+          await local.unpublishTrack(audioTrack,true)
+        }
         if(info?.withAudio && (!audioTrack || changed))await publishScreenAudio(room)
       }else{
         const [audio]=capture.getAudioTracks()
@@ -416,7 +420,7 @@ export function useCall(report, send, connected, memberId) {
   function closeScreenAudio() {
     screenAudioSource.current?.close()
     screenAudioSource.current=null
-    window.brasa?.screenAudio?.('audio-off').catch(()=>{})
+    return window.brasa?.screenAudio?.('audio-off').catch(()=>{})
   }
   async function publishScreenAudio(target) {
     const local=target.localParticipant
@@ -434,6 +438,7 @@ export function useCall(report, send, connected, memberId) {
       await local.publishTrack(source.track,{source:'screen_share_audio',forceStereo:true})
       if(target!==live.current || !local.isScreenShareEnabled || source.track.readyState==='ended')
         await local.unpublishTrack(source.track,true)
+      else return true
     }catch{
       source?.close()
       if(target===live.current){
@@ -441,6 +446,30 @@ export function useCall(report, send, connected, memberId) {
         if(local.isScreenShareEnabled)report('O Windows não conseguiu capturar o áudio escolhido. A imagem continua sendo compartilhada.')
       }
     }
+    return false
+  }
+  async function configureScreenAudio(ids) {
+    if(pending || !room?.localParticipant.isScreenShareEnabled || !window.brasa?.selectScreenAudio)return false
+    const local=room.localParticipant
+    setPending(true)
+    try{
+      const track=local.getTrackPublication('screen_share_audio')?.track
+      await closeScreenAudio()
+      if(track)await local.unpublishTrack(track,true)
+      if(live.current!==room || !local.isScreenShareEnabled)return false
+      const info=await window.brasa.selectScreenAudio(ids)
+      if(!info || live.current!==room || !local.isScreenShareEnabled)return false
+      setScreenInfo(info)
+      if(info.withAudio)return await publishScreenAudio(room)
+      if(ids?.length){
+        report('Os aplicativos selecionados foram fechados. Abra o mixer novamente.')
+        return false
+      }
+      return true
+    }catch{
+      if(live.current===room)report('Não foi possível aplicar o áudio da transmissão.')
+      return false
+    }finally{if(live.current===room)setPending(false)}
   }
   async function toggleScreenAudio() {
     if(pending || !room || !room.localParticipant.isScreenShareEnabled)return
@@ -460,7 +489,7 @@ export function useCall(report, send, connected, memberId) {
     return window.brasa?.onMute(action=>handleDesktopMute(action))
   },[room])
   useLocalShortcuts(room,action=>toggle(action==='deaf'?'deaf':'mic'))
-  return { room, channel, join, leave, toggle, switchScreen, toggleScreenAudio, mic, deaf, suspendingPlayback, pending, noise, configureMic, effect, report,
+  return { room, channel, join, leave, toggle, switchScreen, toggleScreenAudio, configureScreenAudio, mic, deaf, suspendingPlayback, pending, noise, configureMic, effect, report,
     settings,setSettings,volumes,muted,audio,speaking,screenInfo,quality,changeQuality,pushToTalk,pushShortcut,changePushToTalk,
     retrying:!!retryState.current,
     setVolume,
@@ -583,6 +612,7 @@ export function CallPanel({call, people, celebrating, visible, onShow, canManage
   const { channel,room,leave,toggle,mic,deaf,pending,volumes,muted,settings,setSettings } = call
   const [ownPreview,setOwnPreview]=useState(false)
   const [qualityOpen,setQualityOpen]=useState(false)
+  const [audioMixerOpen,setAudioMixerOpen]=useState(false)
   useEffect(()=>{if(!call.screenInfo?.preview)setOwnPreview(false)},[call.screenInfo])
   const [hidden,setHidden]=useState({})
   const [screenVolumes,setScreenVolumes]=useState({})
@@ -645,7 +675,7 @@ export function CallPanel({call, people, celebrating, visible, onShow, canManage
     task.catch(()=>call.report('Não foi possível mudar o modo de tela cheia.'))
   }
   const screen = local?.isScreenShareEnabled, camera = local?.isCameraEnabled
-  useEffect(()=>{if(!screen || !visible)setQualityOpen(false)},[screen,visible])
+  useEffect(()=>{if(!screen || !visible){setQualityOpen(false);setAudioMixerOpen(false)}},[screen,visible])
   if (!channel) return null
   const tile = (peer,sharing=false,inStage=sharing) => {
     const person = people[peer.identity]
@@ -675,6 +705,8 @@ export function CallPanel({call, people, celebrating, visible, onShow, canManage
         <PartyAvatar user={person} size={largeTiles?'clamp(52px, 32cqmin, 170px)':44}
           celebration={celebrating?.size>0} birthday={celebrating?.has(Number(peer.identity))}/>}
       {ownShare && <div className="share-actions">
+        {call.screenInfo && window.brasa?.screenAudioApps && <Icon label="Mixer de áudio da transmissão"
+          disabled={pending} onClick={()=>setAudioMixerOpen(true)}><AudioLines/></Icon>}
         <Icon label="Qualidade da transmissão" disabled={pending} onClick={()=>setQualityOpen(true)}><Settings2/></Icon>
         {ownPreview && <Icon label={fullscreen===peer.identity?'Sair da tela cheia':'Tela cheia'}
           onClick={e=>toggleFullscreen(e.currentTarget.closest('.tile'))}>{fullscreen===peer.identity?<Minimize2/>:<Maximize2/>}</Icon>}
@@ -751,5 +783,6 @@ export function CallPanel({call, people, celebrating, visible, onShow, canManage
     {screen && visible && qualityOpen && <Modal title="Qualidade da transmissão" close={()=>setQualityOpen(false)}>
       <ShareQualityFields call={call}/>
     </Modal>}
+    {screen && visible && audioMixerOpen && <ScreenAudioMixer close={()=>setAudioMixerOpen(false)} apply={call.configureScreenAudio}/>}
   </section>
 }

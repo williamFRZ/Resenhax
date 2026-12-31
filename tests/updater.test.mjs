@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {createHash} from 'node:crypto'
-import {mkdir,mkdtemp,readFile,writeFile} from 'node:fs/promises'
-import {join,resolve} from 'node:path'
+import {mkdir,mkdtemp,readFile,writeFile,rm} from 'node:fs/promises'
+import {dirname,join,resolve} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import updater from '../desktop/updater.cjs'
 
@@ -72,6 +72,13 @@ test('Atualizador baixa, verifica e prepara o executável em pasta de versão', 
   const source=join(data,'origem')
   await mkdir(join(source,'resources','app'),{recursive:true})
   await writeFile(join(source,'Resenhax.exe'),'executável de teste, sem código')
+  await writeFile(join(source,'resources.pak'),'recursos')
+  const appFiles=join(source,'resources','app')
+  await mkdir(join(appFiles,'desktop'))
+  await mkdir(join(appFiles,'bin'))
+  await writeFile(join(appFiles,'desktop','main.cjs'),'app')
+  await writeFile(join(appFiles,'desktop','preload.cjs'),'preload')
+  await writeFile(join(appFiles,'bin','screen-audio.exe'),'captura')
   await writeFile(join(source,'resources','app','package.json'),JSON.stringify({name:'resenhax',version}))
   const zip=join(data,'fixture.zip')
   execFileSync('tar.exe',['-a','-cf',zip,'-C',source,'.'],{windowsHide:true})
@@ -83,6 +90,8 @@ test('Atualizador baixa, verifica e prepara o executável em pasta de versão', 
   const exe=await installUpdate(asset,data,()=>{},fetcher)
   assert.equal(await readFile(exe,'utf8'),'executável de teste, sem código')
   assert.equal(await newerInstalled(data,'0.4.0-beta.9'),exe)
+  await rm(join(dirname(exe),'resources','app','bin','screen-audio.exe'))
+  assert.equal(await newerInstalled(data,'0.4.0-beta.9'),undefined,'não deve abrir uma cópia incompleta mesmo com marcador')
 })
 
 test('A limpeza mantém o executável ativo, versões mais novas e pastas não gerenciadas',async()=>{

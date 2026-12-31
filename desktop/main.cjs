@@ -6,17 +6,15 @@ const {createInterface}=require('node:readline')
 const {randomBytes,createHash}=require('node:crypto')
 const {createUpdater,newerInstalled,pruneOldVersions}=require('./updater.cjs')
 const {confirmUpdate}=require('./update-dialog.cjs')
-if(process.platform==='win32'){
-  // Use Chromium's DXGI/GDI capture paths on Windows systems where WGC cannot open the source.
-  const disabled=app.commandLine.getSwitchValue('disable-features')
-  app.commandLine.appendSwitch('disable-features',[disabled,'AllowWgcScreenCapturer','AllowWgcWindowCapturer'].filter(Boolean).join(','))
-}
 const root = path.resolve(__dirname,'..')
 const preview = process.env.BRASA_TEST_DIR && process.argv.includes('--user-data-dir='+process.env.BRASA_TEST_DIR) ? process.env.BRASA_TEST_DIR : ''
 // Keep the existing database, server identity and Electron sessions on upgrade.
 app.setPath('userData',preview ? path.resolve(preview) : path.join(app.getPath('appData'),'Brasa'))
 app.setName('Resenhax')
 const data = app.getPath('userData')
+const captureModeFile=path.join(data,'captura-compativel')
+const captureCompatibility=process.platform==='win32' && fs.existsSync(captureModeFile)
+if(captureCompatibility)app.disableHardwareAcceleration()
 const communityOrigin = preview && process.env.BRASA_TEST_COMMUNITY || 'https://54.20.193.106'
 const themeFile = path.join(data,'tema.txt')
 const screenSources=new WeakMap()
@@ -122,6 +120,12 @@ function listAudioApps() {
   })
 }
 
+function audioAppKey(app) {return app.pid+'@'+app.started}
+function screenShareInfo(capture){
+  return {preview:capture.preview,monitor:capture.monitor,withAudio:capture.withAudio,canAudio:isolatedScreenAudio && capture.audioApps?.length!==0,
+    audioKey:capture.audioApps?.map(audioAppKey).sort().join(',') ?? null}
+}
+
 async function startScreenAudio(web,capture) {
   if(!isolatedScreenAudio || capture.stopAudio)return false
   const sources=capture.audioApps ?? [null]
@@ -223,7 +227,7 @@ function setupSecurity(){
         const answer=(event,id,withAudio,pids)=>{
           if(event.sender!==web || event.senderFrame!==web.mainFrame)return
           const video=screens.find(screen=>screen.id===id)
-          const audioApps=Array.isArray(pids)?apps.filter(app=>pids.includes(app.pid)).slice(0,8):null
+          const audioApps=pids==null?null:apps.filter(app=>Array.isArray(pids) && pids.includes(app.pid)).slice(0,8)
           finish(video?{video,audioApps,withAudio:isolatedScreenAudio && withAudio===true && (audioApps===null || audioApps.length>0)}:null)
         }
         const cancel=()=>{ if(!web.isDestroyed())web.send('screen-choice-dismiss'); finish(null) }
@@ -358,9 +362,29 @@ function registerSwitch(){
   ipcMain.handle('screen-share-info',event=>{
     if(!primary(event))return null
     const capture=screenSources.get(event.sender)
-    return capture?{preview:capture.preview,monitor:capture.monitor,withAudio:capture.withAudio,
-      canAudio:isolatedScreenAudio && capture.audioApps?.length!==0,
-      audioKey:capture.audioApps?.map(app=>app.pid+'@'+app.started).sort().join(',') ?? null}:null
+    return capture?screenShareInfo(capture):null
+  })
+  ipcMain.handle('screen-audio-apps',async event=>{
+    if(!primary(event) || !isolatedScreenAudio)return null
+    const capture=screenSources.get(event.sender)
+    if(!capture)return null
+    const apps=await listAudioApps()
+    if(!primary(event) || screenSources.get(event.sender)!==capture)return null
+    return {apps:apps.map(app=>({id:audioAppKey(app),label:app.label})),
+      selected:capture.audioApps?.map(audioAppKey) ?? null,enabled:!!capture.stopAudio}
+  })
+  ipcMain.handle('screen-audio-selection',async(event,ids)=>{
+    if(!primary(event) || !isolatedScreenAudio)return null
+    const capture=screenSources.get(event.sender)
+    if(!capture)return null
+    if(ids!==null && (!Array.isArray(ids) || ids.length>8 || ids.some(id=>typeof id!=='string' || !/^\d+@\d+$/.test(id))))
+      throw Error('Seleção de áudio inválida.')
+    const apps=ids?.length?await listAudioApps():[]
+    if(!primary(event) || screenSources.get(event.sender)!==capture)return null
+    capture.stopAudio?.()
+    capture.audioApps=ids===null?null:apps.filter(app=>ids.includes(audioAppKey(app)))
+    capture.withAudio=capture.audioApps===null || capture.audioApps.length>0
+    return screenShareInfo(capture)
   })
   ipcMain.handle('playback-volume',(event,kind,value)=>{
     if(!primary(event) || kind!=='soundboard')throw Error('Preferência de volume inválida.')
@@ -446,6 +470,25 @@ function showWindow() {
   win.show()
   win.focus()
 }
+async function changeCaptureCompatibility(){
+  const web=win?.webContents
+  if(!web || !owned(web))return
+  const {response}=await dialog.showMessageBox(win,{
+    type:'question', title:'Reiniciar o Resenhax?',
+    message:captureCompatibility?'Desativar o modo de captura compatível?':'Ativar o modo de captura compatível?',
+    detail:'O Resenhax será reiniciado. Se você estiver numa chamada, entre de novo depois.',
+    buttons:['Reiniciar','Cancelar'],defaultId:1,cancelId:1
+  })
+  if(response!==0 || !owned(web))return
+  try {
+    if(captureCompatibility)fs.rmSync(captureModeFile,{force:true})
+    else fs.writeFileSync(captureModeFile,'1')
+    app.relaunch()
+    app.quit()
+  }catch{
+    dialog.showErrorBox('Captura compatível','Não foi possível salvar a preferência de captura.')
+  }
+}
 function createTray() {
   tray=new Tray(icon)
   tray.setToolTip('Resenhax')
@@ -453,6 +496,10 @@ function createTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     {label:'Abrir Resenhax',click:showWindow},
     {label:'Ocultar na bandeja',click:()=>win?.hide()},
+    ...(process.platform==='win32'?[{
+      label:captureCompatibility?'Desativar captura compatível…':'Ativar captura compatível…',
+      click:changeCaptureCompatibility
+    }]:[]),
     {type:'separator'},
     {label:'Sair do Resenhax',click:()=>app.quit()}
   ]))

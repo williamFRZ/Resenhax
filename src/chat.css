@@ -490,6 +490,20 @@ dialog.sticker-dialog { width: min(500px,94vw); }
 .soundboard ul { display: grid; gap: 6px; list-style: none; padding: 0; max-height: 38vh; overflow: auto; }
 .soundboard li { display: flex; gap: 6px; }
 .soundboard li .btn { flex: 1; justify-content: flex-start; overflow-wrap: anywhere; }
+.sound-trim form { gap: 13px; }
+.sound-trim-wave { display: grid; gap: 6px; }
+.sound-trim-bars {
+  display: flex; gap: 2px; align-items: center; position: relative; overflow: hidden;
+  height: 72px; padding: 5px; border-radius: 10px; border: 1px solid var(--border-water);
+  background: var(--glass-input);
+}
+.sound-trim-bars i { flex: 1; background: var(--accent-ink); border-radius: 4px; opacity: .65; }
+.sound-trim-bars b {
+  position: absolute; top: 0; bottom: 0; border: 2px solid var(--accent);
+  background: color-mix(in srgb,var(--accent) 20%,transparent); border-radius: 6px;
+}
+.sound-trim-times { display: flex; justify-content: space-between; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sound-trim input[type='range'] { width: 100%; accent-color: var(--accent); }
 
 .text-view { display: flex; flex: 1; min-height: 0; }
 .text-view[hidden] { display: none; }

@@ -178,15 +178,23 @@ try{
  await b.getByLabel('Desligar câmera',{exact:true}).click()
  await a.evaluate(()=>{
   let receive,tone
+  let selected=null
+  const apps=[{id:'101@123',label:'Aplicativo A'},{id:'102@456',label:'Aplicativo B'}]
+  const shareInfo=()=>({preview:true,monitor:true,canAudio:selected?.length!==0,
+    withAudio:selected===null?!!window.startWithAudio:selected.length>0,audioKey:selected?.join(',') ?? null})
   window.brasa={
     screenAudio:async action=>{
       clearInterval(tone)
+      tone=null
+      if(action===false)selected=null
       if(action===true && window.failScreenAudio)return false
       if(action===true)tone=setInterval(()=>receive(new Uint8Array(1764)),10)
       return true
     },
     onScreenPcm:fn=>{receive=fn;return ()=>{receive=null}},
-    screenShareInfo:async()=>({preview:true,monitor:true,canAudio:true,withAudio:!!window.startWithAudio}),
+    screenShareInfo:async()=>shareInfo(),
+    screenAudioApps:async()=>({apps,selected,enabled:!!tone}),
+    selectScreenAudio:async ids=>{selected=ids;window.appliedAudioApps=ids;return {...shareInfo(),withAudio:ids===null || ids.length>0}},
     onMute:()=>()=>{}
   }
   const canvas=document.createElement('canvas');canvas.width=960;canvas.height=540
@@ -236,6 +244,29 @@ try{
  await a.getByRole('button',{name:'Ligar áudio do computador'}).click()
  await mixer.waitFor()
  assert.equal(await b.locator('.share video').evaluate(video=>video===window.sharedVideo),true)
+ await a.getByRole('button',{name:'Mixer de áudio da transmissão'}).click()
+ const liveAudio=a.getByRole('dialog',{name:'Mixer de áudio da transmissão'})
+ await liveAudio.getByLabel('Áudio da transmissão').selectOption('apps')
+ await liveAudio.getByLabel('Aplicativo A',{exact:true}).check()
+ await liveAudio.getByRole('button',{name:'Aplicar áudio'}).click()
+ await liveAudio.waitFor({state:'detached'})
+ assert.deepEqual(await a.evaluate(()=>window.appliedAudioApps),['101@123'])
+ await mixer.waitFor()
+ await a.getByRole('button',{name:'Mixer de áudio da transmissão'}).click()
+ assert.equal(await liveAudio.getByLabel('Aplicativo A',{exact:true}).isChecked(),true)
+ assert.equal(await liveAudio.getByLabel('Aplicativo B',{exact:true}).isChecked(),false)
+ await liveAudio.getByLabel('Aplicativo A',{exact:true}).uncheck()
+ await liveAudio.getByRole('button',{name:'Aplicar áudio'}).click()
+ await liveAudio.waitFor({state:'detached'})
+ await mixer.waitFor({state:'detached'})
+ assert.deepEqual(await a.evaluate(()=>window.appliedAudioApps),[])
+ assert.equal(await b.locator('.share video').evaluate(video=>video===window.sharedVideo),true)
+ await a.getByRole('button',{name:'Mixer de áudio da transmissão'}).click()
+ await liveAudio.getByLabel('Áudio da transmissão').selectOption('all')
+ await liveAudio.getByRole('button',{name:'Aplicar áudio'}).click()
+ await liveAudio.waitFor({state:'detached'})
+ await mixer.waitFor()
+ console.log('Mixer alternou entre áudio geral, aplicativo selecionado e silêncio sem trocar o vídeo.')
  await b.locator('.share video').dblclick()
  await b.locator('.share-stage[data-focus="screen_share"]').waitFor()
  await b.locator('.share video').dblclick()
@@ -314,7 +345,7 @@ try{
  assert.equal(await holdToTalk.getAttribute('aria-checked'),'false')
  await a.getByRole('dialog',{name:'Configurações de áudio'}).getByRole('button',{name:'Fechar',exact:true}).click()
  console.log('Perfil de transmissão e microfone por pressão verificados.')
- const sampleRate=8000
+ const sampleRate=10000
  const silentWav=Buffer.alloc(44+sampleRate*2*30)
  silentWav.write('RIFF',0)
  silentWav.writeUInt32LE(silentWav.length-8,4)
@@ -328,12 +359,23 @@ try{
  silentWav.writeUInt16LE(16,34)
  silentWav.write('data',36)
  silentWav.writeUInt32LE(silentWav.length-44,40)
+ for(let i=13*sampleRate;i<25*sampleRate;i++)silentWav.writeInt16LE(1000,44+i*2)
  for(const page of [a,b])assert.equal(await page.getByRole('region',{name:'DJ da chamada'}).count(),0)
  await a.getByLabel('Mesa de sons',{exact:true}).click()
  const board=a.getByRole('dialog',{name:'Mesa de sons',exact:true})
  const effect=a.waitForEvent('filechooser')
  await board.getByRole('button',{name:'Adicionar efeito',exact:true}).click()
  await (await effect).setFiles({name:'Som de teste.wav',mimeType:'audio/wav',buffer:silentWav})
+ const trim=a.getByRole('dialog',{name:'Cortar áudio',exact:true})
+ await trim.getByRole('slider',{name:'Início do trecho'}).fill('13')
+ const upload=a.waitForRequest(request=>request.url().endsWith('/api/soundboard/add'))
+ await trim.getByRole('button',{name:'Enviar trecho',exact:true}).click()
+ const excerpt=Buffer.from((await upload).postDataJSON().data,'base64')
+ assert.equal(excerpt.toString('ascii',0,4),'RIFF')
+ assert.equal(excerpt.readUInt32LE(40)/excerpt.readUInt32LE(28),12)
+ assert.ok(excerpt.length<=512*1024)
+ assert.ok(excerpt.readInt16LE(244)>500,'o corte deve começar dentro da região selecionada')
+ await trim.waitFor({state:'detached'})
  const played=b.waitForResponse(res=>res.url().includes('/api/soundboard/audio/') && res.ok())
  await board.getByRole('button',{name:'Som de teste',exact:true}).click()
  await played

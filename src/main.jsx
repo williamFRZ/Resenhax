@@ -20,6 +20,7 @@ import {BirthdaySetup,BirthdayBanner,BirthdayParty} from './Birthdays'
 import {BirthdayConfetti} from './BirthdayConfetti'
 import {NewYear} from './NewYear'
 import {ServerLog} from './ServerLog'
+import {ScreenAudioApps} from './ScreenAudioPicker'
 import {canManage,roleName} from '../server/roles.mjs'
 
 function CopyLink({value,label}) {
@@ -349,7 +350,7 @@ function Room({state,refresh,theme,toggleTheme}) {
       <div className="row"><button className="btn secondary" disabled={deletingBusy} onClick={()=>setDeleting(null)}>Cancelar</button>
         <button className="btn remove" disabled={deletingBusy} onClick={removeChannel}>Excluir</button></div>
     </Modal>}
-    {modal==='events' && <Events today={birthdayDay} revision={eventRevision} people={people} close={close} report={report}/>}
+    {modal==='events' && <Events today={birthdayDay} revision={eventRevision} people={people} member={me.id} close={close} report={report}/>}
     {modal==='server-log' && permit('viewServerLog') && <ServerLog close={close}/>}
     {modal==='birthday' && celebrants.length>0 && <BirthdayParty celebrants={celebrants} close={close}
       celebrate={()=>{
@@ -402,7 +403,7 @@ function ScreenChoice() {
   const [switching,setSwitching]=useState(false)
   useEffect(()=>window.brasa?.onScreenChoice((options,current)=>{
     setWithAudio(!!current?.withAudio);setSwitching(!!current?.switching);setTab('screen');setScreens(options)
-    setAudioApps(current?.audioApps ?? null)
+    setAudioApps(current?.audioApps?.map(({pid,label})=>({id:pid,label})) ?? null)
     setSelectedApps(current?.audioPids?.filter(pid=>current.audioApps?.some(app=>app.pid===pid)) ?? null)
   }),[])
   if(!screens)return null
@@ -428,26 +429,8 @@ function ScreenChoice() {
       <input type="checkbox" aria-label="Incluir áudio do computador" checked={withAudio} onChange={event=>setWithAudio(event.target.checked)}/>
       <span><b>Incluir áudio do computador</b><small>Você continua ouvindo a call. O som do Resenhax fica fora da live.</small></span>
     </label>}
-    {withAudio && audioApps && <div className="screen-audio-apps stack">
-      <label>Áudio da transmissão
-        <select value={selectedApps===null?'all':'apps'} onChange={event=>setSelectedApps(event.target.value==='all'?null:[])}>
-          <option value="all">Som do computador</option>
-          <option value="apps">Som dos aplicativos selecionados</option>
-        </select>
-      </label>
-      {selectedApps!==null && <fieldset className="screen-audio-app-list">
-        <legend>Aplicativos abertos</legend>
-        {audioApps.length===0 && <small>Abra um aplicativo e reabra o seletor para atualizar a lista.</small>}
-        {audioApps.map(({pid,label})=><label key={pid}>
-          <input type="checkbox" checked={selectedApps.includes(pid)}
-            disabled={selectedApps.length>=8 && !selectedApps.includes(pid)}
-            onChange={event=>setSelectedApps(event.target.checked?selectedApps.concat(pid):selectedApps.filter(id=>id!==pid))}/>
-          <span>{label}</span>
-        </label>)}
-      </fieldset>}
-      {!audioReady && <small>Marque pelo menos um aplicativo ou desative o áudio para continuar.</small>}
-      {selectedApps?.length===8 && <small>Limite de oito aplicativos por transmissão.</small>}
-    </div>}
+    {withAudio && audioApps && <ScreenAudioApps apps={audioApps} selected={selectedApps} change={setSelectedApps}/>}
+    {!audioReady && <small>Marque pelo menos um aplicativo ou desative o áudio para continuar.</small>}
     {['screen','window'].map(kind=>{
       const options=screens.filter(screen=>screen.id.startsWith(kind+':'))
       const SourceIcon=kind==='screen'?Monitor:AppWindow

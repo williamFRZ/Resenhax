@@ -1,6 +1,6 @@
 const {createHash}=require('node:crypto')
 const {createWriteStream}=require('node:fs')
-const {mkdir,mkdtemp,readFile,rm,writeFile,stat,realpath,readdir}=require('node:fs/promises')
+const {mkdir,mkdtemp,readFile,rm,writeFile,lstat,realpath,readdir}=require('node:fs/promises')
 const {join,resolve,relative,sep,dirname}=require('node:path')
 const {Readable,Transform}=require('node:stream')
 const {pipeline}=require('node:stream/promises')
@@ -99,10 +99,20 @@ async function unpack(zipPath,folder,version) {
       }
     }
   }finally{archive.close()}
-  const manifest=JSON.parse(await readFile(join(folder,'resources','app','package.json'),'utf8'))
-  const exe=join(folder,'Resenhax.exe')
-  if(manifest.name!=='resenhax' || manifest.version!==version || !(await stat(exe)).isFile())
+  return validateInstallation(folder,version)
+}
+
+async function validateInstallation(folder,version) {
+  const appFolder=join(folder,'resources','app')
+  const manifest=JSON.parse(await readFile(join(appFolder,'package.json'),'utf8'))
+  if(manifest.name!=='resenhax' || manifest.version!==version)
     throw new Error('A versão dentro do pacote não confere.')
+  const exe=join(folder,'Resenhax.exe')
+  const files=[exe,join(folder,'resources.pak'),join(appFolder,'desktop','main.cjs'),
+    join(appFolder,'desktop','preload.cjs'),join(appFolder,'bin','screen-audio.exe')]
+  const installed=await Promise.all(files.map(file=>lstat(file).catch(()=>null)))
+  if(installed.some(file=>!file?.isFile() || file.size===0))
+    throw new Error('A instalação do Resenhax está incompleta.')
   return exe
 }
 
@@ -133,10 +143,11 @@ async function newerInstalled(data,current) {
   let next
   for(const dir of dirs) {
     if(!dir.isDirectory() || !/^[a-z0-9.-]+$/i.test(dir.name))continue
-    const version=await readFile(join(base,dir.name,'.resenhax-version'),'utf8').catch(()=>'')
+    const folder=join(base,dir.name)
+    const version=await readFile(join(folder,'.resenhax-version'),'utf8').catch(()=>'')
     if(compare(version,next?.version || current)<=0 || !dir.name.startsWith(version+'-'))continue
-    const exe=join(base,dir.name,'Resenhax.exe')
-    if((await stat(exe).catch(()=>null))?.isFile())next={version,exe}
+    const exe=await validateInstallation(folder,version).catch(()=>null)
+    if(exe)next={version,exe}
   }
   return next?.exe
 }

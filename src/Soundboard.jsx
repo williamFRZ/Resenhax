@@ -3,6 +3,7 @@ import {Music2,Play,Trash2,X} from 'lucide-react'
 import {api,Icon} from './common'
 
 import {usePlaybackVolume} from './playback-volume'
+import {SoundTrim,decodeSound,maxSoundBytes,maxSoundSeconds,soundExcerpt} from './SoundTrim'
 const soundUrl=id=>'/api/soundboard/audio/'+id
 
 export function Soundboard({room,user,silent,output,report,canManageSounds}) {
@@ -10,6 +11,7 @@ export function Soundboard({room,user,silent,output,report,canManageSounds}) {
   const [sounds,setSounds]=useState([])
   const [volume,setVolume]=usePlaybackVolume('soundboard','resenhax-mesa-volume',50)
   const [pending,setPending]=useState(false)
+  const [clip,setClip]=useState(null)
   const input=useRef(), trigger=useRef(), drawer=useRef()
   const players=useRef(new Map())
   const titleId=useId()
@@ -26,7 +28,7 @@ export function Soundboard({room,user,silent,output,report,canManageSounds}) {
       player.load()
       players.current.delete(player)
     }
-    const limit=setTimeout(stop,12000)
+    const limit=setTimeout(stop,maxSoundSeconds*1000)
     players.current.set(player,stop)
     player.addEventListener('ended',stop,{once:true})
     player.addEventListener('error',stop,{once:true})
@@ -62,6 +64,7 @@ export function Soundboard({room,user,silent,output,report,canManageSounds}) {
   useEffect(()=>{
     if(!open)return
     function outside(event){
+      if(event.target.closest?.('dialog.sound-trim'))return
       if(!drawer.current?.contains(event.target) && !trigger.current?.contains(event.target))setOpen(false)
     }
     function escape(event){
@@ -81,24 +84,30 @@ export function Soundboard({room,user,silent,output,report,canManageSounds}) {
     try{setSounds(await api('soundboard'))}catch(error){report(error.message)}
   }
 
+  async function upload(name,blob){
+    const data=await new Promise((resolve,reject)=>{
+      const reader=new FileReader()
+      reader.addEventListener('load',()=>resolve(reader.result.split(',')[1]),{once:true})
+      reader.addEventListener('error',()=>reject(Error('Não foi possível abrir o arquivo.')),{once:true})
+      reader.readAsDataURL(blob)
+    })
+    await api('soundboard/add',{name,data})
+    await reload()
+  }
   async function add(event) {
     const file=event.target.files?.[0]
     event.target.value=''
     if(!file)return
-    if(file.size>512*1024 || !/\.(mp3|wav|webm)$/i.test(file.name)){
-      report('Use um efeito MP3, WAV ou WebM de até 512 KB.')
+    if(file.size>32*1024*1024 || !/\.(mp3|wav|webm)$/i.test(file.name)){
+      report('Use um áudio MP3, WAV ou WebM de até 32 MB para recortar.')
       return
     }
     setPending(true)
     try {
-      const data=await new Promise((resolve,reject)=>{
-        const reader=new FileReader()
-        reader.addEventListener('load',()=>resolve(reader.result.split(',')[1]),{once:true})
-        reader.addEventListener('error',()=>reject(Error('Não foi possível abrir o arquivo.')),{once:true})
-        reader.readAsDataURL(file)
-      })
-      await api('soundboard/add',{name:file.name.replace(/\.[^.]+$/,'').trim().slice(0,40),data})
-      await reload()
+      const name=file.name.replace(/\.[^.]+$/,'').trim().slice(0,40) || 'Efeito de áudio'
+      const buffer=await decodeSound(file)
+      if(buffer.duration>maxSoundSeconds){setClip({name,buffer});return}
+      await upload(name,file.size>maxSoundBytes?await soundExcerpt(buffer,0,buffer.duration):file)
     }catch(error){report(error.message)}
     finally{setPending(false)}
   }
@@ -130,5 +139,6 @@ export function Soundboard({room,user,silent,output,report,canManageSounds}) {
         {pending?'Enviando…':'Adicionar efeito'}
       </button>
     </section>}
+    {clip && <SoundTrim clip={clip} close={()=>setClip(null)} save={upload} volume={silent?0:volume} output={output}/>}
   </>
 }

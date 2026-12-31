@@ -497,6 +497,19 @@ test('Eventos persistem e o dia de aniversário é compartilhado sem divulgar a 
   assert.equal(created.body.endDay,endDay)
   assert.equal(created.body.hasImage,1)
   assert.deepEqual((await admin('events')).body.upcoming,[created.body])
+  const event=created.body.id
+  const invite=(await admin('invite',{})).body.code
+  const attendee=await call('enter',{name:'Vera',device:guestDevice(),invite})
+  const attendeeVote=choice=>call('events/vote',{event,choice},attendee.cookie)
+  assert.equal((await call('events/vote',{event,choice:'going'})).status,401)
+  assert.equal((await attendeeVote('talvez')).status,400)
+  assert.equal((await admin('events/vote',{event:999999,choice:'going'})).status,404)
+  assert.equal((await admin('events/vote',{event,choice:'going'})).status,200)
+  assert.ok((await attendeeVote('not-going')).body.some(vote=>vote.name==='Vera' && vote.choice==='not-going'))
+  assert.equal((await attendeeVote('going')).status,200)
+  const votes=(await admin('events')).body.upcoming[0].votes
+  assert.equal(votes.length,2)
+  assert.ok(votes.every(vote=>vote.choice==='going'))
   const photo=await fetch(s.origin+'/api/events/photo/'+created.body.id,{headers:{cookie:owner.cookie}})
   assert.equal(photo.status,200)
   assert.equal(photo.headers.get('content-type'),'image/webp')

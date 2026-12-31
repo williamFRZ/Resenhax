@@ -190,6 +190,14 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         hub.broadcast({type:'events'})
         return json(event,201)
       }
+      if(post && path==='/api/events/vote'){
+        rate('event-vote:'+user.id,30)
+        const input=await payload(req,1024)
+        ensure(session(req),'Entre de novo para continuar.',401)
+        const votes=celebration.voteEvent(user.id,input)
+        hub.broadcast({type:'events'})
+        return json(votes)
+      }
       if(!post && path==='/api/soundboard')return json(db.all('SELECT id,name,owner FROM soundboard ORDER BY id'))
       if(!post && path.startsWith('/api/soundboard/audio/')){
         const item=db.get('SELECT mime,bytes FROM soundboard WHERE id=?',number(path.split('/').at(-1)))
