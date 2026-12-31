@@ -89,6 +89,7 @@ export function realtime(http, db, validOrigin, session, community) {
       for(const client of hub.clients) if(client.voice===id) client.voice=null
       presence()
     },
+    revokeMember(id) { for(const c of hub.clients) if(c.user===id)c.close(4001,'member removed') },
     revoke(hash) { for (const c of hub.clients) if (c.token === hash) c.close(4001, 'logout') },
     stop() {
       clearInterval(timer)

@@ -1,3 +1,4 @@
+import {completeBirthday} from './birthday-fixture.mjs'
 import { _electron as electron } from 'playwright'
 import { resolve } from 'node:path'
 import { mkdir, mkdtemp, readFile } from 'node:fs/promises'
@@ -30,6 +31,7 @@ async function start(dir) {
 async function signup(p,name) {
   await p.fill('[name=name]',name)
   await p.locator('form .primary').click()
+  await completeBirthday(p)
   await p.locator('.account').waitFor()
 }
 async function call(p) {
@@ -115,6 +117,7 @@ try {
   await b.getByText('Aguardando aprovação…',{exact:true}).waitFor()
   await a.getByText('visitante',{exact:true}).waitFor()
   await click(a,'Aprovar')
+  await completeBirthday(b)
   await b.locator('.account').waitFor()
   assert.equal(await b.locator('.cover').innerText(),'Resenha da VPN')
   await click(a,'Fechar')

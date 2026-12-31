@@ -485,5 +485,12 @@ dialog.sticker-dialog { width: min(500px,94vw); }
 .paste-preview img { width: 72px; height: 56px; object-fit: contain; border-radius: 6px; }
 .paste-preview .row { margin-top: 5px; gap: 6px; }
 
+.eras-chat .composer { padding: 5px 7px; gap: 7px; border-radius: 12px; }
+.eras-chat .composer > .btn {
+  flex: none; min-height: 34px; padding: 5px 9px; gap: 6px;
+  border-radius: 9px; font-size: 13px; white-space: nowrap;
+}
+.eras-chat .composer > .btn svg { width: 16px; height: 16px; flex: none; }
+.eras-chat .composer textarea { min-width: 0; }
 .eras-chat .chat-image { width: min(420px, 100%); aspect-ratio: 1; max-height: none; object-fit: contain; }
 .share-quality-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Users, UserRoundPlus, Plus, Volume2, MicOff, Hash, X, Copy, Check, Crown,
-  Search, Menu, WifiOff, Monitor, AppWindow, Trash2, MessageCircle, Pencil, ImageIcon, Settings, ChevronLeft, ChevronRight } from 'lucide-react'
+  Search, Menu, WifiOff, Monitor, AppWindow, Trash2, MessageCircle, Pencil, ImageIcon, Settings, ChevronLeft, ChevronRight, CalendarDays, Cake } from 'lucide-react'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/plus-jakarta-sans'
 import './style.css'
@@ -15,6 +15,8 @@ import { useCall, CallPanel, PeerAudio } from './Call'
 import {installUiSounds} from './sounds'
 import {UpdateButton} from './UpdateButton'
 import {CommunitySettings} from './CommunitySettings'
+import {Events} from './Events'
+import {BirthdaySetup,BirthdayBanner,BirthdayParty} from './Birthdays'
 import {canManage,roleName} from '../server/roles.mjs'
 
 function CopyLink({value,label}) {
@@ -67,6 +69,8 @@ function NewChannel({kind,close,change,existing}) {
 
 function Room({state,refresh,theme,toggleTheme}) {
   const [members,setMembers]=useState(state.members)
+  const [birthdays,setBirthdays]=useState(state.birthdays)
+  const [eventRevision,refreshEvents]=useState(0)
   const [community,setCommunity]=useState(()=>({title:state.title,cover:state.cover,roles:state.roles ?? []}))
   const coverKey='resenhax-cover-choice:'+state.me
   const [coverChoice,setCoverChoice]=useState(()=>localStorage.getItem(coverKey) ?? 'group')
@@ -102,6 +106,17 @@ function Room({state,refresh,theme,toggleTheme}) {
   voiceVisible.current=viewingCall
   const people=Object.fromEntries(members.map(p=>[p.id,p]))
   const status=Object.fromEntries(peers.map(p=>[p.id,p]))
+  const celebrants=(birthdays?.members ?? []).map(id=>people[id]).filter(user=>user && !user.removed)
+  const celebrating=new Set(celebrants.map(user=>user.id))
+  const myBirthday=celebrating.has(state.me)
+  const birthdayDay=birthdays?.day
+  useEffect(()=>{
+    if(!myBirthday || !birthdayDay)return
+    const key='resenhax-birthday-seen:'+state.me
+    if(localStorage.getItem(key)===birthdayDay)return
+    localStorage.setItem(key,birthdayDay)
+    open(view=>view || 'birthday')
+  },[myBirthday,birthdayDay,state.me])
   const me=people[state.me], selectedChannel=channels.find(c=>c.id===current && c.kind==='text') || channels.find(c=>c.kind==='text')
   const channel=selectedChannel.direct?{...selectedChannel,name:people[selectedChannel.peer]?.name || selectedChannel.name}:selectedChannel
   const permit=permission=>canManage(me,community.roles,permission)
@@ -124,7 +139,13 @@ function Room({state,refresh,theme,toggleTheme}) {
   }
   useEffect(()=>{
     if (location.hash) history.replaceState(null,'','/')
-    let active=true, retry, backoff=750, socialRequest=0
+    let active=true, retry, backoff=750, socialRequest=0, birthdayRequest=0
+    async function refreshBirthdays(){
+      const request=++birthdayRequest
+      try{const next=await api('birthdays');if(active && request===birthdayRequest)setBirthdays(next)}catch{}
+    }
+    const birthdayTimer=setInterval(refreshBirthdays,60_000)
+    window.addEventListener('focus',refreshBirthdays)
     const refreshSocial=async()=>{
       const request=++socialRequest
       try{const next=await api('social');if(active && request===socialRequest)setSocial(next)}catch{}
@@ -135,10 +156,12 @@ function Room({state,refresh,theme,toggleTheme}) {
       conn.onmessage=e=>{
         if(!active)return
         const data=JSON.parse(e.data)
-        if(data.type==='sync'){if(data.community)setCommunity(data.community);setMembers(data.members);setChannels(data.channels);connect(true);backoff=750;refreshSocial()}
+        if(data.type==='sync'){if(data.community)setCommunity(data.community);setMembers(data.members);setChannels(data.channels);connect(true);backoff=750;refreshSocial();refreshBirthdays();refreshEvents(value=>value+1)}
         if(data.type==='channels')setChannels(data.channels)
         if(data.type==='member'){setMembers(prev=>upsert(prev,data.user));refreshSocial()}
         if(data.type==='social')refreshSocial()
+        if(data.type==='events')refreshEvents(value=>value+1)
+        if(data.type==='birthdays')refreshBirthdays()
         if(data.type==='soundboard')window.dispatchEvent(new CustomEvent('resenhax-soundboard',{detail:data}))
         if(data.type==='community'){
           const {title,cover,roles}=data
@@ -164,7 +187,8 @@ function Room({state,refresh,theme,toggleTheme}) {
     ws()
     const resized=()=>{ if(window.innerWidth<1060)showRoster(false);if(window.innerWidth>=760)showNav(false) }
     window.addEventListener('resize',resized)
-    return ()=>{ active=false; clearTimeout(retry); clearTimeout(timeout.current); socket.current?.close(); window.removeEventListener('resize',resized) }
+    return ()=>{ active=false; clearTimeout(retry); clearTimeout(timeout.current); clearInterval(birthdayTimer); socket.current?.close();
+      window.removeEventListener('focus',refreshBirthdays); window.removeEventListener('resize',resized) }
   },[])
   useEffect(()=>{
     if(!channels.some(item=>item.id===current && item.kind==='text')) {
@@ -190,12 +214,13 @@ function Room({state,refresh,theme,toggleTheme}) {
   const invite=()=>open('invite')
   function profileButton(user,active) {
     const voice = channels.find(c=>c.id===status[user.id]?.voice)
-    const tag=user.owner?'Gigachad':roleName(user,community.roles)
+    const role=community.roles.find(item=>item.id===user.role)
+    const tag=user.owner?'Gigachad':role?.name
     return <button key={user.id} className={'person ' + (active?'':'offline')} onClick={()=>onUser(user)}>
       <Avatar user={user} size={36} online={active}/>
-      <span className="names"><b>{user.name}{!!user.owner && <Crown/>}</b>
+      <span className="names"><b>{user.name}{!!user.owner && <Crown/>}{celebrating.has(user.id) && <Cake className="member-birthday" role="img" aria-label="Aniversariante"/>}</b>
         <small>{voice?'Em '+voice.name:user.bio || (active?'Online':'Offline')}</small></span>
-      {tag && <span className="member-role-tag" title={tag}>{tag}</span>}
+      {tag && <span className="member-role-tag" title={tag} style={!user.owner && role?.color?{'--role-color':role.color}:undefined}>{tag}</span>}
     </button>
   }
   const details=people[detail]
@@ -225,8 +250,11 @@ function Room({state,refresh,theme,toggleTheme}) {
         </div>
         {eras && <button type="button" className={'channel '+(!viewingCall && current===eras.id?'active':'')}
           onClick={()=>change(eras.id)}><ImageIcon/><span>ERAs</span>{unread.includes(eras.id) && <i/>}</button>}
-        <button className="channel friends-button" onClick={()=>open('friends')}><Users/><span>Amigos</span>
-          {incoming>0 && <small>{incoming}</small>}</button>
+        <div className="sidebar-community-actions">
+          <button className="channel friends-button" onClick={()=>open('friends')}><Users/><span>Amigos</span>
+            {incoming>0 && <small>{incoming}</small>}</button>
+          <button type="button" className="channel" onClick={()=>{showNav(false);open('events')}}><CalendarDays/><span>Eventos</span></button>
+        </div>
       </div>
       <div className="nav-scroll" onWheel={event=>{
         const box=event.currentTarget
@@ -288,16 +316,17 @@ function Room({state,refresh,theme,toggleTheme}) {
         <div className="right">
           {!viewingCall && <label className="finder"><Search/><input value={search} maxLength={100} type="search" placeholder="Buscar" aria-label="Buscar no canal" onChange={e=>query(e.target.value)}/></label>}
           <ThemeToggle theme={theme} onToggle={toggleTheme}/><UpdateButton/>
-          {!viewingCall && <Icon label={roster?'Ocultar membros':'Mostrar membros'} aria-pressed={roster} className={roster?'selected':''} onClick={()=>showRoster(!roster)}><Users/></Icon>}
+          {!viewingCall && <Icon label={roster?'Ocultar membros':'Mostrar membros'} aria-pressed={roster} className={roster?'selected':''} onClick={()=>showRoster(!roster)}><Users/>{celebrants.length>0 && <Cake className="roster-birthday" role="img" aria-label="Há aniversariantes hoje"/>}</Icon>}
         </div>
       </header>
+      {celebrants.length>0 && <BirthdayBanner celebrants={celebrants} open={()=>open('birthday')}/>}
       {!connected && <div className="reconnect"><WifiOff/>Reconectando ao servidor…</div>}
       <div className="text-view" hidden={viewingCall}>
         <Chat key={channel.id} channel={channel} people={people} me={me} search={search} reset={()=>query('')}
           online={connected} receive={receive} send={send} invite={invite} firstVoice={channels.find(c=>c.kind==='voice')}
           call={call} openCall={openCall} report={report} onUser={onUser} permit={permit}/>
       </div>
-      <CallPanel call={call} people={people} canManageSounds={permit('soundboard')} visible={viewingCall} onShow={()=>showVoice(true)}/>
+      <CallPanel call={call} people={people} celebrating={celebrating} canManageSounds={permit('soundboard')} visible={viewingCall} onShow={()=>showVoice(true)}/>
     </div>
     {roster && !viewingCall && <aside className="members">
       <div className="member-head"><b>Membros</b><span>{peers.length}</span><Icon label="Fechar membros" onClick={()=>showRoster(false)}><X/></Icon></div>
@@ -315,6 +344,8 @@ function Room({state,refresh,theme,toggleTheme}) {
       <div className="row"><button className="btn secondary" disabled={deletingBusy} onClick={()=>setDeleting(null)}>Cancelar</button>
         <button className="btn remove" disabled={deletingBusy} onClick={removeChannel}>Excluir</button></div>
     </Modal>}
+    {modal==='events' && <Events today={birthdayDay} revision={eventRevision} people={people} close={close} report={report}/>}
+    {modal==='birthday' && celebrants.length>0 && <BirthdayParty celebrants={celebrants} close={close}/>}
     {modal==='friends' && <Friends social={social} people={people} status={status} changed={setSocial} close={close} openDirect={openDirect}/>}
     {editingChannel && <NewChannel kind={editingChannel.kind} existing={editingChannel} close={()=>setEditingChannel(null)}/>}
     {modal==='profile' && <Profile user={me} call={call} updated={u=>setMembers(old=>upsert(old,u))} report={report} logout={logout} close={close}
@@ -409,6 +440,7 @@ function App() {
     return ()=>window.removeEventListener('signed-out',refresh)
   },[])
   if(!state || state.error)return <><AeroBackdrop/><main className="loading"><Brand/>{state?.error && <><p>{state.error}</p><button className="btn secondary" onClick={refresh}>Reconectar</button></>}</main></>
+  if(state.me && state.birthdays?.required)return <><AeroBackdrop/><BirthdaySetup saved={birthdays=>set(current=>({...current,birthdays}))}/></>
   return <><AeroBackdrop/><Confirmation/><ScreenChoice/>{state.me ? <Room key={state.me} state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/> : <Login state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/>}</>
 }
 createRoot(document.getElementById('root')).render(<App/>)

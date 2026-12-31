@@ -1,3 +1,4 @@
+import {completeBirthday} from './birthday-fixture.mjs'
 import { chromium } from 'playwright'
 import jpeg from 'jpeg-js'
 import assert from 'node:assert/strict'
@@ -22,6 +23,7 @@ async function join(user,invite='') {
   assert.equal(await p.title(),'Resenhax')
   await p.fill('[name=name]',user)
   await p.locator('form .primary').click()
+  await completeBirthday(p)
   await p.locator('.account').waitFor()
   if (!invite) {
     await click(p,'Editar perfil')
@@ -30,7 +32,8 @@ async function join(user,invite='') {
     assert.equal(await picker.locator('input[type=file]').count(),0)
     await click(p,'FrEZ')
     await click(p,'Usar esta foto')
-    await click(p,'Salvar alterações')
+    await p.locator('.account img[src="/avatars/frez.png"]').waitFor()
+    await click(p,'Fechar')
   }
   return p
 }
@@ -67,7 +70,7 @@ try {
   const picker=guest.getByRole('dialog',{name:'Foto de perfil'})
   assert.equal(await picker.locator('.picker-head img').getAttribute('src'),'/api/gallery/'+avatar)
   await click(guest,'Usar esta foto')
-  await click(guest,'Salvar alterações')
+  await picker.waitFor({state:'detached'})
   await guest.reload()
   await current.waitFor()
 
@@ -89,7 +92,7 @@ try {
   const latestPreset=presets.at(-1)
   await click(guest,latestPreset.label)
   await click(guest,'Usar esta foto')
-  await click(guest,'Salvar alterações')
+  await guest.locator('.account img[src="'+latestPreset.src+'"]').waitFor()
   await guest.reload()
   await guest.locator('.account img[src="'+latestPreset.src+'"]').waitFor()
   await owner.getByRole('dialog',{name:'Foto de perfil'}).getByRole('button',{name:'Fechar',exact:true}).click()
@@ -113,10 +116,16 @@ try {
   await guest.locator('.account '+sadImage).waitFor()
   await edit(guest)
   assert.equal(await picker.getByRole('button',{name:sadAvatar.label,exact:true}).count(),0)
+  await picker.getByRole('button',{name:'Fechar',exact:true}).click()
+  await editor.getByRole('textbox',{name:'Status'}).fill('Rascunho preservado')
+  await click(guest,'Alterar foto de perfil')
   await click(guest,'FrEZ')
   await click(guest,'Usar esta foto')
-  assert.equal(await editor.getByRole('textbox',{name:'Status'}).inputValue(),'Em jogo')
-  await click(guest,'Salvar alterações')
+  await picker.waitFor({state:'detached'})
   await guest.locator('.account img[src="/avatars/frez.png"]').waitFor()
+  assert.equal(await editor.getByRole('textbox',{name:'Status'}).inputValue(),'Rascunho preservado')
+  await guest.reload()
+  await guest.locator('.account img[src="/avatars/frez.png"]').waitFor()
+  assert.equal(await guest.locator('.account .names small').textContent(),'Em jogo')
   console.log('Avatares predefinidos, compatibilidade e troca instantânea com “to triste” OK')
 } finally { await browser.close(); await app.close() }

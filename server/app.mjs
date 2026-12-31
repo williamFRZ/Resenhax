@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises'
 import { join, extname } from 'node:path'
 import { PNG } from 'pngjs'
 import sharp from 'sharp'
-import { AccessToken } from 'livekit-server-sdk'
+import { AccessToken, RoomServiceClient } from 'livekit-server-sdk'
 import { openDatabase, ensure, field, picture, random, serverName } from './db.mjs'
 import { accounts } from './accounts.mjs'
 import { hostVpn } from './radmin.mjs'
@@ -14,6 +14,7 @@ import { realtime } from './realtime.mjs'
 import { maxAttachmentBytes, maxVoiceBytes, validAttachmentName } from './attachments.mjs'
 import { validEmoji } from './emoji.mjs'
 import { socialRoutes } from './social.mjs'
+import { occasions, maxEventImage } from './occasions.mjs'
 import { roleTiers, permissions, canManage, ownerRole } from './roles.mjs'
 
 const types = { '.js':'text/javascript', '.css':'text/css', '.html':'text/html',
@@ -66,6 +67,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
     hub.broadcast({type:'community',...community()})
     return title
   }
+  const celebration = occasions(db)
   const auth = accounts(db, { local, bootstrap })
   let vpn, changing=false, closing=false
   const guestAuth = local && radmin ? accounts(db,{local:false,bootstrap:''}) : null
@@ -155,7 +157,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       if (!post && path === '/api/state') return json({ ...account.info(), title, media:!!call,
         vpn:!!vpn, vpnAdmission:guest && !!vpn, canHost:!!(local && radmin && !guest && s && db.member(s.user).owner),
         ...(local && !guest && vpn && s && db.member(s.user).owner ? {address:vpn.address} : {}),
-        ...(s ? { me:s.user, members:db.members(), channels:db.channels(s.user), gallery:db.gallery(), ...community() } : {}) })
+        ...(s ? { me:s.user, members:db.members(), channels:db.channels(s.user), gallery:db.gallery(), birthdays:celebration.birthdays(s.user), ...community() } : {}) })
       if(post && path==='/api/enter') {
         rate('entry:'+req.socket.remoteAddress,40)
         const user=await account.enter(await payload(req),res,s,local && !guest,guest && vpn ? admit : undefined)
@@ -169,6 +171,21 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       ensure(s, 'Entre de novo para continuar.', 401)
       const user = db.member(s.user)
       const permit=permission=>canManage(db.member(user.id),roles,permission)
+      if(!post && path==='/api/birthdays')return json(celebration.birthdays(user.id))
+      if(!post && path==='/api/events')return json(celebration.events())
+      if(!post && path.startsWith('/api/events/photo/')){
+        const image=celebration.eventPhoto(number(path.slice('/api/events/photo/'.length)))
+        ensure(image,'Foto do evento não encontrada.',404)
+        res.setHeader('Content-Type','image/webp')
+        return res.end(image)
+      }
+      if(post && path==='/api/events/create'){
+        rate('event-create:'+user.id,12)
+        const input=await payload(req,Math.ceil(maxEventImage/3)*4+10000)
+        const event=await celebration.createEvent(user.id,input,()=>!!session(req))
+        hub.broadcast({type:'events'})
+        return json(event,201)
+      }
       if(!post && path==='/api/soundboard')return json(db.all('SELECT id,name,owner FROM soundboard ORDER BY id'))
       if(!post && path.startsWith('/api/soundboard/audio/')){
         const item=db.get('SELECT mime,bytes FROM soundboard WHERE id=?',number(path.split('/').at(-1)))
@@ -274,6 +291,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       if(/^\/api\/(message|channel|profile|edit|delete|react|image|attachment|poll|pins|stickers|voice-notes|soundboard)(\/|$)/.test(path))
         res.once('finish',()=>{if(res.statusCode<400)archiveRevision=random(8)})
       const body = await payload(req,path==='/api/soundboard/add' ? Math.ceil(maxSoundBytes/3)*4+2048 : path==='/api/attachment/send' ? Math.ceil(maxAttachmentBytes/3)*4+2048 : path==='/api/image/send' ? 5600000 : path==='/api/voice-notes/send' ? Math.ceil(maxVoiceBytes/3)*4+2048 : 220000)
+      ensure(session(req), 'Entre de novo para continuar.', 401)
       if(path==='/api/soundboard/add'){
         rate('soundboard-add:'+user.id,8)
         const id=storeSound(db,user.id,body)
@@ -346,6 +364,38 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         else if(vpn){vpn.stop();vpn=null;admissions.clear()}
         return json({enabled:!!vpn})
       }
+      if(path==='/api/birthdays'){
+        const birthdays=celebration.saveBirthday(user.id,body)
+        hub.broadcast({type:'birthdays'})
+        return json(birthdays)
+      }
+      if(path==='/api/members/remove'){
+        ensure(user.owner,'Só o proprietário pode remover membros.',403)
+        const target=db.member(number(body.member))
+        ensure(target && !target.removed,'Membro não encontrado.',404)
+        ensure(!target.owner && target.username!=='resenhax-music-bot','Este membro não pode ser removido.',403)
+        db.tx(()=>{
+          db.run("UPDATE users SET removed=1,role='' WHERE id=?",target.id)
+          db.run('DELETE FROM sessions WHERE user=?',target.id)
+        })
+        const removed=db.member(target.id)
+        archiveRevision=random(8)
+        hub.revokeMember(target.id)
+        hub.broadcast({type:'member',user:removed})
+        hub.broadcast({type:'birthdays'})
+        let voicePending=false
+        if(call){
+          try{
+            const rooms=new RoomServiceClient(call.url.replace(/^ws/,'http'),call.key,call.secret,{requestTimeout:3})
+            const active=await rooms.listRooms()
+            await Promise.all(active.filter(room=>room.name.startsWith('brasa-')).map(room=>
+              rooms.removeParticipant(room.name,String(target.id)).catch(error=>{
+                if(error.status!==404 && error.code!=='not_found')throw error
+              })))
+          }catch{voicePending=true}
+        }
+        return json({member:removed,voicePending})
+      }
       if(path==='/api/community/name'){
         ensure(permit('renameServer'),'Você não pode mudar o nome do servidor.',403)
         return json({title:renameCommunity(body.name)})
@@ -356,7 +406,7 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         if(path==='/api/roles/assign'){
           ensure(body.role==='' || role,'Cargo inválido.')
           const member=db.member(number(body.member))
-          ensure(member && !member.owner && member.username!=='resenhax-music-bot','Este membro não pode receber um cargo.',403)
+          ensure(member && !member.removed && !member.owner && member.username!=='resenhax-music-bot','Este membro não pode receber um cargo.',403)
           db.run('UPDATE users SET role=? WHERE id=?',body.role,member.id)
           const updated=db.member(member.id)
           hub.broadcast({type:'member',user:updated})
@@ -383,7 +433,10 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         ensure(Array.isArray(selected) && selected.length<=Object.keys(permissions).length &&
           selected.every(permission=>typeof permission==='string' && Object.hasOwn(permissions,permission)),
           'Permissões inválidas.')
-        const updated={id:creating?'role-'+random(8):role.id,name,permissions:[...new Set(selected)]}
+        const color=body.color ?? role?.color ?? ''
+        ensure(typeof color==='string' && (color==='' || /^#[0-9a-f]{6}$/i.test(color)),'Cor inválida.')
+        const updated={id:creating?'role-'+random(8):role.id,name,permissions:[...new Set(selected)],
+          ...(color?{color:color.toLowerCase()}:{})}
         const next=creating?[...roles,updated]:roles.map(candidate=>candidate===role?updated:candidate)
         saveRoles(next)
         roles=next

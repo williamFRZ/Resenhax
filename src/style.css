@@ -1,5 +1,6 @@
 @import './chat.css';
 @import './shell.css';
+@import './occasions.css';
 
 :root,
 :root[data-theme='light'] {
@@ -867,6 +868,15 @@ dialog.profile-settings {
   background: var(--glass-active); color: var(--ink); font-size: 10px; font-weight: 700;
 }
 .members .person .names { flex: 1; }
+.member-role-tag[style] {
+  background: linear-gradient(180deg, var(--bevel-top), transparent),
+    color-mix(in srgb, var(--role-color) 26%, var(--glass-input));
+  border-color: color-mix(in srgb, var(--role-color) 70%, var(--border-water));
+}
+.role-color-control { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; }
+.role-color-control label { display: flex; gap: 8px; align-items: center; }
+.role-color-control input[type='color'] { width: 42px; height: 30px; padding: 3px; margin: 0; cursor: pointer; }
+.role-color-control .btn { width: auto; min-height: 30px; padding: 4px 9px; font-size: 12px; }
 .members .member-role-tag { flex: 0 1 auto; max-width: 45%; }
 .community-settings-nav button[aria-pressed='true'] { background: var(--glass-active); border-color: var(--accent); }
 .role-permissions { display: grid; gap: 9px; padding: 10px 14px; border: 1px solid var(--border-water); border-radius: 12px; }
@@ -888,4 +898,18 @@ input[type='checkbox']:disabled { opacity: .55; cursor: default; }
 @media (forced-colors: active) {
   input[type='checkbox'] { appearance: auto; display: inline-block; }
   input[type='checkbox']:checked::before { content: none; }
+}
+
+.community-roster-actions { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.community-roster-actions select { flex: 1; }
+.community-roster-actions .icon { flex: none; width: 28px; height: 28px; }
+.community-roster-actions .icon:hover { color: var(--danger); }
+.member-remove-confirm { margin-bottom: 10px; padding: 10px; border: 1px solid var(--border-water); border-radius: 10px; }
+.member-remove-confirm .btn { width: auto; }
+.friends-manager .profile-settings-layout { grid-template-columns: minmax(110px, 128px) minmax(0, 1fr); }
+.friends-manager .social-actions { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+.friends-manager .social-actions .btn { width: auto; }
+@media (max-width: 460px) {
+  .friends-manager .profile-settings-layout { grid-template-columns: minmax(94px, 110px) minmax(0, 1fr); }
+  .friends-manager .social-actions { justify-content: flex-start; margin-left: 0; }
 }

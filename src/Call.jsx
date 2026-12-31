@@ -1,11 +1,12 @@
 import React, { useEffect, useEffectEvent, useLayoutEffect, useId, useRef, useState } from 'react'
 import { Mic, MicOff, ArrowDown, ArrowUp, Headphones, HeadphoneOff, Video, VideoOff, PhoneOff, MonitorUp, ScreenShareOff, ChevronDown, AudioLines, Maximize2, Minimize2, LoaderCircle, Settings2, Keyboard, WandSparkles, Bell, Volume1, Volume2, VolumeX } from 'lucide-react'
 import {Soundboard} from './Soundboard'
+import {PartyAvatar} from './Birthdays'
 import {SoundSettings} from './SoundSettings'
 import {ShortcutRecorder} from './ShortcutRecorder'
 import {AudioDeviceSettings,useAudioDevices} from './AudioDevices'
 import {voiceEffect} from './voice-effect'
-import { Avatar, Icon, Modal, api } from './common'
+import { Icon, Modal, api } from './common'
 import {playSound,muteCallSounds,resetCallSounds} from './sounds'
 import {useVoiceActivity} from './voiceActivity'
 import {useLocalShortcuts,holdLabel,keyboardHoldShortcut,mouseShortcut,storedHoldShortcut} from './local-shortcuts'
@@ -555,7 +556,7 @@ function CallSettings({call}) {
   </Modal>
 }
 
-export function CallPanel({call, people, visible, onShow, canManageSounds=false}) {
+export function CallPanel({call, people, celebrating, visible, onShow, canManageSounds=false}) {
   const { channel,room,leave,toggle,mic,deaf,pending,volumes,muted,settings,setSettings } = call
   const [ownPreview,setOwnPreview]=useState(false)
   const [qualityOpen,setQualityOpen]=useState(false)
@@ -648,7 +649,8 @@ export function CallPanel({call, people, visible, onShow, canManageSounds=false}
         </button>}
       </div> :
         active ? <Stream track={track} mirror={!sharing && peer === local}/> :
-        <Avatar user={person} size={largeTiles?'clamp(52px, 32cqmin, 170px)':44}/>}
+        <PartyAvatar user={person} size={largeTiles?'clamp(52px, 32cqmin, 170px)':44}
+          celebration={celebrating?.size>0} birthday={celebrating?.has(Number(peer.identity))}/>}
       {ownShare && <div className="share-actions">
         <Icon label="Qualidade da transmissão" disabled={pending} onClick={()=>setQualityOpen(true)}><Settings2/></Icon>
         {ownPreview && <Icon label={fullscreen===peer.identity?'Sair da tela cheia':'Tela cheia'}

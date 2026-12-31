@@ -50,6 +50,17 @@ export function openDatabase(file) {
       avatar INTEGER NOT NULL DEFAULT 0, image BLOB, version INTEGER NOT NULL DEFAULT 0,
       bio TEXT NOT NULL DEFAULT '', role TEXT NOT NULL DEFAULT 'ltn'
     );
+    CREATE TABLE IF NOT EXISTS birthdays (
+      member INTEGER PRIMARY KEY REFERENCES users(id),
+      month_day TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS community_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      creator INTEGER NOT NULL REFERENCES users(id),
+      title TEXT NOT NULL, start_day TEXT NOT NULL, end_day TEXT NOT NULL, starts_at TEXT NOT NULL,
+      description TEXT NOT NULL, cost_cents INTEGER, image BLOB
+    );
+    CREATE INDEX IF NOT EXISTS community_events_end_day ON community_events(end_day);
     CREATE TABLE IF NOT EXISTS gallery (
       id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT NOT NULL CHECK(category IN ('group','meme')),
       label TEXT NOT NULL, image BLOB NOT NULL
@@ -139,6 +150,8 @@ export function openDatabase(file) {
   `)
   if(!db.prepare('PRAGMA table_info(users)').all().some(column=>column.name==='role'))
     db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'ltn'")
+  if(!db.prepare('PRAGMA table_info(users)').all().some(column=>column.name==='removed'))
+    db.exec('ALTER TABLE users ADD COLUMN removed INTEGER NOT NULL DEFAULT 0')
   if (fresh) db.exec("INSERT INTO channels(id,name,kind,topic) VALUES\n      (1,'geral','text','O ponto de encontro da galera'),\n      (2,'partidas','text','Combine os jogos e horários'),\n      (3,'clipes','text','Compartilhe os links das melhores jogadas'),\n      (4,'Fogueira','voice',''), (5,'Em jogo','voice','');")
   db.exec('INSERT OR IGNORE INTO channel_sequence(id,last) SELECT 1,COALESCE(MAX(id),0) FROM channels')
   const statements = new Map()
@@ -186,7 +199,7 @@ export function openDatabase(file) {
   })
   const currentCover=()=>get(`SELECT m.id FROM messages m JOIN message_images img ON img.message=m.id
     WHERE m.channel=? ORDER BY m.id DESC LIMIT 1`,erasChannel)?.id ?? null
-  const publicFields = 'id,username,name,owner,avatar,version,bio,role'
+  const publicFields = 'id,username,name,owner,avatar,version,bio,role,removed'
   const member = id => get('SELECT ' + publicFields + ' FROM users WHERE id=?', id)
   const members = () => all('SELECT ' + publicFields + ' FROM users ORDER BY id')
   const gallery = () => all('SELECT id+8 AS avatar,category,label FROM gallery ORDER BY id DESC')

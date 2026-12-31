@@ -1,3 +1,4 @@
+import {completeBirthday} from './birthday-fixture.mjs'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {resolve} from 'node:path'
@@ -42,6 +43,7 @@ try {
     await page.goto(server.origin)
     await page.getByLabel('Apelido',{exact:true}).fill(name)
     await page.getByRole('button',{name:'Entrar',exact:true}).click()
+    await completeBirthday(page)
     await page.locator('.account').waitFor()
   }
   await a.getByRole('button',{name:'Editar perfil',exact:true}).click()

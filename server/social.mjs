@@ -2,7 +2,7 @@ import { ensure } from './db.mjs'
 
 export function socialRoutes(db) {
   const list = user => ({
-    people: db.all('SELECT DISTINCT user AS id FROM guest_devices WHERE user<>?',user).map(row=>row.id),
+    people: db.all('SELECT DISTINCT g.user AS id FROM guest_devices g JOIN users u ON u.id=g.user WHERE g.user<>? AND u.removed=0',user).map(row=>row.id),
     friends: db.all(`SELECT CASE WHEN first=? THEN second ELSE first END AS id,
       CASE WHEN accepted=1 THEN 'accepted' WHEN requested_by=? THEN 'outgoing' ELSE 'incoming' END AS status
       FROM friendships WHERE first=? OR second=?`,user,user,user,user),
@@ -11,7 +11,7 @@ export function socialRoutes(db) {
 
   function update(user, peer, action) {
     ensure(Number.isSafeInteger(peer) && peer>0 && peer!==user &&
-      db.get('SELECT user FROM guest_devices WHERE user=? LIMIT 1',peer),'Pessoa não encontrada.',404)
+      db.get('SELECT g.user FROM guest_devices g JOIN users u ON u.id=g.user WHERE g.user=? AND u.removed=0 LIMIT 1',peer),'Pessoa não encontrada.',404)
     const [first,second]=user<peer?[user,peer]:[peer,user]
     return db.tx(()=>{
       const friend=db.get('SELECT requested_by,accepted FROM friendships WHERE first=? AND second=?',first,second)

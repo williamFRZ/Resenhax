@@ -1,3 +1,13 @@
+## v1.0.12
+
+- **Eventos** na barra lateral. Publique um evento com foto, título, data ou período, horário de Brasília, descrição e valor por pessoa. O cartão mostra **Reserve seus X pila** quando há um valor.
+- **Aniversários** com cadastro obrigatório de dia e mês na primeira entrada. No dia da festa, há uma mensagem de parabéns, um bolinho no painel de membros e adereços diferentes para o aniversariante e os convidados na call.
+- **Cargos** com seletor de cor, prévia e opção de voltar à cor padrão.
+- **Remover membro** em Configurações → Servidor → Membros. A remoção encerra a sessão, preserva o histórico e permite voltar com um novo convite.
+- **Amigos** com abas laterais e janela de tamanho fixo.
+- **Usar esta foto** salva o avatar na hora, enquanto o nome e o status continuam editáveis.
+- A barra de **ERAs** ficou mais compacta, com **Enviar capa** em uma linha.
+
 ## v1.0.11
 
 - A capa desliza para a esquerda ou para a direita ao alternar entre os peixes e a imagem do grupo.
@@ -23,9 +33,3 @@
 - **O que há de novo?** abre nas mudanças da versão disponível ou instalada. Os botões ficam lado a lado, com **Últimas 5 versões** à direita.
 - O cartão do participante fica vermelho suave quando o microfone está mutado, nos temas claro e escuro.
 - No tema claro, o cartão com microfone ativo ganhou um degradê azul-claro.
-
-## v1.0.7
-
-- O botão do perfil tem uma engrenagem indicativa e abre as abas **Perfil**, **Geral** e **Servidor**. A aba Servidor aparece para quem tem permissão.
-- Os controles de sons ficam em **Geral → Sons** ou nas configurações da chamada, junto dos atalhos. Incluem os avisos de chamada e transmissão e o volume.
-- A barra lateral de canais tem rolagem sem barra visível, com retorno elástico nas duas extremidades.

@@ -1,9 +1,10 @@
 import React, {useState} from 'react'
+import {Users, Inbox, Send, UserRoundPlus, ShieldBan} from 'lucide-react'
 import {Avatar, api, Modal} from './common'
 
 const tabs=[
-  ['accepted','Amigos'],['incoming','Recebidos'],['outgoing','Enviados'],
-  ['add','Adicionar'],['blocked','Bloqueados']
+  ['accepted','Amigos',Users],['incoming','Recebidos',Inbox],['outgoing','Enviados',Send],
+  ['add','Adicionar',UserRoundPlus],['blocked','Bloqueados',ShieldBan]
 ]
 
 export function Friends({social,people,status,close,changed,openDirect}) {
@@ -15,7 +16,7 @@ export function Friends({social,people,status,close,changed,openDirect}) {
   const rows=(tab==='blocked'?social.blocked:tab==='add'
     ?social.people.filter(id=>!friends.has(id) && !social.blocked.includes(id))
     :social.friends.filter(friend=>friend.status===tab).map(friend=>friend.id))
-    .map(id=>people[id]).filter(user=>user?.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
+    .map(id=>people[id]).filter(user=>user && !user.removed && user.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
 
   async function act(peer,action) {
     setPending(true)
@@ -35,13 +36,16 @@ export function Friends({social,people,status,close,changed,openDirect}) {
     blocked:[['unblock','Desbloquear']]
   }
   const incoming=social.friends.filter(friend=>friend.status==='incoming').length
-  return <Modal title="Amigos" close={close} cls="friends-dialog">
-    <div className="social-tabs" role="group" aria-label="Lista de amizades">
-      {tabs.map(([id,label])=><button key={id} type="button" className={'btn '+(tab===id?'primary':'secondary')}
+  return <Modal title="Amigos" close={close} cls="profile-settings friends-manager">
+    <div className="profile-settings-layout">
+    <nav className="profile-settings-nav" aria-label="Lista de amizades">
+      {tabs.map(([id,label,Symbol])=><button key={id} type="button" className="btn secondary"
         aria-pressed={tab===id} onClick={()=>{setTab(id);setError('')}}>
-        {label}{id==='incoming' && incoming>0?' ('+incoming+')':''}
+        <Symbol aria-hidden="true"/>{label}{id==='incoming' && incoming>0?' ('+incoming+')':''}
       </button>)}
-    </div>
+    </nav>
+    <div className="profile-settings-content">
+    <section key={tab}>
     <input className="social-search" type="search" placeholder="Buscar por apelido" aria-label="Buscar pessoa"
       value={query} onChange={e=>setQuery(e.target.value)}/>
     {error && <p role="alert" className="error">{error}</p>}
@@ -55,5 +59,8 @@ export function Friends({social,people,status,close,changed,openDirect}) {
         </div>
       </li>)}
     </ul>
+    </section>
+    </div>
+    </div>
   </Modal>
 }

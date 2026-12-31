@@ -1,0 +1,108 @@
+.sidebar-community-actions {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px;
+}
+.sidebar-community-actions .channel { gap: 6px; padding-inline: 7px; }
+.sidebar-community-actions .channel svg { width: 16px; height: 16px; flex: none; }
+
+.event-settings .profile-settings-content { padding: 0 3px 3px; }
+.event-settings .profile-settings-layout { grid-template-columns: minmax(92px, 116px) minmax(0, 1fr); }
+.event-dates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.event-dates input { padding-inline: 8px; }
+.event-form textarea {
+  margin-top: 7px; resize: vertical; padding: 10px 13px;
+  border: 1px solid var(--border); border-radius: 11px; background: var(--glass-input);
+}
+.event-form label small { color: var(--muted); }
+.event-photo-picker {
+  padding: 9px; border: 1px dashed var(--border-water); border-radius: 11px;
+}
+.event-photo-picker svg { width: 16px; height: 16px; vertical-align: middle; margin-right: 4px; color: var(--accent-ink); }
+.event-photo-picker input { margin-top: 6px; }
+.event-photo-preview {
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+}
+.event-photo-preview img { display: block; width: auto; max-width: min(100%, 210px); max-height: 120px; border-radius: 10px; }
+.event-photo-preview .btn { width: auto; }
+.events-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.event-card {
+  display: grid; min-width: 0; border: 1px solid var(--border-water); border-radius: 15px;
+  overflow: hidden; background: var(--glass-tile); box-shadow: inset 0 1px 0 var(--bevel-top);
+}
+.event-cover {
+  display: block; width: 100%; aspect-ratio: 3 / 1; max-height: 185px; object-fit: cover;
+  background: var(--glass-input); border-bottom: 1px solid var(--border-water);
+}
+.event-summary { display: grid; gap: 9px; padding: 12px 14px; overflow-wrap: anywhere; }
+.event-summary h3 { font-size: 17px; }
+dialog .event-summary p { margin: 0; white-space: pre-wrap; }
+.event-schedule { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 12px; }
+.event-schedule span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.event-schedule svg { width: 14px; height: 14px; color: var(--accent-ink); }
+.event-cost {
+  justify-self: start; padding: 4px 9px; border: 1px solid var(--border-water); border-radius: 8px;
+  background: var(--glass-active); color: var(--ink); font-size: 13px;
+}
+.event-creator { color: var(--muted); }
+
+.birthday-setup {
+  min-height: 100dvh; display: grid; place-items: center; padding: 16px; overflow-y: auto;
+}
+.birthday-setup > section {
+  display: grid; gap: 14px; width: min(480px, 100%); padding: clamp(18px, 4vw, 32px);
+  border-radius: 22px; border: 1px solid var(--border-glass); background: var(--glass-modal);
+  box-shadow: inset 0 1px 0 var(--bevel-top), 0 12px 36px var(--shadow-panel);
+}
+.birthday-setup h1 { font-size: clamp(24px, 4vw, 34px); line-height: 1.15; }
+.birthday-setup p { color: var(--muted); line-height: 1.55; }
+.birthday-emblem {
+  display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px;
+  color: var(--ink); background: var(--glass-active); border: 1px solid var(--border-water);
+}
+.birthday-emblem svg { width: 28px; height: 28px; color: var(--accent-ink); }
+.birthday-date { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 10px; }
+.birthday-banner {
+  flex: none; display: flex; align-items: center; justify-content: center; gap: 8px;
+  margin: 8px var(--pad, 14px) 0; min-height: 34px; padding: 5px 10px; border-radius: 10px;
+  color: var(--ink); background: var(--glass-active); border: 1px solid var(--border-water);
+}
+.birthday-banner svg { flex: none; width: 17px; height: 17px; color: var(--accent-ink); }
+.birthday-banner strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.roster-birthday { position: absolute; right: -3px; top: -3px; pointer-events: none; }
+.top .icon:has(.roster-birthday) { position: relative; }
+.top .icon .roster-birthday {
+  width: 14px; height: 14px; padding: 2px; border-radius: 4px;
+  box-sizing: content-box; color: var(--accent-ink); background: var(--glass-active);
+}
+.names .member-birthday { color: var(--accent-ink); flex: none; }
+
+.birthday-party { text-align: center; }
+.birthday-party h2 { margin: 12px 0 6px; }
+.birthday-portraits { display: flex; justify-content: center; flex-wrap: wrap; gap: 28px 16px; padding-top: 20px; }
+.party-avatar {
+  position: relative; flex: none; display: grid; place-items: center;
+  width: var(--party-avatar-size); height: var(--party-avatar-size);
+}
+.party-hat {
+  position: absolute; pointer-events: none; z-index: 1; left: 42%; top: -20%;
+  width: 40%; height: 48%; transform: rotate(15deg); transform-origin: center bottom;
+  background: repeating-linear-gradient(160deg, #bafcfb 0% 16%, #46a0de 17% 32%);
+  clip-path: polygon(53% 0, 100% 91%, 83% 100%, 20% 99%, 0 91%);
+}
+.birthday-person .party-hat {
+  background: repeating-linear-gradient(160deg, #fff2a8 0% 16%, #e788c4 17% 32%);
+}
+.party-cake {
+  width: 37%; height: 37%; position: absolute; z-index: 1; right: -8%; bottom: -8%;
+  color: #eafaff; fill: #2875ae; background: #245481; border: 1px solid #99d8f7;
+  border-radius: 28%; padding: 1px; box-shadow: 0 2px 9px #07112570;
+}
+.birthday-person .party-cake {
+  width: 46%; height: 46%; color: #fff2bb; fill: #a63d72; background: #783559; border-color: #ffd18d;
+}
+@media (max-width: 650px) {
+  .event-dates { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-height: 460px) {
+  .sidebar-fixed .cover-frame { width: min(100%, 21dvh); }
+}

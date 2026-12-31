@@ -1,3 +1,4 @@
+import {completeBirthday} from './birthday-fixture.mjs'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {serve} from '../server/app.mjs'
@@ -37,7 +38,9 @@ try{
       }
     }
   })
-  await p.goto(server.origin);await p.getByLabel('Apelido',{exact:true}).fill(n);assert.equal(await p.locator('input[type=password]').count(),0);await p.getByRole('button',{name:'Entrar',exact:true}).click();await p.locator('.account').waitFor()
+  await p.goto(server.origin);await p.getByLabel('Apelido',{exact:true}).fill(n);assert.equal(await p.locator('input[type=password]').count(),0);await p.getByRole('button',{name:'Entrar',exact:true}).click()
+  await completeBirthday(p)
+  await p.locator('.account').waitFor()
  }
  await a.getByRole('button',{name:'Mostrar membros',exact:true}).click()
  await a.getByText('Online — 2',{exact:true}).waitFor()

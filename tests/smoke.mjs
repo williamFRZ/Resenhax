@@ -1,3 +1,4 @@
+import {completeBirthday} from './birthday-fixture.mjs'
 import { chromium } from '@playwright/test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
@@ -32,6 +33,7 @@ async function signup(p,username,code){
   await p.fill('[name=name]',username)
   if(code && await p.locator('[name=invite]').count())await p.fill('[name=invite]',code)
   await p.locator('form .primary').click()
+  await completeBirthday(p)
   await p.locator('.account').waitFor()
 }
 async function send(p,text){

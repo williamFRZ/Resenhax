@@ -1,3 +1,4 @@
+import {completeBirthday} from './birthday-fixture.mjs'
 import assert from 'node:assert/strict'
 import { _electron } from 'playwright'
 import { mkdtemp } from 'node:fs/promises'
@@ -43,6 +44,7 @@ try{
   await page.getByLabel('Código de convite').fill(origin+'/#convite='+bootstrap)
   await page.getByLabel('Apelido').fill('FrEZ teste')
   await page.getByRole('button',{name:'Entrar',exact:true}).click()
+  await completeBirthday(page)
   await page.locator('.account').waitFor()
   assert.equal(await page.getByRole('button',{name:'Ver hosts'}).count(),0)
   assert.equal(await page.getByRole('button',{name:'Históricos locais'}).count(),0)

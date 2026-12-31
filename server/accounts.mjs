@@ -21,17 +21,19 @@ export function accounts(db, { local, bootstrap }) {
     return digest(device)
   }
   function knownDevice(device) {
-    return db.get('SELECT user FROM guest_devices WHERE key=?',deviceHash(device))?.user
+    return db.get('SELECT g.user FROM guest_devices g JOIN users u ON u.id=g.user WHERE g.key=? AND u.removed=0',deviceHash(device))?.user
   }
   async function enter(body,res,old,host,admission) {
     const key=deviceHash(body.device)
-    let id=db.get('SELECT user FROM guest_devices WHERE key=?',key)?.user
+    const device=db.get('SELECT g.user,u.removed FROM guest_devices g JOIN users u ON u.id=g.user WHERE g.key=?',key)
+    let id=device?.removed?undefined:device?.user
     if(body.resume===true)ensure(id && (!local || admission || host && db.member(id)?.owner),'Entre com seu apelido neste servidor.',403)
     const display=body.resume===true?db.member(id).name:name(body.name)
     if(!id) {
       const code=typeof body.invite==='string'?body.invite:''
       const setup=!db.get('SELECT key FROM guest_devices LIMIT 1') && !!bootstrap && same(Buffer.from(digest(code)),Buffer.from(digest(bootstrap)))
       const invited=code && db.get('SELECT hash FROM invites WHERE hash=? AND expires>?',digest(code),Date.now())
+      if(device?.removed)ensure(invited,'Use um novo convite do grupo.',403)
       if(!host && !setup && !invited && admission && !code) {
         if(!admission(key,display))return null
       }else ensure(host || setup || invited,'Use o convite do grupo.',403)
@@ -40,7 +42,8 @@ export function accounts(db, { local, bootstrap }) {
         const owner=host ? !db.get('SELECT user FROM guest_devices g JOIN users u ON u.id=g.user WHERE u.owner=1') : setup
         if(owner) db.run('UPDATE users SET owner=0')
         const id=db.run("INSERT INTO users(username,name,salt,hash,owner) VALUES(?,?,?,X'',?)",'guest-'+random(12),display,'',Number(owner)).lastInsertRowid
-        db.run('INSERT INTO guest_devices(key,user) VALUES(?,?)',key,id)
+        if(device?.removed)db.run('UPDATE guest_devices SET user=? WHERE key=?',id,key)
+        else db.run('INSERT INTO guest_devices(key,user) VALUES(?,?)',key,id)
         return id
       })
     } else db.run('UPDATE users SET name=? WHERE id=?',display,id)

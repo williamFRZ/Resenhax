@@ -6,8 +6,24 @@ import {UpdateButton} from './UpdateButton'
 import {GeneralSettings} from './Call'
 import { defaultAvatar, getPreset, presets, sadAvatar } from '../server/avatar-presets.mjs'
 
-function PhotoEditor({user,photo,save,close}) {
-  const [selected,setSelected] = useState(photo)
+function PhotoEditor({user,save,close}) {
+  const [selected,setSelected] = useState(undefined)
+  const [pending,setPending] = useState(false)
+  const [error,setError] = useState('')
+  async function confirmPhoto() {
+    if(pending)return
+    if(selected===undefined || selected===user.avatar){close();return}
+    setPending(true)
+    setError('')
+    try {
+      await save(selected)
+      close()
+    } catch(error) {
+      setError(error.message)
+    } finally {
+      setPending(false)
+    }
+  }
   const [loaded,setLoaded] = useState(()=>new Set())
   const grid = useRef(null)
   const deferImages = typeof IntersectionObserver === 'function'
@@ -34,25 +50,26 @@ function PhotoEditor({user,photo,save,close}) {
     <div className="avatar-grid" ref={grid}>
       {presets.map(({avatar,label}) =>
         <button key={avatar} className="choose" data-avatar={avatar} aria-label={label} title={label}
-          aria-pressed={code===avatar} onClick={()=>setSelected(avatar)}>
+          aria-pressed={code===avatar} disabled={pending} onClick={()=>setSelected(avatar)}>
           <Avatar photo={avatar} size={56} placeholder={deferImages && !loaded.has(avatar)}/>
           {code===avatar && <i><Check/></i>}
           <span className="choice-name">{label}</span>
         </button>)}
     </div>
-    <button className="btn primary" onClick={()=>{save(selected);close()}}>Usar esta foto</button>
+    {error && <p className="error" role="alert">{error}</p>}
+    <button type="button" className="btn primary" disabled={pending} onClick={confirmPhoto}>{pending?'Salvando…':'Usar esta foto'}</button>
   </Modal>
 }
 
-function Photo({user,photo,save,disabled=false}) {
+function Photo({user,save,disabled=false}) {
   const [edit,setEdit] = useState(false)
   const trigger=useRef(null)
   return <>
     <button ref={trigger} type="button" className="photo-control" aria-label="Alterar foto de perfil" disabled={disabled} onClick={()=>setEdit(true)}>
-      <span className="photo-sample"><Avatar user={user} size={68} photo={photo}/><span><Camera/></span></span>
+      <span className="photo-sample"><Avatar user={user} size={68}/><span><Camera/></span></span>
       <span><b>{user?.name || 'Foto de perfil'}</b><em>{user ? 'Alterar foto' : 'Escolher foto'}</em></span>
     </button>
-    {edit && createPortal(<PhotoEditor user={user} photo={photo} save={save} close={()=>{
+    {edit && createPortal(<PhotoEditor user={user} save={save} close={()=>{
       setEdit(false)
       requestAnimationFrame(()=>trigger.current?.focus({preventScroll:true}))
     }}/>,document.body)}
@@ -61,7 +78,6 @@ function Photo({user,photo,save,disabled=false}) {
 
 export function Profile({ user, call, close, updated, logout, report, serverSettings }) {
   const [section,setSection]=useState('profile')
-  const [photo,setPhoto] = useState(undefined)
   const [error,setError] = useState('')
   const [busy,setBusy] = useState(false)
   async function submit(e) {
@@ -70,19 +86,24 @@ export function Profile({ user, call, close, updated, logout, report, serverSett
     const form = new FormData(e.currentTarget)
     setBusy(true); setError('')
     try {
-      updated(await api('profile',{ name:form.get('name'), bio:form.get('bio'), avatar:photo }))
+      updated(await api('profile',{ name:form.get('name'), bio:form.get('bio') }))
       close()
       report('Perfil atualizado.')
     } catch(e) {setError(e.message)} finally {setBusy(false)}
   }
-  async function applySadAvatar() {
-    if (busy) return
+  async function saveAvatar(avatar) {
     setBusy(true); setError('')
     try {
-      updated(await api('profile',{avatar:sadAvatar.avatar}))
-      setPhoto(undefined)
+      updated(await api('profile',{avatar}))
       report('Avatar atualizado.')
-    } catch(e) {setError(e.message)} finally {setBusy(false)}
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function applySadAvatar() {
+    if(busy)return
+    try{await saveAvatar(sadAvatar.avatar)}
+    catch(error){setError(error.message)}
   }
   return <Modal title="Configurações" close={close} cls="profile-settings">
     <div className="profile-settings-layout">
@@ -93,7 +114,7 @@ export function Profile({ user, call, close, updated, logout, report, serverSett
       <div className="profile-settings-content">
         <section hidden={section!=='profile'} aria-label="Meu perfil">
     <div className="profile-photo-row">
-      <Photo user={user} photo={photo} save={setPhoto} disabled={busy}/>
+      <Photo user={user} save={saveAvatar} disabled={busy}/>
       <button type="button" className="btn secondary sad-avatar" onClick={applySadAvatar} disabled={busy}>
         <span aria-hidden="true"><Avatar photo={sadAvatar.avatar} size={26}/></span>
         {sadAvatar.label}
