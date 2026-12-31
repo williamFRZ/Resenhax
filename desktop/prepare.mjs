@@ -21,4 +21,4 @@ if(!verify()){
 }
 console.log('Servidor LiveKit 1.14.1 pronto.')
 const compiler=join(process.env.SystemRoot,'Microsoft.NET','Framework64','v4.0.30319','csc.exe')
-execFileSync(compiler,['/nologo','/platform:x64','/optimize+','/out:bin\\screen-audio.exe','desktop\\ScreenAudio.cs'],{windowsHide:true,stdio:'inherit'})
+execFileSync(compiler,['/nologo','/platform:x64','/optimize+','/out:bin\\screen-audio.exe','desktop\\ScreenAudio.cs','desktop\\MouseShortcuts.cs'],{windowsHide:true,stdio:'inherit'})

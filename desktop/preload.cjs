@@ -1,5 +1,6 @@
 const {contextBridge,ipcRenderer}=require('electron')
 contextBridge.exposeInMainWorld('brasa',{
+  globalSideButtons: process.platform==='win32',
   deviceKey: () => ipcRenderer.invoke('device-key'),
   soundSettings: (value) => ipcRenderer.invoke('sound-settings',value),
   playbackVolume: (kind,value) => ipcRenderer.invoke('playback-volume',kind,value),
@@ -32,11 +33,11 @@ contextBridge.exposeInMainWorld('brasa',{
   screenShareInfo: () => ipcRenderer.invoke('screen-share-info'),
   screenAudio: (reuse) => ipcRenderer.invoke('screen-audio',reuse),
   onScreenPcm: (fn) => {
-    const listener=(_event,bytes)=>fn(bytes)
+    const listener=(_event,bytes,source)=>fn(bytes,source)
     ipcRenderer.on('screen-audio-pcm',listener)
     return ()=>ipcRenderer.removeListener('screen-audio-pcm',listener)
   },
-  chooseScreen: (id,withAudio) => ipcRenderer.send('screen-choice-result',id,withAudio),
+  chooseScreen: (id,withAudio,pids) => ipcRenderer.send('screen-choice-result',id,withAudio,pids),
   onMute: (fn) => {
     const listener = (_event,action) => fn(action)
     ipcRenderer.on('mute',listener)

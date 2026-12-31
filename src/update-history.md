@@ -1,3 +1,11 @@
+## v1.0.14
+
+- Capa dos peixes em 1:1 e mesa de sons em uma gaveta, com efeitos tocando juntos.
+- Escolha quais aplicativos enviam áudio para a transmissão. Mouse 4 e 5 funcionam em segundo plano no Windows, e o gravador aceita o teclado numérico.
+- Volume de cada participante em um controle recolhível e solicitações de amizade pelos painéis laterais.
+- Aba Sons simplificada e botão Eventos fixo abaixo de ERAs.
+- Confetes nos aniversários. Contagem regressiva, saudação e fogos na virada para 2027.
+
 ## v1.0.13
 
 - Bolo cartoon 2D com olhos turquesa, velinhas brancas e fundo transparente, centralizado abaixo do avatar.
@@ -29,9 +37,3 @@
 - O botão **Alterar foto** fica no lugar ao abrir e fechar o seletor de avatares.
 - Qualquer membro pode alternar entre os peixes e a capa do grupo no banner fixo. A escolha fica salva no dispositivo.
 - A opção do grupo sempre mostra a última imagem publicada em **ERAs**.
-
-## v1.0.9
-
-- A capa do grupo fica fixa acima da lista de canais. **Amigos** aparece logo abaixo de **ERAs**. A barra lateral não alterna mais para a imagem dos peixes.
-- **Configurações** mantém o tamanho ao trocar de aba. Se a tela for pequena, o conteúdo rola dentro da janela.
-- As abas e subabas ganharam ícones, destaque em vidro e um efeito suave de gaveta ao trocar de seção. O efeito respeita a preferência de movimento reduzido.

@@ -9,7 +9,7 @@ import { api, AeroBackdrop, Avatar, Brand, Icon, Modal, ThemeToggle, upsert } fr
 import { useTheme } from './theme'
 import { Login, Profile } from './Profile'
 import { Chat } from './Chat'
-import { Friends } from './Friends'
+import { Friends, FriendRequest } from './Friends'
 import { mentionsUser } from './message-text'
 import { useCall, CallPanel, PeerAudio } from './Call'
 import {installUiSounds} from './sounds'
@@ -17,6 +17,8 @@ import {UpdateButton} from './UpdateButton'
 import {CommunitySettings} from './CommunitySettings'
 import {Events} from './Events'
 import {BirthdaySetup,BirthdayBanner,BirthdayParty} from './Birthdays'
+import {BirthdayConfetti} from './BirthdayConfetti'
+import {NewYear} from './NewYear'
 import {canManage,roleName} from '../server/roles.mjs'
 
 function CopyLink({value,label}) {
@@ -70,6 +72,7 @@ function NewChannel({kind,close,change,existing}) {
 function Room({state,refresh,theme,toggleTheme}) {
   const [members,setMembers]=useState(state.members)
   const [birthdays,setBirthdays]=useState(state.birthdays)
+  const [confetti,setConfetti]=useState(0)
   const [eventRevision,refreshEvents]=useState(0)
   const [community,setCommunity]=useState(()=>({title:state.title,cover:state.cover,roles:state.roles ?? []}))
   const coverKey='resenhax-cover-choice:'+state.me
@@ -250,11 +253,9 @@ function Room({state,refresh,theme,toggleTheme}) {
         </div>
         {eras && <button type="button" className={'channel '+(!viewingCall && current===eras.id?'active':'')}
           onClick={()=>change(eras.id)}><ImageIcon/><span>ERAs</span>{unread.includes(eras.id) && <i/>}</button>}
-        <div className="sidebar-community-actions">
-          <button className="channel friends-button" onClick={()=>open('friends')}><Users/><span>Amigos</span>
-            {incoming>0 && <small>{incoming}</small>}</button>
-          <button type="button" className="channel" onClick={()=>{showNav(false);open('events')}}><CalendarDays/><span>Eventos</span></button>
-        </div>
+        <button type="button" className="channel" onClick={()=>{showNav(false);open('events')}}><CalendarDays/><span>Eventos</span></button>
+        <button className="channel friends-button" onClick={()=>open('friends')}><Users/><span>Amigos</span>
+          {incoming>0 && <small>{incoming}</small>}</button>
       </div>
       <div className="nav-scroll" onWheel={event=>{
         const box=event.currentTarget
@@ -345,7 +346,12 @@ function Room({state,refresh,theme,toggleTheme}) {
         <button className="btn remove" disabled={deletingBusy} onClick={removeChannel}>Excluir</button></div>
     </Modal>}
     {modal==='events' && <Events today={birthdayDay} revision={eventRevision} people={people} close={close} report={report}/>}
-    {modal==='birthday' && celebrants.length>0 && <BirthdayParty celebrants={celebrants} close={close}/>}
+    {modal==='birthday' && celebrants.length>0 && <BirthdayParty celebrants={celebrants} close={close}
+      celebrate={()=>{
+        close()
+        if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)setConfetti(value=>value+1)
+      }}/>}
+    {confetti>0 && <BirthdayConfetti key={confetti} finish={setConfetti}/>}
     {modal==='friends' && <Friends social={social} people={people} status={status} changed={setSocial} close={close} openDirect={openDirect}/>}
     {editingChannel && <NewChannel kind={editingChannel.kind} existing={editingChannel} close={()=>setEditingChannel(null)}/>}
     {modal==='profile' && <Profile user={me} call={call} updated={u=>setMembers(old=>upsert(old,u))} report={report} logout={logout} close={close}
@@ -355,11 +361,14 @@ function Room({state,refresh,theme,toggleTheme}) {
     {modal==='member' && details && <Modal title="Perfil" close={close} cls="detail">
       <Avatar user={details} size={128} online={!!status[detail]}/>
       <h2>{details.name}</h2><small>{roleName(details,community.roles)}</small><p>{details.bio || (status[detail]?'Online':'Offline')}</p>
+      <FriendRequest key={details.id} user={details} social={social} changed={setSocial}/>
     </Modal>}
     {modal==='member-audio' && details && <Modal title={'Áudio de '+details.name} close={close} cls="member-audio">
       <PeerAudio call={call} id={details.id} name={details.name}/>
+      <FriendRequest key={details.id} user={details} social={social} changed={setSocial}/>
     </Modal>}
     {['text','voice'].includes(modal) && <NewChannel close={close} kind={modal} change={change}/>}
+    <NewYear member={state.me}/>
     {notice && <div className="toast" role="status">{notice}<Icon label="Fechar aviso" onClick={()=>tell('')}><X/></Icon></div>}
   </main>
 }
@@ -382,16 +391,21 @@ function Confirmation() {
 function ScreenChoice() {
   const [screens,setScreens]=useState(null)
   const [withAudio,setWithAudio]=useState(false)
+  const [audioApps,setAudioApps]=useState(null)
+  const [selectedApps,setSelectedApps]=useState(null)
   const [tab,setTab]=useState('screen')
   const [switching,setSwitching]=useState(false)
   useEffect(()=>window.brasa?.onScreenChoice((options,current)=>{
     setWithAudio(!!current?.withAudio);setSwitching(!!current?.switching);setTab('screen');setScreens(options)
+    setAudioApps(current?.audioApps ?? null)
+    setSelectedApps(current?.audioPids?.filter(pid=>current.audioApps?.some(app=>app.pid===pid)) ?? null)
   }),[])
   if(!screens)return null
   function choose(id) {
-    window.brasa.chooseScreen(id,withAudio)
+    window.brasa.chooseScreen(id,withAudio,selectedApps)
     setScreens(null)
   }
+  const audioReady=!withAudio || selectedApps===null || selectedApps.length>0
   const tabs=<div className="source-tabs" role="tablist" aria-label="Fonte da transmissão">
       {[['screen','Monitores'],['window','Janelas']].map(([kind,label])=><button key={kind} type="button"
         className="btn secondary" role="tab" id={'source-tab-'+kind} aria-selected={tab===kind}
@@ -409,13 +423,33 @@ function ScreenChoice() {
       <input type="checkbox" aria-label="Incluir áudio do computador" checked={withAudio} onChange={event=>setWithAudio(event.target.checked)}/>
       <span><b>Incluir áudio do computador</b><small>Você continua ouvindo a call. O som do Resenhax fica fora da live.</small></span>
     </label>}
+    {withAudio && audioApps && <div className="screen-audio-apps stack">
+      <label>Áudio da transmissão
+        <select value={selectedApps===null?'all':'apps'} onChange={event=>setSelectedApps(event.target.value==='all'?null:[])}>
+          <option value="all">Som do computador</option>
+          <option value="apps">Som dos aplicativos selecionados</option>
+        </select>
+      </label>
+      {selectedApps!==null && <fieldset className="screen-audio-app-list">
+        <legend>Aplicativos abertos</legend>
+        {audioApps.length===0 && <small>Abra um aplicativo e reabra o seletor para atualizar a lista.</small>}
+        {audioApps.map(({pid,label})=><label key={pid}>
+          <input type="checkbox" checked={selectedApps.includes(pid)}
+            disabled={selectedApps.length>=8 && !selectedApps.includes(pid)}
+            onChange={event=>setSelectedApps(event.target.checked?selectedApps.concat(pid):selectedApps.filter(id=>id!==pid))}/>
+          <span>{label}</span>
+        </label>)}
+      </fieldset>}
+      {!audioReady && <small>Marque pelo menos um aplicativo ou desative o áudio para continuar.</small>}
+      {selectedApps?.length===8 && <small>Limite de oito aplicativos por transmissão.</small>}
+    </div>}
     {['screen','window'].map(kind=>{
       const options=screens.filter(screen=>screen.id.startsWith(kind+':'))
       const SourceIcon=kind==='screen'?Monitor:AppWindow
       return <section className="source-group" role="tabpanel" id={'source-panel-'+kind}
         aria-labelledby={'source-tab-'+kind} hidden={tab!==kind} key={kind}>
         {options.length ? <div className="screen-options">
-          {options.map(screen=><button className="btn secondary" key={screen.id} onClick={()=>choose(screen.id)}>{screen.thumbnail?<img className="screen-thumb" src={screen.thumbnail} alt=""/>:<SourceIcon/>}{screen.label}</button>)}
+          {options.map(screen=><button className="btn secondary" key={screen.id} disabled={!audioReady} onClick={()=>choose(screen.id)}>{screen.thumbnail?<img className="screen-thumb" src={screen.thumbnail} alt=""/>:<SourceIcon/>}{screen.label}</button>)}
         </div> : <small>{kind==='screen'?'Nenhum monitor disponível.':'Nenhuma janela disponível.'}</small>}
       </section>
     })}

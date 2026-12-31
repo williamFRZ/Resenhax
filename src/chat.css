@@ -275,7 +275,7 @@ time, .msg-text small { color: var(--dim); font-size: 11px; }
 .participant-panel[data-collapsed='true'] .participant-strip { translate: 0 28px; opacity: 0; }
 .participant-strip { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 4px; }
 .participant-card {
-  display: flex; flex-direction: column; flex: 0 0 204px;
+  position: relative; display: flex; flex-direction: column; flex: 0 0 204px;
   border: 2px solid var(--border-glass); border-radius: 15px;
   background: var(--glass-tile-participant, var(--glass-tile)); box-shadow: inset 0 1px 0 var(--bevel-top), 0 6px 16px var(--shadow-panel);
 }
@@ -359,7 +359,7 @@ time, .msg-text small { color: var(--dim); font-size: 11px; }
 .tile video { height: 100%; width: 100%; object-fit: contain; position: absolute; background: #040d18; }
 .mirror { transform: scaleX(-1); }
 
-.controls { gap: 10px; justify-content: center; flex: none; }
+.controls { position: relative; z-index: 2; gap: 10px; justify-content: center; flex: none; }
 .controls .icon {
   width: 42px;
   height: 40px;
@@ -423,12 +423,18 @@ dialog.sticker-dialog { width: min(500px,94vw); }
 .sticker-actions .btn { flex: 1; }
 @media(max-width: 480px) { .sticker-grid { grid-template-columns: repeat(4,minmax(0,1fr)); } }
 
+.participant-card .peer-audio-toggle {
+  position: absolute; top: 6px; right: 6px; z-index: 2;
+  width: 29px; height: 29px; border-radius: 8px;
+  background: var(--glass-btn); border: 1px solid var(--border-water);
+}
+.peer-audio-toggle svg { width: 16px; height: 16px; }
+.participant-card .peer-audio-toggle[aria-expanded='true'] { background: var(--glass-active); border-color: var(--accent); }
+.member-audio .friend-request, .member-audio .friend-request-status { margin-top: 14px; }
+.friend-request-status { color: var(--muted); }
 .participant-card .peer-audio-controls { display: flex; align-items: center; gap: 8px; padding: 2px 7px 6px; }
 .participant-card .peer-volume { display: flex; align-items: center; flex: 1; min-width: 0; gap: 5px; }
 .participant-card .peer-volume input { min-width: 0; flex: 1; width: 100%; margin: 0; accent-color: var(--accent); }
-.peer-volume-mark { display: inline-flex; flex: none; align-items: center; color: var(--muted); }
-.peer-volume-mark svg { width: 13px; height: 13px; }
-.peer-volume-mark svg + svg { width: 9px; height: 9px; }
 .member-audio .peer-volume { margin-bottom: 12px; }
 .member-audio .peer-volume input { width: 100%; accent-color: var(--accent); }
 .audio-devices { display: grid; gap: 10px; margin-bottom: 14px; }
@@ -458,13 +464,32 @@ dialog.sticker-dialog { width: min(500px,94vw); }
 
 .sound-options fieldset { display: grid; gap: 16px; padding: 0; margin: 0; border: 0; min-width: 0; }
 .sound-options label:has(input[type='checkbox']) { display: flex; align-items: center; gap: 9px; }
-.sound-options input[type='range'] { width: 100%; accent-color: var(--accent); }
-.sound-options output { color: var(--accent-ink); }
 .sound-options fieldset:disabled { opacity: .55; }
+.soundboard-drawer {
+  position: absolute; z-index: 4; inset-inline-end: 0; bottom: calc(100% + 8px);
+  width: min(355px,100%); max-height: min(62dvh,430px); overflow: auto;
+  display: grid; gap: 10px; padding: 12px; border-radius: 15px;
+  border: 1px solid var(--border-glass); background: var(--glass-drawer);
+  box-shadow: inset 0 1px 0 var(--bevel-top), 0 12px 28px var(--shadow-panel);
+  backdrop-filter: blur(18px);
+}
+.soundboard-drawer header { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.soundboard-drawer header h2 { font-size: 17px; }
+.soundboard-drawer .icon { width: 31px; height: 30px; flex: none; border-radius: 8px; }
+.soundboard-drawer .icon svg { width: 15px; height: 15px; }
+.soundboard-drawer > label { display: flex; align-items: center; gap: 6px; }
+.soundboard-drawer > label output { color: var(--accent-ink); }
+.soundboard-drawer > label input { margin: 0; min-width: 48px; flex: 1; accent-color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .soundboard-drawer { animation: soundboard-rise 180ms ease-out both; }
+}
+@keyframes soundboard-rise {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 .soundboard ul { display: grid; gap: 6px; list-style: none; padding: 0; max-height: 38vh; overflow: auto; }
 .soundboard li { display: flex; gap: 6px; }
 .soundboard li .btn { flex: 1; justify-content: flex-start; overflow-wrap: anywhere; }
-.sound-previews { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .text-view { display: flex; flex: 1; min-height: 0; }
 .text-view[hidden] { display: none; }

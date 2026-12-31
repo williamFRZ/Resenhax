@@ -1,9 +1,3 @@
-.sidebar-community-actions {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px;
-}
-.sidebar-community-actions .channel { gap: 6px; padding-inline: 7px; }
-.sidebar-community-actions .channel svg { width: 16px; height: 16px; flex: none; }
-
 .event-settings .profile-settings-content { padding: 0 3px 3px; }
 .event-settings .profile-settings-layout { grid-template-columns: minmax(92px, 116px) minmax(0, 1fr); }
 .event-dates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -110,4 +104,81 @@ dialog .event-summary p { margin: 0; white-space: pre-wrap; }
 }
 @media (max-height: 460px) {
   .sidebar-fixed .cover-frame { width: min(100%, 21dvh); }
+}
+
+.birthday-confetti { position: fixed; inset: 0; z-index: 40; width: 100%; height: 100%; pointer-events: none; }
+dialog.new-year-dialog {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-height: none;
+  margin: 0; padding: 18px; border: 0; border-radius: 0;
+  color: #eaffff; background: transparent; backdrop-filter: none; box-shadow: none;
+  overflow: auto;
+}
+.new-year-dialog[open] { display: grid; align-items: center; justify-items: center; }
+.new-year-dialog::backdrop {
+  background: radial-gradient(ellipse at 50% 45%, #092c4bb8, #020b1de8 76%);
+}
+.new-year-countdown, .new-year-greeting {
+  position: relative; z-index: 1; text-align: center; width: min(100%, 640px);
+}
+.new-year-countdown p { font-weight: 650; color: #c7eaff; letter-spacing: .09em; }
+.new-year-countdown strong {
+  font-size: clamp(84px, 25vmin, 194px); font-variant-numeric: tabular-nums;
+  line-height: 1; color: #dcffff; text-shadow: 0 0 36px #43d8f7ad;
+}
+.new-year-greeting h2 {
+  font-family: 'Plus Jakarta Sans Variable', 'Segoe UI', sans-serif;
+  font-weight: 850; font-size: clamp(48px, 12vw, 124px); line-height: 1.1; letter-spacing: -.065em;
+  color: #a9faff;
+  background: linear-gradient(180deg,#fbffff 14%,#c7f9ff 45%,#5ae0fc 50%,#7bf3c4 83%,#efffba 100%);
+  background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 4px 0 #17528d) drop-shadow(0 0 28px #56dfff72);
+}
+.new-year-message {
+  width: min(100%,480px); margin: 22px auto 0; padding: 18px;
+  border: 1px solid #8ceaff65; border-radius: 20px;
+  background: linear-gradient(180deg,#2361899c,#092436dc);
+  box-shadow: inset 0 1px 0 #eaffff30,0 12px 35px #020e23a6;
+}
+.new-year-message p { font-size: clamp(14px, 2.7vw, 17px); color: #effcff; text-wrap: pretty; }
+.new-year-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 7px; }
+.new-year-actions .btn { width: auto; min-height: 40px; }
+.new-year-actions .secondary { color: #eaffff; border-color: #70daf475; background: #17608690; }
+.new-year-actions .secondary:hover { color: #fff; background: #2379a6; }
+.new-year-fireworks {
+  position: fixed; inset: 0; pointer-events: none; overflow: hidden;
+  --firework-size: clamp(44px, 15vmin, 148px);
+}
+.new-year-burst { position: absolute; width: 0; height: 0; color: var(--firework-color); }
+.new-year-launch, .new-year-spark { position: absolute; opacity: 0; background: currentColor; }
+.new-year-launch { width: 3px; height: 24px; border-radius: 50%; box-shadow: 0 0 9px currentColor; }
+.new-year-spark { width: 4px; height: 4px; border-radius: 50%; box-shadow: 0 0 7px currentColor; }
+@media (prefers-reduced-motion: no-preference) {
+  .new-year-greeting h2 { animation: new-year-zoom 760ms cubic-bezier(.19,.86,.28,1.16) both; }
+  .new-year-message { animation: new-year-message-in 420ms 720ms ease both; }
+  .new-year-launch { animation: new-year-launch .34s calc(var(--burst-delay) - .34s) ease-out both; }
+  .new-year-spark { animation: new-year-spark 1.15s var(--burst-delay) ease-out both; }
+}
+@keyframes new-year-zoom {
+  from { opacity: 0; transform: scale(.43); }
+  75% { opacity: 1; }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes new-year-message-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes new-year-launch {
+  from { opacity: .9; transform: translateY(100dvh); }
+  85% { opacity: 1; }
+  to { opacity: 0; transform: translateY(0); }
+}
+@keyframes new-year-spark {
+  0% { opacity: 0; transform: scale(.4); }
+  8% { opacity: 1; }
+  72% { opacity: .78; }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--firework-size)*var(--spark-x)),
+      calc(var(--firework-size)*var(--spark-y) + 28px)) scale(.25);
+  }
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useEffectEvent, useLayoutEffect, useId, useRef, useState } from 'react'
-import { Mic, MicOff, ArrowDown, ArrowUp, Headphones, HeadphoneOff, Video, VideoOff, PhoneOff, MonitorUp, ScreenShareOff, ChevronDown, AudioLines, Maximize2, Minimize2, LoaderCircle, Settings2, Keyboard, WandSparkles, Bell, Volume1, Volume2, VolumeX } from 'lucide-react'
+import { Mic, MicOff, Headphones, HeadphoneOff, Video, VideoOff, PhoneOff, MonitorUp, ScreenShareOff, ChevronDown, AudioLines, Maximize2, Minimize2, LoaderCircle, Settings2, Menu, Keyboard, WandSparkles, Bell, Volume2, VolumeX } from 'lucide-react'
 import {Soundboard} from './Soundboard'
 import {PartyAvatar} from './Birthdays'
 import {SoundSettings} from './SoundSettings'
@@ -380,9 +380,10 @@ export function useCall(report, send, connected, memberId) {
       if(desktop){
         const info=await desktop.screenShareInfo?.().catch(()=>null)
         if(live.current!==room || local.getTrackPublication('screen_share')!==publication)return
+        const changed=info?.audioKey!==screenInfo?.audioKey
         if(info)setScreenInfo(info)
-        if(info?.withAudio===true && !audioTrack)await publishScreenAudio(room)
-        if(info?.withAudio===false && audioTrack)await local.unpublishTrack(audioTrack,true)
+        if(info && audioTrack && (!info.withAudio || changed))await local.unpublishTrack(audioTrack,true)
+        if(info?.withAudio && (!audioTrack || changed))await publishScreenAudio(room)
       }else{
         const [audio]=capture.getAudioTracks()
         if(audio && audioTrack)await audioTrack.replaceTrack(audio,{userProvidedTrack:false})
@@ -425,7 +426,7 @@ export function useCall(report, send, connected, memberId) {
       source?.close()
       if(target===live.current){
         closeScreenAudio()
-        if(local.isScreenShareEnabled)report('O Windows não conseguiu isolar o áudio do Resenhax. A imagem continua sendo compartilhada.')
+        if(local.isScreenShareEnabled)report('O Windows não conseguiu capturar o áudio escolhido. A imagem continua sendo compartilhada.')
       }
     }
   }
@@ -474,21 +475,31 @@ function Stream({track, audio=false, silent=false, mirror=false, volume=1}) {
     <video onLoadedMetadata={resizeVideo} onResize={resizeVideo} className={mirror?'mirror':''} autoPlay muted playsInline ref={ref}/>
 }
 
-export function PeerAudio({call,id,name,compact=false}) {
+export function PeerAudio({call,id,name,compact=false,controlsId}) {
   const muted=!!call.muted[id]
   const label=muted?'Ouvir usuário':'Mutar usuário'
   const percent=Math.round((call.volumes[id] ?? 1)*100)
-  return <div className="peer-audio-controls">
+  return <div id={controlsId} className="peer-audio-controls">
     <label className="peer-volume">
-      {compact ? <span className="peer-volume-mark" aria-hidden="true"><Volume1/><ArrowDown/></span> : <span>Volume</span>}
+      {!compact && <span>Volume</span>}
       <input type="range" min="0" max="200" value={percent} aria-valuetext={percent+'%'}
         aria-label={'Volume de '+name} onChange={e=>call.setVolume(id,Number(e.target.value)/100)}/>
-      {compact ? <span className="peer-volume-mark" aria-hidden="true"><Volume2/><ArrowUp/></span> : <output>{percent}%</output>}
+      {!compact && <output>{percent}%</output>}
     </label>
     <button className="peer-mute btn secondary" aria-label={label} title={label} aria-pressed={muted} onClick={()=>call.toggleMute(id)}>
       {muted?<VolumeX/>:<Volume2/>}<span>{label}</span>
     </button>
   </div>
+}
+
+function ParticipantAudio({call,id,name}) {
+  const [open,setOpen]=useState(false)
+  const controlsId=useId()
+  return <>
+    <Icon className="peer-audio-toggle" label={(open?'Ocultar':'Mostrar')+' controles de áudio de '+name}
+      aria-expanded={open} aria-controls={open?controlsId:undefined} onClick={()=>setOpen(value=>!value)}><Menu/></Icon>
+    {open && <PeerAudio call={call} id={id} name={name} controlsId={controlsId} compact/>}
+  </>
 }
 
 function ShareQualityFields({call}) {
@@ -695,7 +706,7 @@ export function CallPanel({call, people, celebrating, visible, onShow, canManage
               <div className="participant-strip" style={largeTiles?{'--tiles-across':Math.ceil(Math.sqrt(participantTiles.length))}:undefined}>
                 {participantTiles.map(peer=><div className="participant-card" key={peer.identity} data-mic-muted={!peer.isMicrophoneEnabled}>
                   {tile(peer)}
-                  {peer!==local && <PeerAudio call={call} id={peer.identity} name={people[peer.identity]?.name || peer.name} compact/>}
+                  {peer!==local && <ParticipantAudio call={call} id={peer.identity} name={people[peer.identity]?.name || peer.name}/>}
                 </div>)}
               </div>
             </div>

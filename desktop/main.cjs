@@ -1,7 +1,8 @@
 const { app, BrowserWindow, dialog, ipcMain, Menu, shell, desktopCapturer, globalShortcut, Tray } = require('electron')
 const path = require('node:path')
 const fs = require('node:fs')
-const {spawn}=require('node:child_process')
+const {execFile,spawn}=require('node:child_process')
+const {createInterface}=require('node:readline')
 const {randomBytes,createHash}=require('node:crypto')
 const {createUpdater,newerInstalled,pruneOldVersions}=require('./updater.cjs')
 const {confirmUpdate}=require('./update-dialog.cjs')
@@ -101,25 +102,56 @@ function clearScreenCapture(web) {
   web.removeListener('destroyed',capture.clear)
 }
 
-function startScreenAudio(web,capture) {
-  if(!isolatedScreenAudio || capture.stopAudio)return false
+function listAudioApps() {
+  if(!isolatedScreenAudio)return []
   return new Promise(resolve=>{
-    const child=spawn(screenAudioBinary,[String(process.pid)],{windowsHide:true,stdio:['ignore','pipe','ignore']})
+    execFile(screenAudioBinary,[String(process.pid),'--list'],{windowsHide:true,timeout:3500,maxBuffer:256*1024},(error,output)=>{
+      if(error)return resolve([])
+      const apps=[]
+      for(const line of output.trim().split(/\r?\n/)){
+        const row=/^(\d+) (\d+) ([\w+/=]+)$/.exec(line)
+        if(row)apps.push({pid:row[1],started:row[2],label:Buffer.from(row[3],'base64').toString('utf8').slice(0,140)})
+      }
+      resolve(apps.sort((a,b)=>a.label.localeCompare(b.label,'pt-BR')))
+    })
+  })
+}
+
+async function startScreenAudio(web,capture) {
+  if(!isolatedScreenAudio || capture.stopAudio)return false
+  const sources=capture.audioApps ?? [null]
+  const stopStreams=new Set()
+  function stopAudio(){
+    delete capture.stopAudio
+    for(const stop of stopStreams)stop()
+  }
+  capture.stopAudio=stopAudio
+  const ready=await Promise.all(sources.map(source=>openAudioStream(web,capture,source,stopStreams)))
+  if(ready.every(Boolean) && stopStreams.size===sources.length)return true
+  if(capture.stopAudio===stopAudio)stopAudio()
+  return false
+}
+
+function openAudioStream(web,capture,source,stopStreams) {
+  return new Promise(resolve=>{
+    const args=source?[String(process.pid),source.pid,source.started]:[String(process.pid)]
+    const child=spawn(screenAudioBinary,args,{windowsHide:true,stdio:['ignore','pipe','ignore']})
     let ready=false, stopped=false, remainder=Buffer.alloc(0)
     const timer=setTimeout(stop,5500)
     function stop() {
       if(stopped)return
       stopped=true
       clearTimeout(timer)
-      delete capture.stopAudio
+      stopStreams.delete(stop)
       child.kill()
       resolve(false)
     }
-    capture.stopAudio=stop
+    stopStreams.add(stop)
     function ended() {
       if(stopped)return
       stop()
-      if(ready && owned(web))web.send('screen-audio-pcm',null)
+      if(ready && owned(web) && screenSources.get(web)===capture)
+        web.send('screen-audio-pcm',null,stopStreams.size?source?.pid:null)
     }
     child.on('error',ended)
     child.on('close',ended)
@@ -136,7 +168,7 @@ function startScreenAudio(web,capture) {
       if(remainder.length)bytes=Buffer.concat([remainder,bytes])
       const end=bytes.length-bytes.length%4
       remainder=bytes.subarray(end)
-      if(end)web.send('screen-audio-pcm',Uint8Array.from(bytes.subarray(0,end)))
+      if(end)web.send('screen-audio-pcm',Uint8Array.from(bytes.subarray(0,end)),source?.pid)
     })
   })
 }
@@ -165,7 +197,10 @@ function setupSecurity(){
     try {
       const source=origin
       const web=win.webContents
-      const screens=await desktopCapturer.getSources({ types:['screen','window'],thumbnailSize:{width:160,height:90} })
+      const [screens,apps]=await Promise.all([
+        desktopCapturer.getSources({types:['screen','window'],thumbnailSize:{width:160,height:90}}),
+        listAudioApps()
+      ])
       if(!screens.length || source!==origin || !owned(web) || request.frame!==web.mainFrame)return respond(null)
       screenChoices.get(web)?.()
       const chosen=await new Promise(resolve=>{
@@ -180,10 +215,11 @@ function setupSecurity(){
           web.removeListener('did-start-navigation',cancel)
           resolve(value)
         }
-        const answer=(event,id,withAudio)=>{
+        const answer=(event,id,withAudio,pids)=>{
           if(event.sender!==web || event.senderFrame!==web.mainFrame)return
           const video=screens.find(screen=>screen.id===id)
-          finish(video?{video,withAudio:isolatedScreenAudio && withAudio===true}:null)
+          const audioApps=Array.isArray(pids)?apps.filter(app=>pids.includes(app.pid)).slice(0,8):null
+          finish(video?{video,audioApps,withAudio:isolatedScreenAudio && withAudio===true && (audioApps===null || audioApps.length>0)}:null)
         }
         const cancel=()=>{ if(!web.isDestroyed())web.send('screen-choice-dismiss'); finish(null) }
         const timer=setTimeout(cancel,60000)
@@ -194,7 +230,9 @@ function setupSecurity(){
         let monitor=0
         web.send('screen-choice',screens.map(screen=>({id:screen.id,
           label:screen.id.startsWith('screen:')?'Monitor '+(++monitor):screen.name,canAudio:isolatedScreenAudio,thumbnail:screen.thumbnail.isEmpty()?'':screen.thumbnail.toDataURL()})),
-          {switching:screenSources.has(web),withAudio:!!screenSources.get(web)?.stopAudio})
+          {switching:screenSources.has(web),withAudio:!!screenSources.get(web)?.stopAudio,
+            audioPids:screenSources.get(web)?.audioApps?.map(app=>app.pid) ?? null,
+            audioApps:apps.map(({pid,label})=>({pid,label}))})
       })
       if(!chosen || source!==origin || !owned(web))return respond(null)
       const window=BrowserWindow.fromWebContents(web)
@@ -206,7 +244,8 @@ function setupSecurity(){
         web.once('did-start-navigation',captureState.clear)
         web.once('destroyed',captureState.clear)
       }
-      Object.assign(captureState,{monitor,withAudio:chosen.withAudio,preview:monitor || chosen.video.id!==window.getMediaSourceId()})
+      Object.assign(captureState,{monitor,withAudio:chosen.withAudio,audioApps:chosen.audioApps,
+        preview:monitor || chosen.video.id!==window.getMediaSourceId()})
       respond({video:chosen.video})
     } catch {respond(null)}
   })
@@ -228,6 +267,28 @@ function setupSecurity(){
   })
 }
 let shortcutRecorder
+let mouseListener
+function stopMouseListener(){
+  const child=mouseListener
+  mouseListener=null
+  child?.kill()
+}
+function updateMouseListener(keys){
+  const enabled=isolatedScreenAudio && Object.values(keys).some(key=>/^Mouse[45]$/.test(key))
+  if(!enabled){stopMouseListener();return}
+  if(mouseListener)return
+  const child=spawn(screenAudioBinary,[String(process.pid),'--mouse-shortcuts'],{windowsHide:true,stdio:['ignore','pipe','ignore']})
+  mouseListener=child
+  const lines=createInterface({input:child.stdout})
+  lines.on('line',button=>{
+    if(mouseListener!==child || shortcutRecorder || !win || !owned(win.webContents) || !/^[45]$/.test(button))return
+    const action=Object.keys(app.shortcutKeys).find(key=>app.shortcutKeys[key]==='Mouse'+button)
+    if(action)win.webContents.send('mute',action)
+  })
+  const closed=()=>{if(mouseListener===child)mouseListener=null}
+  child.once('error',closed)
+  child.once('close',closed)
+}
 function restoreShortcuts(window) {
   if(shortcutRecorder!==window)return
   shortcutRecorder=null
@@ -250,9 +311,11 @@ function bindShortcuts(keys) {
     }
     fs.writeFileSync(path.join(data,'atalhos.json'),JSON.stringify(next))
     app.shortcutKeys=next
+    updateMouseListener(next)
   }catch(e){
     globalShortcut.unregisterAll()
     if(previous)for(const [action,key] of Object.entries(previous))apply(action,key)
+    if(previous)updateMouseListener(previous)
     throw e
   }
 }
@@ -277,13 +340,15 @@ function registerSwitch(){
       capture.stopAudio?.()
       return true
     }
-    if(reuse!==true || !capture)return false
+    if(reuse!==true || !capture || capture.audioApps?.length===0)return false
     return startScreenAudio(event.sender,capture)
   })
   ipcMain.handle('screen-share-info',event=>{
     if(!primary(event))return null
     const capture=screenSources.get(event.sender)
-    return capture?{preview:capture.preview,monitor:capture.monitor,withAudio:capture.withAudio,canAudio:isolatedScreenAudio}:null
+    return capture?{preview:capture.preview,monitor:capture.monitor,withAudio:capture.withAudio,
+      canAudio:isolatedScreenAudio && capture.audioApps?.length!==0,
+      audioKey:capture.audioApps?.map(app=>app.pid+'@'+app.started).sort().join(',') ?? null}:null
   })
   ipcMain.handle('playback-volume',(event,kind,value)=>{
     if(!primary(event) || kind!=='soundboard')throw Error('Preferência de volume inválida.')
@@ -359,6 +424,7 @@ function registerSwitch(){
     if(active) {
       shortcutRecorder=win
       globalShortcut.unregisterAll()
+      stopMouseListener()
     } else restoreShortcuts(win)
   })
 }
@@ -423,5 +489,6 @@ else {
     clearInterval(updateTimer)
     tray?.destroy()
     globalShortcut.unregisterAll()
+    stopMouseListener()
   })
 }

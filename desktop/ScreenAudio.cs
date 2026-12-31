@@ -1,5 +1,7 @@
 using System;
 using System.Diagnostics;
+using System.Collections.Generic;
+using System.Text;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -13,6 +15,91 @@ internal static class ScreenAudio
     private static extern int ActivateAudioInterfaceAsync(
         string device, ref Guid iid, ref BlobVariant options, ICompletion callback,
         [MarshalAs(UnmanagedType.Interface)] out IActivationOperation operation);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint process);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool Process32First(IntPtr snapshot, ref ProcessEntry entry);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool Process32Next(IntPtr snapshot, ref ProcessEntry entry);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool CloseHandle(IntPtr handle);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct ProcessEntry
+    {
+        public uint Size, Usage, Id;
+        public IntPtr DefaultHeap;
+        public uint Module, Threads, Parent;
+        public int Priority;
+        public uint Flags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string Executable;
+    }
+
+    private static Dictionary<uint,uint> ProcessParents()
+    {
+        var result = new Dictionary<uint,uint>();
+        var snapshot = CreateToolhelp32Snapshot(2, 0);
+        if (snapshot == new IntPtr(-1)) throw new InvalidOperationException("Não foi possível listar os processos.");
+        try
+        {
+            var entry = new ProcessEntry { Size = (uint)Marshal.SizeOf(typeof(ProcessEntry)) };
+            if (!Process32First(snapshot, ref entry)) throw new InvalidOperationException("Não foi possível listar os processos.");
+            do { result[entry.Id] = entry.Parent; } while (Process32Next(snapshot, ref entry));
+        }
+        finally { CloseHandle(snapshot); }
+        return result;
+    }
+
+    private static bool InTree(uint pid, uint root, Dictionary<uint,uint> parents)
+    {
+        var visited = new HashSet<uint>();
+        while (pid != 0 && visited.Add(pid))
+        {
+            if (pid == root) return true;
+            uint parent;
+            if (!parents.TryGetValue(pid, out parent)) break;
+            pid = parent;
+        }
+        return false;
+    }
+
+    private static bool Isolated(uint app, uint resenhax, Dictionary<uint,uint> parents)
+    {
+        return !InTree(app, resenhax, parents) && !InTree(resenhax, app, parents);
+    }
+
+    private static void ListApps(uint parent)
+    {
+        var parents = ProcessParents();
+        var candidates = new Dictionary<uint,string>();
+        foreach (var process in Process.GetProcesses())
+        using (process)
+        {
+            try
+            {
+                var pid = (uint)process.Id;
+                if (!Isolated(pid, parent, parents) || process.MainWindowHandle == IntPtr.Zero) continue;
+                var name = process.ProcessName;
+                var label = name + (String.IsNullOrWhiteSpace(process.MainWindowTitle) ? "" : " — " + process.MainWindowTitle);
+                var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(label));
+                candidates.Add(pid, process.StartTime.ToUniversalTime().Ticks + " " + encoded);
+            }
+            catch (InvalidOperationException) { }
+            catch (System.ComponentModel.Win32Exception) { }
+        }
+        foreach (var app in candidates)
+        {
+            var nested = false;
+            foreach (var other in candidates.Keys)
+                if (app.Key != other && InTree(app.Key, other, parents)) { nested = true; break; }
+            if (!nested) Console.WriteLine(app.Key + " " + app.Value);
+        }
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct LoopbackParameters
@@ -106,14 +193,26 @@ internal static class ScreenAudio
     public static int Main(string[] args)
     {
         uint pid;
-        if (args.Length != 1 || !UInt32.TryParse(args[0], out pid) || pid == 0) return 2;
+        if (args.Length == 0 || !UInt32.TryParse(args[0], out pid) || pid == 0) return 2;
         try
         {
-            var parent = Process.GetProcessById(checked((int)pid));
-            var lifetime = new Thread(() => { parent.WaitForExit(); Environment.Exit(0); });
-            lifetime.IsBackground = true;
-            lifetime.Start();
-            var client = Open(pid);
+            if (args.Length == 2 && args[1] == "--list") { ListApps(pid); return 0; }
+            if (args.Length == 2 && args[1] == "--mouse-shortcuts")
+            {
+                WatchParent(pid);
+                return MouseShortcuts.Run();
+            }
+            uint target = pid;
+            if (args.Length != 1)
+            {
+                long started;
+                if (args.Length != 3 || !UInt32.TryParse(args[1], out target) || target == 0 ||
+                    !Int64.TryParse(args[2], out started) || !Isolated(target, pid, ProcessParents())) return 2;
+                using (var selected = Process.GetProcessById(checked((int)target)))
+                    if (selected.StartTime.ToUniversalTime().Ticks != started) return 2;
+            }
+            WatchParent(pid);
+            var client = Open(target, args.Length == 1);
             using (var ready = new AutoResetEvent(false))
             using (var output = Console.OpenStandardOutput())
             {
@@ -125,7 +224,7 @@ internal static class ScreenAudio
                 object service;
                 client.GetService(ref iid, out service);
                 client.Start();
-                // Signal readiness only after the exclusion stream has started.
+                // Signal readiness only after the loopback stream has started.
                 output.WriteByte(1);
                 output.Flush();
                 Capture((ICapture)service, ready, output);
@@ -139,9 +238,17 @@ internal static class ScreenAudio
         }
     }
 
-    private static IAudioClient Open(uint pid)
+    private static void WatchParent(uint pid)
     {
-        var parameters = new LoopbackParameters { Type = 1, Process = pid, Mode = 1 };
+        var parent = Process.GetProcessById(checked((int)pid));
+        var lifetime = new Thread(() => { parent.WaitForExit(); Environment.Exit(0); });
+        lifetime.IsBackground = true;
+        lifetime.Start();
+    }
+
+    private static IAudioClient Open(uint pid, bool exclude)
+    {
+        var parameters = new LoopbackParameters { Type = 1, Process = pid, Mode = exclude ? 1u : 0u };
         var callback = new Activation();
         var data = Marshal.AllocHGlobal(Marshal.SizeOf(parameters));
         try

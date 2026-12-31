@@ -14,7 +14,7 @@ let context, master, mutedCall=false, nextCall=0, revision=0, callGeneration=0
 function normalize(value) {
   return {enabled:typeof value?.enabled==='boolean'?value.enabled:defaults.enabled,
     calls:typeof value?.calls==='boolean'?value.calls:defaults.calls,
-    volume:Number.isFinite(value?.volume)?Math.max(0,Math.min(1,value.volume)):defaults.volume}
+    volume:Number.isFinite(value?.volume) && value.volume>0?Math.min(1,value.volume):defaults.volume}
 }
 function stored() {try{return normalize(JSON.parse(localStorage.getItem(key)))}catch{return {...defaults}}}
 let settings=stored()
@@ -28,7 +28,7 @@ function stopSounds() {
 }
 function applySettings(value) {
   settings=normalize(value)
-  if(!allowed(false))resetCallSounds()
+  if(!allowed())resetCallSounds()
   try{localStorage.setItem(key,JSON.stringify(settings))}catch{}
   if(master)master.gain.setTargetAtTime(settings.enabled?settings.volume:0,context.currentTime,.01)
   for(const listener of listeners)listener()
@@ -66,18 +66,18 @@ function unlock() {
     if(context.state==='suspended')context.resume().catch(()=>{})
   }catch{}
 }
-function allowed(preview) {
-  return settings.enabled && settings.volume>0 && (preview || settings.calls && !mutedCall)
+function allowed() {
+  return settings.enabled && settings.volume>0 && settings.calls && !mutedCall
 }
-export async function playSound(kind,{preview=false}={}) {
-  if(!urls[kind] || !allowed(preview))return false
+export async function playSound(kind) {
+  if(!urls[kind] || !allowed())return false
   unlock()
   if(!context || context.state!=='running')return false
   const generation=callGeneration
   try {
     const buffer=await load(kind)
-    if(!buffer || !allowed(preview) || context.state!=='running')return false
-    if(!preview && generation!==callGeneration)return false
+    if(!buffer || !allowed() || context.state!=='running')return false
+    if(generation!==callGeneration)return false
     if(nextCall-context.currentTime>2)return false
     const when=Math.max(context.currentTime,nextCall)
     nextCall=when+buffer.duration+.06

@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react'
-import {mouseShortcut,holdAccelerator,holdLabel,keyboardHoldShortcut,saveHoldShortcut,storedHoldShortcut} from './local-shortcuts'
+import {mouseShortcut,holdAccelerator,holdLabel,keyboardHoldShortcut,numpadAccelerator,saveHoldShortcut,shortcutKeyLabel,storedHoldShortcut} from './local-shortcuts'
 
 const defaults={mic:'Ctrl+Shift+M',deaf:'Ctrl+Shift+D'}
 const names={mic:'Ativar/desativar microfone',deaf:'Ativar/desativar áudio',hold:'Pressionar para falar'}
@@ -14,8 +14,9 @@ function accelerator(event) {
   if(event.metaKey)modifiers.push('Super')
   const {code}=event
   const functionKey=/^F(?:[1-9]|1[0-9]|2[0-4])$/.test(code)
-  const key=extraKeys[code] || (/^Key[A-Z]$/.test(code)?code.slice(3) : /^Digit[0-9]$/.test(code)?code.slice(5) : functionKey?code:null)
-  if(!key || (!modifiers.length && !functionKey && !/^[A-Z0-9]$/.test(key)))return null
+  const numpad=numpadAccelerator(code)
+  const key=numpad || extraKeys[code] || (/^Key[A-Z]$/.test(code)?code.slice(3) : /^Digit[0-9]$/.test(code)?code.slice(5) : functionKey?code:null)
+  if(!key || (!modifiers.length && !functionKey && !numpad && !/^[A-Z0-9]$/.test(key)))return null
   return [...modifiers,key].join('+')
 }
 
@@ -94,11 +95,12 @@ export function ShortcutRecorder() {
         }}
         onAuxClick={e=>e.preventDefault()} onContextMenu={e=>e.preventDefault()}
         onBlur={()=>{if(recording===key)setRecording('')}} onKeyDown={e=>capture(e,key)}>
-        {recording===key?'Pressione uma tecla ou botão…':key==='hold'?holdLabel(keys.hold):keys[key].replace(/^Mouse([1-5])$/,'Mouse $1').replace('CommandOrControl','Ctrl').replaceAll('+',' + ')}
+        {recording===key?'Pressione uma tecla ou botão…':key==='hold'?holdLabel(keys.hold):keys[key].replace(/^Mouse([1-5])$/,'Mouse $1').replace('CommandOrControl','Ctrl').split('+').map(shortcutKeyLabel).join(' + ')}
       </button>
     </div>)}
     <button type="button" className="btn secondary" disabled={busy || !!recording} onClick={save}>Salvar atalhos</button>
     <small>Mantenha o atalho de fala pressionado com o Resenhax em foco, fora de campos e controles.</small>
+    {native?.globalSideButtons && <small>Mouse 4 e Mouse 5 também funcionam com o Resenhax em segundo plano.</small>}
     {status && <output role="status">{status}</output>}
   </div>
 }

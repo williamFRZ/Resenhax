@@ -64,3 +64,28 @@ export function Friends({social,people,status,close,changed,openDirect}) {
     </div>
   </Modal>
 }
+
+export function FriendRequest({user,social,changed}) {
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  if(user.removed || social.blocked.includes(user.id))return null
+  const relation=social.friends.find(friend=>friend.id===user.id)?.status
+  if(relation==='accepted' || relation==='outgoing')
+    return <p className="friend-request-status" role="status">{relation==='accepted'?'Já é seu amigo':'Solicitação enviada'}</p>
+  if(!social.people.includes(user.id))return null
+  const accepting=relation==='incoming'
+  async function submit() {
+    if(busy)return
+    setBusy(true)
+    setError('')
+    try{changed(await api('social',{peer:user.id,action:accepting?'accept':'request'}))}
+    catch(error){setError(error.message)}
+    finally{setBusy(false)}
+  }
+  return <div className="friend-request">
+    <button type="button" className="btn secondary" onClick={submit} disabled={busy}>
+      <UserRoundPlus aria-hidden="true"/>{busy?'Enviando…':accepting?'Aceitar solicitação':'Enviar solicitação de amizade'}
+    </button>
+    {error && <p className="error" role="alert">{error}</p>}
+  </div>
+}

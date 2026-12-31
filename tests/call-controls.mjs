@@ -13,6 +13,13 @@ try{
  for(const [p,n] of [[a,'Amigo A'],[b,'Amigo B']]){
   p.setDefaultTimeout(20000)
   await p.addInitScript(()=>{
+    window.soundboardPlayers=[]
+    const originalAudio=window.Audio
+    window.Audio=function(url){
+      const player=new originalAudio(url)
+      if(url?.startsWith('/api/soundboard/audio/'))window.soundboardPlayers.push(player)
+      return player
+    }
     window.denoise={nodes:0,errors:0}
     window.pitch={nodes:0,errors:0}
     window.audioSinks=[]
@@ -117,13 +124,20 @@ try{
  assert.ok(await a.locator('.call-dock').evaluate(node=>node.offsetHeight<100))
  await a.waitForFunction(()=>[...document.querySelectorAll('audio')].some(el=>!el.paused && el.currentTime>0))
  await a.locator('.return-call').click()
+ assert.equal(await a.getByLabel('Volume de Amigo B',{exact:true}).count(),0)
+ const volumeToggle=a.getByLabel('Mostrar controles de áudio de Amigo B',{exact:true})
+ await volumeToggle.click()
  await a.getByLabel('Volume de Amigo B',{exact:true}).fill('200')
  await a.waitForFunction(()=>window.audioGains.at(-1)===2)
  await a.getByRole('button',{name:'Mutar usuário'}).click()
  await a.waitForFunction(()=>window.audioGains.at(-1)===0)
+ await a.getByLabel('Ocultar controles de áudio de Amigo B',{exact:true}).click()
+ assert.equal(await a.getByLabel('Volume de Amigo B',{exact:true}).count(),0)
  await a.getByRole('list',{name:'Participantes de Fogueira'}).getByRole('button',{name:/Amigo B$/}).click()
  const peerSettings=a.getByRole('dialog',{name:'Áudio de Amigo B'})
  assert.equal(await peerSettings.getByLabel('Volume de Amigo B').inputValue(),'200')
+ await peerSettings.getByRole('button',{name:'Enviar solicitação de amizade'}).click()
+ await peerSettings.getByText('Solicitação enviada',{exact:true}).waitFor()
  await peerSettings.getByLabel('Volume de Amigo B').fill('48')
  await peerSettings.getByRole('button',{name:'Ouvir usuário'}).click()
  await peerSettings.getByRole('button',{name:'Fechar',exact:true}).click()
@@ -310,22 +324,28 @@ try{
  const played=b.waitForResponse(res=>res.url().includes('/api/soundboard/audio/') && res.ok())
  await board.getByRole('button',{name:'Som de teste',exact:true}).click()
  await played
+ await b.waitForFunction(()=>window.soundboardPlayers.some(player=>!player.paused && player.currentTime>0))
+ await board.getByRole('button',{name:'Som de teste',exact:true}).click()
+ await b.waitForFunction(()=>window.soundboardPlayers.filter(player=>!player.paused && player.currentTime>0).length===2)
+ await b.getByLabel('Mesa de sons',{exact:true}).click()
+ const otherBoard=b.getByRole('dialog',{name:'Mesa de sons',exact:true})
+ await otherBoard.getByRole('button',{name:'Som de teste',exact:true}).click()
+ await a.waitForFunction(()=>window.soundboardPlayers.filter(player=>!player.paused && player.currentTime>0).length===3)
+ await b.keyboard.press('Escape')
+ await otherBoard.waitFor({state:'detached'})
  await board.getByLabel('Fechar',{exact:true}).click()
- console.log('Upload e disparo da mesa de sons chegaram ao outro cliente.')
+ console.log('Gaveta da mesa e efeitos sobrepostos, da mesma pessoa e de outro membro, verificados.')
 
  for(const page of [a,b])await page.getByRole('button',{name:'geral',exact:true}).click()
- await a.getByRole('button',{name:'Amigos',exact:true}).click()
- const friendA=a.getByRole('dialog',{name:'Amigos',exact:true})
- await friendA.getByRole('button',{name:'Adicionar',exact:true}).click()
- await friendA.getByText('Amigo B',{exact:true}).locator('..').getByRole('button',{name:'Adicionar',exact:true}).click()
- await friendA.getByRole('button',{name:/Enviados/}).click()
- await friendA.getByText('Amigo B',{exact:true}).waitFor()
- await friendA.getByRole('button',{name:'Fechar',exact:true}).click()
- await b.getByRole('button',{name:/^Amigos/}).click()
+ await b.getByRole('button',{name:'Mostrar membros',exact:true}).click()
+ await b.locator('.members').getByRole('button',{name:/Amigo A/}).click()
+ const member=b.getByRole('dialog',{name:'Perfil',exact:true})
+ await member.getByRole('button',{name:'Aceitar solicitação'}).click()
+ await member.getByText('Já é seu amigo',{exact:true}).waitFor()
+ await member.getByRole('button',{name:'Fechar',exact:true}).click()
+ await b.getByRole('button',{name:'Ocultar membros',exact:true}).click()
+ await b.getByRole('button',{name:'Amigos',exact:true}).click()
  const friendB=b.getByRole('dialog',{name:'Amigos',exact:true})
- await friendB.getByRole('button',{name:/Recebidos/}).click()
- await friendB.getByRole('button',{name:'Aceitar',exact:true}).click()
- await friendB.getByRole('button',{name:'Amigos',exact:true}).click()
  await friendB.getByRole('button',{name:'Conversar',exact:true}).click()
  await friendB.waitFor({state:'detached'})
  const privateDraft=b.getByRole('textbox',{name:'Enviar mensagem'})

@@ -26,7 +26,7 @@ export function BirthdaySetup({saved}) {
       <Brand/>
       <div className="birthday-emblem"><Cake aria-hidden="true"/></div>
       <h1>Quando é seu aniversário?</h1>
-      <p>Informe o dia e o mês para a turma comemorar com você. Só mostramos o aviso no dia da festa.</p>
+      <p>Informe o dia e o mês para a turma comemorar com você.</p>
       <form className="stack" onSubmit={submit}>
         <div className="birthday-date">
           <label>Dia<select aria-label="Dia" value={day} onChange={event=>setDay(event.target.value)} required>
@@ -69,7 +69,7 @@ export function BirthdayBanner({celebrants,open}) {
   </button>
 }
 
-export function BirthdayParty({celebrants,close}) {
+export function BirthdayParty({celebrants,close,celebrate}) {
   const people=names.format(celebrants.map(user=>user.name))
   return <Modal title="Festa na resenha" cls="birthday-party" close={close}>
     <div className="birthday-portraits">
@@ -77,6 +77,6 @@ export function BirthdayParty({celebrants,close}) {
     </div>
     <h2>Feliz aniversário, {people}!</h2>
     <p>Que seu dia tenha bolo, boas risadas e muita resenha. Parabéns da turma!</p>
-    <button type="button" className="btn primary" onClick={close}>Bora comemorar!</button>
+    <button type="button" className="btn primary" onClick={celebrate}>Bora comemorar!</button>
   </Modal>
 }

@@ -745,6 +745,14 @@ dialog.picker { width: min(554px, 94vw); }
 }
 .screen-audio-choice span { display: grid; gap: 4px; }
 .screen-audio-choice small, .screen-monitor-hint { color: var(--muted); }
+.screen-audio-apps { flex: none; gap: 8px; margin-top: 10px; }
+.screen-audio-apps > label { display: grid; gap: 4px; }
+.screen-audio-app-list {
+  display: grid; gap: 6px; max-height: min(22dvh,145px); overflow: auto;
+  margin: 0; padding: 7px 10px; border: 1px solid var(--border-water); border-radius: 10px;
+}
+.screen-audio-app-list label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.screen-audio-app-list span { overflow-wrap: anywhere; }
 .screen-monitor-hint { margin-top: 8px; }
 .update-progress progress { display: block; width: 100%; accent-color: var(--accent); }
 .update-notes-button { white-space: nowrap; }

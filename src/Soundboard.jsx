@@ -1,6 +1,6 @@
-import React,{useEffect,useRef,useState} from 'react'
-import {Music2,Play,Trash2} from 'lucide-react'
-import {api,Icon,Modal} from './common'
+import React,{useEffect,useEffectEvent,useId,useRef,useState} from 'react'
+import {Music2,Play,Trash2,X} from 'lucide-react'
+import {api,Icon} from './common'
 
 import {usePlaybackVolume} from './playback-volume'
 const soundUrl=id=>'/api/soundboard/audio/'+id
@@ -10,27 +10,72 @@ export function Soundboard({room,user,silent,output,report,canManageSounds}) {
   const [sounds,setSounds]=useState([])
   const [volume,setVolume]=usePlaybackVolume('soundboard','resenhax-mesa-volume',50)
   const [pending,setPending]=useState(false)
-  const input=useRef(), audio=useRef(), timer=useRef()
+  const input=useRef(), trigger=useRef(), drawer=useRef()
+  const players=useRef(new Map())
+  const titleId=useId()
+  const play=useEffectEvent(event=>{
+    if(event.detail.room!==room || silent || !volume)return
+    const player=new Audio(soundUrl(event.detail.id))
+    player.volume=volume/100
+    function stop(){
+      clearTimeout(limit)
+      player.removeEventListener('ended',stop)
+      player.removeEventListener('error',stop)
+      player.pause()
+      player.removeAttribute('src')
+      player.load()
+      players.current.delete(player)
+    }
+    const limit=setTimeout(stop,12000)
+    players.current.set(player,stop)
+    player.addEventListener('ended',stop,{once:true})
+    player.addEventListener('error',stop,{once:true})
+    const destination=typeof player.setSinkId==='function'?player.setSinkId(output||'').catch(()=>{}):Promise.resolve()
+    destination.then(()=>{
+      if(players.current.has(player))player.play().catch(stop)
+    })
+  })
   useEffect(()=>{
-    function play(event){
-      if(event.detail.room!==room || silent || !volume)return
-      clearTimeout(timer.current)
-      audio.current?.pause()
-      const player=new Audio(soundUrl(event.detail.id))
-      audio.current=player
-      player.volume=volume/100
-      const destination=typeof player.setSinkId==='function'?player.setSinkId(output||'').catch(()=>{}):Promise.resolve()
-      destination.then(()=>{if(audio.current===player)player.play().catch(()=>{})})
-      timer.current=setTimeout(()=>player.pause(),12000)
-    }
-    window.addEventListener('resenhax-soundboard',play)
+    const active=players.current
+    const receive=event=>play(event)
+    window.addEventListener('resenhax-soundboard',receive)
     return ()=>{
-      window.removeEventListener('resenhax-soundboard',play)
-      clearTimeout(timer.current)
-      audio.current?.pause()
-      audio.current=null
+      window.removeEventListener('resenhax-soundboard',receive)
+      for(const stop of active.values())stop()
     }
-  },[room,silent,output,volume])
+  },[room])
+  useEffect(()=>{
+    for(const [player,stop] of players.current){
+      if(silent)stop()
+      else player.volume=volume/100
+    }
+  },[silent,volume])
+  useEffect(()=>{
+    for(const player of players.current.keys()){
+      player.setSinkId?.(output||'').catch(()=>{})
+    }
+  },[output])
+  function close(){
+    setOpen(false)
+    trigger.current?.focus()
+  }
+  useEffect(()=>{
+    if(!open)return
+    function outside(event){
+      if(!drawer.current?.contains(event.target) && !trigger.current?.contains(event.target))setOpen(false)
+    }
+    function escape(event){
+      if(event.key!=='Escape' || document.querySelector('dialog[open]'))return
+      event.preventDefault()
+      close()
+    }
+    document.addEventListener('pointerdown',outside)
+    document.addEventListener('keydown',escape)
+    return ()=>{
+      document.removeEventListener('pointerdown',outside)
+      document.removeEventListener('keydown',escape)
+    }
+  },[open])
 
   async function reload() {
     try{setSounds(await api('soundboard'))}catch(error){report(error.message)}
@@ -65,9 +110,14 @@ export function Soundboard({room,user,silent,output,report,canManageSounds}) {
   }
 
   return <>
-    <Icon label="Mesa de sons" onClick={()=>{setOpen(true);reload()}}><Music2/></Icon>
-    {open && <Modal title="Mesa de sons" close={()=>setOpen(false)} cls="soundboard">
-      <p>Adicione efeitos ou bordões gravados pelo grupo. Cada disparo toca para a sala por até 12 segundos.</p>
+    <button type="button" ref={trigger} className={'icon'+(open?' lit':'')} aria-label="Mesa de sons" title="Mesa de sons"
+      aria-expanded={open} aria-controls={open?titleId+'-drawer':undefined} onClick={()=>{
+        setOpen(!open)
+        if(!open)reload()
+      }}><Music2/></button>
+    {open && <section ref={drawer} id={titleId+'-drawer'} className="soundboard soundboard-drawer" role="dialog"
+      aria-labelledby={titleId}>
+      <header><h2 id={titleId}>Mesa de sons</h2><Icon label="Fechar" onClick={close}><X/></Icon></header>
       <label>Meu volume da mesa <output>{volume}%</output>
         <input aria-label="Meu volume da mesa" type="range" min="0" max="100" value={volume} onChange={e=>setVolume(Number(e.target.value))}/>
       </label>
@@ -79,6 +129,6 @@ export function Soundboard({room,user,silent,output,report,canManageSounds}) {
       <button type="button" className="btn primary" disabled={pending || sounds.length>=20} onClick={()=>input.current?.click()}>
         {pending?'Enviando…':'Adicionar efeito'}
       </button>
-    </Modal>}
+    </section>}
   </>
 }

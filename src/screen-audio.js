@@ -4,24 +4,35 @@ export async function openScreenAudio(desktop, onFailure) {
   const context=new AudioContext({sampleRate:44100})
   const destination=context.createMediaStreamDestination()
   const [track]=destination.stream.getAudioTracks()
-  let node, unsubscribe, closed=false
+  const nodes=new Map()
+  let unsubscribe, closed=false
+  const remove=source=>{
+    const node=nodes.get(source)
+    if(!node)return
+    node.port.close()
+    node.disconnect()
+    nodes.delete(source)
+  }
   const close=()=>{
     if(closed)return
     closed=true
     unsubscribe?.()
-    node?.port.close()
-    node?.disconnect()
+    for(const source of nodes.keys())remove(source)
     track.stop()
     context.close().catch(()=>{})
   }
   try {
     await context.audioWorklet.addModule(workletUrl)
-    node=new AudioWorkletNode(context,'screen-audio',{numberOfInputs:0,outputChannelCount:[2]})
-    node.connect(destination)
     const fail=()=>{close();onFailure()}
-    node.onprocessorerror=fail
-    unsubscribe=desktop.onScreenPcm(bytes=>{
-      if(bytes===null)return fail()
+    unsubscribe=desktop.onScreenPcm((bytes,source)=>{
+      if(bytes===null)return source?remove(source):fail()
+      let node=nodes.get(source)
+      if(!node){
+        node=new AudioWorkletNode(context,'screen-audio',{numberOfInputs:0,outputChannelCount:[2]})
+        node.connect(destination)
+        node.onprocessorerror=fail
+        nodes.set(source,node)
+      }
       node.port.postMessage(bytes.buffer,[bytes.buffer])
     })
     await context.resume()
