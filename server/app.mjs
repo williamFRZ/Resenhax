@@ -15,7 +15,7 @@ import { maxAttachmentBytes, maxVoiceBytes, validAttachmentName } from './attach
 import { validEmoji } from './emoji.mjs'
 import { socialRoutes } from './social.mjs'
 import { occasions, maxEventImage } from './occasions.mjs'
-import { roleTiers, permissions, canManage, ownerRole } from './roles.mjs'
+import { roleTiers, permissions, canManage, ownerRole, screenErrorReasons } from './roles.mjs'
 
 const types = { '.js':'text/javascript', '.css':'text/css', '.html':'text/html',
   '.woff2':'font/woff2', '.svg':'image/svg+xml', '.png':'image/png', '.jpg':'image/jpeg', '.webp':'image/webp', '.wav':'audio/wav', '.wasm':'application/wasm' }
@@ -171,6 +171,10 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       ensure(s, 'Entre de novo para continuar.', 401)
       const user = db.member(s.user)
       const permit=permission=>canManage(db.member(user.id),roles,permission)
+      if(!post && path==='/api/server-log'){
+        ensure(permit('viewServerLog'),'Você não tem permissão para ver o log.',403)
+        return json(db.all('SELECT id,at,member,event,reason FROM server_log ORDER BY id DESC LIMIT 100'))
+      }
       if(!post && path==='/api/birthdays')return json(celebration.birthdays(user.id))
       if(!post && path==='/api/events')return json(celebration.events())
       if(!post && path.startsWith('/api/events/photo/')){
@@ -291,6 +295,14 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
       if(/^\/api\/(message|channel|profile|edit|delete|react|image|attachment|poll|pins|stickers|voice-notes|soundboard)(\/|$)/.test(path))
         res.once('finish',()=>{if(res.statusCode<400)archiveRevision=random(8)})
       const body = await payload(req,path==='/api/soundboard/add' ? Math.ceil(maxSoundBytes/3)*4+2048 : path==='/api/attachment/send' ? Math.ceil(maxAttachmentBytes/3)*4+2048 : path==='/api/image/send' ? 5600000 : path==='/api/voice-notes/send' ? Math.ceil(maxVoiceBytes/3)*4+2048 : 220000)
+      if(post && path==='/api/server-log/screen-error'){
+        rate('screen-error:'+user.id,10)
+        ensure(['start','switch'].includes(body.event),'Evento inválido.')
+        ensure(screenErrorReasons.includes(body.reason),'Motivo inválido.')
+        db.run('INSERT INTO server_log(at,member,event,reason) VALUES (?,?,?,?)',Date.now(),user.name,body.event,body.reason)
+        db.run('DELETE FROM server_log WHERE id <= (SELECT MAX(id)-500 FROM server_log)')
+        return json({ok:true})
+      }
       ensure(session(req), 'Entre de novo para continuar.', 401)
       if(path==='/api/soundboard/add'){
         rate('soundboard-add:'+user.id,8)

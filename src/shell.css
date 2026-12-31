@@ -84,6 +84,13 @@
 .nav-scroll::-webkit-scrollbar { display: none; }
 
 .sidebar-fixed { flex: none; padding: 12px 13px 0; }
+.sidebar-fixed::after {
+  content: "";
+  display: block;
+  height: 1px;
+  margin: 8px 4px 0;
+  background: var(--border-water);
+}
 .cover-frame { position: relative; width: min(100%, 28dvh); margin: 0 auto 9px; }
 .cover {
   aspect-ratio: 1;

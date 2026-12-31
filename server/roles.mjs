@@ -15,10 +15,12 @@ export const permissions = {
   pinMessages:'Fixar mensagens',
   moderateMessages:'Excluir mensagens nos canais públicos',
   soundboard:'Excluir sons de outros membros',
-  renameServer:'Mudar o nome do servidor'
+  renameServer:'Mudar o nome do servidor',
+  viewServerLog:'Ver log do servidor'
 }
 
 export const ownerRole = 'Gigachad / True Adam'
+export const screenErrorReasons = ['NotReadableError','NotAllowedError','NotFoundError','OverconstrainedError','AbortError','InvalidStateError','Other']
 
 export function canManage(member, roles, permission) {
   return !!member?.owner || !!roles?.find(role=>role.id===member?.role)?.permissions?.includes(permission)

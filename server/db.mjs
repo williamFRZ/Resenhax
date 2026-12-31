@@ -44,6 +44,10 @@ export function openDatabase(file) {
     PRAGMA journal_mode=WAL;
     PRAGMA busy_timeout=3000;
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS server_log (
+      id INTEGER PRIMARY KEY, at INTEGER NOT NULL, member TEXT NOT NULL,
+      event TEXT NOT NULL, reason TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
       salt TEXT NOT NULL, hash BLOB NOT NULL, owner INTEGER DEFAULT 0 NOT NULL,

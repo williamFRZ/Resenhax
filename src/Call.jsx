@@ -13,6 +13,13 @@ import {useLocalShortcuts,holdLabel,keyboardHoldShortcut,mouseShortcut,storedHol
 import {shareQuality,defaultShareQuality,shareResolutions,shareFrameRates,applyShareQuality} from './share-quality'
 import {openScreenAudio} from './screen-audio'
 import {usePeerVolumes} from './playback-volume'
+import {screenErrorReasons} from '../server/roles.mjs'
+
+function logScreenError(event,error) {
+  if(error.name==='AbortError')return
+  const reason=screenErrorReasons.includes(error.name)?error.name:'Other'
+  api('server-log/screen-error',{event,reason}).catch(()=>{})
+}
 
 export function useCall(report, send, connected, memberId) {
   const [channel,setChannel] = useState(null)
@@ -333,6 +340,7 @@ export function useCall(report, send, connected, memberId) {
       }
       if (type==='cam') await local.setCameraEnabled(!local.isCameraEnabled)
       if (type==='screen') {
+        if(!local.isScreenShareEnabled)logScreenError('start',e)
         const {width,height,frameRate,contentHint,publish}=shareQuality(quality)
         const enabled=!local.isScreenShareEnabled
         await local.setScreenShareEnabled(enabled,{
@@ -348,7 +356,8 @@ export function useCall(report, send, connected, memberId) {
     } catch(e) {
       if (type==='screen') {
         if(!local.isScreenShareEnabled)window.brasa?.screenAudio?.(false).catch(()=>{})
-        report('A tela não foi compartilhada.')
+        if(e.name==='NotReadableError')report('O Windows não conseguiu capturar a fonte selecionada. Confira se a tela está ativa ou a janela está aberta e tente de novo.')
+        else if(!['NotAllowedError','AbortError'].includes(e.name))report('Não foi possível iniciar a transmissão. Tente compartilhar novamente.')
       }
       else report(e.name === 'NotFoundError'?'Dispositivo não encontrado. Confira o que está conectado.':'Verifique as permissões do microfone e da câmera.')
     } finally { setPending(false) }
@@ -391,6 +400,7 @@ export function useCall(report, send, connected, memberId) {
         else if(audioTrack)await local.unpublishTrack(audioTrack,true)
       }
     }catch(error){
+      if(live.current===room)logScreenError('switch',error)
       if(live.current===room && !['NotAllowedError','AbortError'].includes(error.name))
         report(outgoing.mediaStreamTrack===capture?.getVideoTracks()[0]
           ?'A tela foi trocada, mas não foi possível ajustar o áudio.'

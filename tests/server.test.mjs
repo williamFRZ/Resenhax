@@ -366,6 +366,10 @@ test('ERAs, cargos delegados e nome persistem sem conceder acesso de proprietár
   const {body,cookie}=await call('enter',{name:'Vera',device:guestDevice(),invite})
   const guest=(path,data)=>call(path,data,cookie)
   assert.equal((await guest('state')).body.members.find(member=>member.id===body.id).role,'ltn')
+  assert.equal((await guest('server-log')).status,403)
+  assert.equal((await guest('server-log/screen-error',{event:'start',reason:'NotReadableError'})).status,200)
+  assert.equal((await guest('server-log/screen-error',{event:'start',reason:'texto livre'})).status,400)
+  assert.equal((await admin('server-log')).body[0].reason,'NotReadableError')
   const imageData=jpeg.encode({data:Buffer.alloc(16*16*4,180),width:16,height:16},85).data
   const image='data:image/jpeg;base64,'+imageData.toString('base64')
 
@@ -374,11 +378,12 @@ test('ERAs, cargos delegados e nome persistem sem conceder acesso de proprietár
   assert.equal((await guest('roles/assign',{role:'chad',member:body.id})).status,403)
   assert.equal((await admin('roles/assign',{role:'chad',member:owner.body.id})).status,403)
   assert.equal((await admin('roles/configure',{role:'chad',name:'Elite',permissions:['owner']})).status,400)
-  const permissions=['createChannels','renameServer','moderateMessages']
+  const permissions=['createChannels','renameServer','moderateMessages','viewServerLog']
   assert.equal((await admin('roles/configure',{role:'chad',name:'Elite',permissions,color:'red'})).status,400)
   assert.equal((await admin('roles/configure',{role:'chad',name:'Elite',permissions,color:'#B65FC9'})).body.color,'#b65fc9')
   assert.equal((await admin('roles/configure',{role:'chad',name:'Elite',permissions})).body.color,'#b65fc9')
   assert.equal((await admin('roles/assign',{role:'chad',member:body.id})).status,200)
+  assert.equal((await guest('server-log')).body[0].member,'Vera')
   assert.equal((await guest('community/name',{name:'Resenha de teste'})).status,200)
   const created=await guest('channel',{kind:'text',name:'canal novo'})
   assert.equal(created.status,200)

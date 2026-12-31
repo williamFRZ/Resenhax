@@ -19,6 +19,7 @@ import {Events} from './Events'
 import {BirthdaySetup,BirthdayBanner,BirthdayParty} from './Birthdays'
 import {BirthdayConfetti} from './BirthdayConfetti'
 import {NewYear} from './NewYear'
+import {ServerLog} from './ServerLog'
 import {canManage,roleName} from '../server/roles.mjs'
 
 function CopyLink({value,label}) {
@@ -256,6 +257,9 @@ function Room({state,refresh,theme,toggleTheme}) {
         <button type="button" className="channel" onClick={()=>{showNav(false);open('events')}}><CalendarDays/><span>Eventos</span></button>
         <button className="channel friends-button" onClick={()=>open('friends')}><Users/><span>Amigos</span>
           {incoming>0 && <small>{incoming}</small>}</button>
+        {permit('viewServerLog') && <button type="button" className="channel" onClick={()=>{showNav(false);open('server-log')}}>
+          <ServerLog.Icon/><span>Log do servidor</span>
+        </button>}
       </div>
       <div className="nav-scroll" onWheel={event=>{
         const box=event.currentTarget
@@ -346,6 +350,7 @@ function Room({state,refresh,theme,toggleTheme}) {
         <button className="btn remove" disabled={deletingBusy} onClick={removeChannel}>Excluir</button></div>
     </Modal>}
     {modal==='events' && <Events today={birthdayDay} revision={eventRevision} people={people} close={close} report={report}/>}
+    {modal==='server-log' && permit('viewServerLog') && <ServerLog close={close}/>}
     {modal==='birthday' && celebrants.length>0 && <BirthdayParty celebrants={celebrants} close={close}
       celebrate={()=>{
         close()

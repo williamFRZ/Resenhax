@@ -52,6 +52,37 @@ try{
   }),true,'O fundo da tela deve ficar atrás do campo de aniversário.')
   await completeBirthday(page)
   await page.locator('.account').waitFor()
+  if(process.platform==='win32'){
+    const target=await app.evaluateHandle(async({BrowserWindow})=>{
+      const window=new BrowserWindow({width:320,height:240})
+      await window.loadURL('data:text/html,<title>Janela de teste da captura</title><body>Captura</body>')
+      return window
+    })
+    for(const kind of ['Monitores','Janelas']){
+      await page.evaluate(()=>{
+        const button=document.createElement('button')
+        button.textContent='Testar captura nativa'
+        button.style='position:fixed;top:0;left:0;z-index:9999'
+        button.onclick=()=>{
+          button.remove()
+          window.captureResult=navigator.mediaDevices.getDisplayMedia({video:true,audio:false}).then(stream=>{
+            const live=stream.getVideoTracks()[0]?.readyState
+            stream.getTracks().forEach(track=>track.stop())
+            return live
+          },error=>error.name+': '+error.message)
+        }
+        document.body.append(button)
+      })
+      await page.getByRole('button',{name:'Testar captura nativa'}).click()
+      const picker=page.getByRole('dialog',{name:/Compartilhar tela|Trocar tela transmitida/})
+      await picker.getByRole('tab',{name:kind}).click()
+      const sources=picker.getByRole('tabpanel',{name:kind})
+      await (kind==='Janelas'?sources.getByRole('button',{name:'Janela de teste da captura',exact:true}):sources.getByRole('button').first()).click()
+      assert.equal(await page.evaluate(()=>window.captureResult),'live',kind)
+      await page.evaluate(()=>window.brasa.screenAudio(false))
+    }
+    await target.evaluate(window=>window.destroy())
+  }
   assert.equal(await page.getByRole('button',{name:'Ver hosts'}).count(),0)
   assert.equal(await page.getByRole('button',{name:'Históricos locais'}).count(),0)
   await page.getByRole('button',{name:'Ativar modo escuro'}).click()

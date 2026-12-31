@@ -1,3 +1,8 @@
+## v1.0.15
+
+- Log de falhas de transmissão com acesso por cargo.
+- Ajustes de captura no Windows e avisos no topo da tela.
+
 ## v1.0.14
 
 - Capa dos peixes em 1:1 e mesa de sons em uma gaveta, com efeitos tocando juntos.
@@ -31,9 +36,3 @@
 
 
 - O botão **Atualizar** consulta o GitHub ao abrir a confirmação e antes de baixar. Se uma versão mais nova estiver disponível, o Resenhax oferece essa versão e permite pular atualizações intermediárias.
-
-## v1.0.10
-
-- O botão **Alterar foto** fica no lugar ao abrir e fechar o seletor de avatares.
-- Qualquer membro pode alternar entre os peixes e a capa do grupo no banner fixo. A escolha fica salva no dispositivo.
-- A opção do grupo sempre mostra a última imagem publicada em **ERAs**.

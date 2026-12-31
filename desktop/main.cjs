@@ -6,6 +6,11 @@ const {createInterface}=require('node:readline')
 const {randomBytes,createHash}=require('node:crypto')
 const {createUpdater,newerInstalled,pruneOldVersions}=require('./updater.cjs')
 const {confirmUpdate}=require('./update-dialog.cjs')
+if(process.platform==='win32'){
+  // Use Chromium's DXGI/GDI capture paths on Windows systems where WGC cannot open the source.
+  const disabled=app.commandLine.getSwitchValue('disable-features')
+  app.commandLine.appendSwitch('disable-features',[disabled,'AllowWgcScreenCapturer','AllowWgcWindowCapturer'].filter(Boolean).join(','))
+}
 const root = path.resolve(__dirname,'..')
 const preview = process.env.BRASA_TEST_DIR && process.argv.includes('--user-data-dir='+process.env.BRASA_TEST_DIR) ? process.env.BRASA_TEST_DIR : ''
 // Keep the existing database, server identity and Electron sessions on upgrade.
@@ -193,7 +198,7 @@ function setupSecurity(){
     allow(ok)
   })
   ses.setDisplayMediaRequestHandler(async(request,respond)=>{
-    if(!request.videoRequested || request.frame!==win.webContents.mainFrame || !sameOrigin(request.securityOrigin))return respond(null)
+    if(!request.videoRequested || request.frame!==win.webContents.mainFrame || !sameOrigin(request.securityOrigin))return respond({})
     try {
       const source=origin
       const web=win.webContents
@@ -201,7 +206,7 @@ function setupSecurity(){
         desktopCapturer.getSources({types:['screen','window'],thumbnailSize:{width:160,height:90}}),
         listAudioApps()
       ])
-      if(!screens.length || source!==origin || !owned(web) || request.frame!==web.mainFrame)return respond(null)
+      if(!screens.length || source!==origin || !owned(web) || request.frame!==web.mainFrame)return respond({})
       screenChoices.get(web)?.()
       const chosen=await new Promise(resolve=>{
         let done=false
@@ -234,9 +239,13 @@ function setupSecurity(){
             audioPids:screenSources.get(web)?.audioApps?.map(app=>app.pid) ?? null,
             audioApps:apps.map(({pid,label})=>({pid,label}))})
       })
-      if(!chosen || source!==origin || !owned(web))return respond(null)
+      if(!chosen || source!==origin || !owned(web) || request.frame!==web.mainFrame)return respond({})
       const window=BrowserWindow.fromWebContents(web)
       const monitor=chosen.video.id.startsWith('screen:')
+      let preview=monitor
+      if(!monitor && window && !window.isDestroyed()){
+        try {preview=chosen.video.id!==window.getMediaSourceId()} catch {}
+      }
       let captureState=screenSources.get(web)
       if(!captureState){
         captureState={clear:()=>clearScreenCapture(web)}
@@ -245,9 +254,12 @@ function setupSecurity(){
         web.once('destroyed',captureState.clear)
       }
       Object.assign(captureState,{monitor,withAudio:chosen.withAudio,audioApps:chosen.audioApps,
-        preview:monitor || chosen.video.id!==window.getMediaSourceId()})
+        preview})
       respond({video:chosen.video})
-    } catch {respond(null)}
+    } catch(error) {
+      console.warn('Falha no seletor de compartilhamento:',error.message)
+      respond({})
+    }
   })
   if(!ses.listenerCount('will-download')) ses.on('will-download',(event,item,web)=>{
     const url=new URL(item.getURL())
