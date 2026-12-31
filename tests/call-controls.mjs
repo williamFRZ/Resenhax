@@ -277,7 +277,7 @@ try{
  await a.getByLabel('Parar de compartilhar',{exact:true}).click()
  await a.evaluate(()=>{window.failScreenAudio=true})
  await a.getByLabel('Compartilhar tela',{exact:true}).click()
- await a.getByText('O Windows não conseguiu isolar o áudio do Resenhax. A imagem continua sendo compartilhada.',{exact:true}).waitFor()
+ await a.getByText('O Windows não conseguiu capturar o áudio escolhido. A imagem continua sendo compartilhada.',{exact:true}).waitFor()
  await a.getByRole('button',{name:'Ligar áudio do computador'}).waitFor()
  assert.equal(await a.evaluate(()=>window.audioGains.at(-1)),.48)
  await a.getByLabel('Parar de compartilhar',{exact:true}).click()
