@@ -1,3 +1,11 @@
+## v1.0.11
+
+- A capa desliza para a esquerda ou para a direita ao alternar entre os peixes e a imagem do grupo.
+- A seta mantém a mesma altura ao pressionar. A animação respeita a preferência de movimento reduzido.
+
+
+- O botão **Atualizar** consulta o GitHub ao abrir a confirmação e antes de baixar. Se uma versão mais nova estiver disponível, o Resenhax oferece essa versão e permite pular atualizações intermediárias.
+
 ## v1.0.10
 
 - O botão **Alterar foto** fica no lugar ao abrir e fechar o seletor de avatares.
@@ -21,9 +29,3 @@
 - O botão do perfil tem uma engrenagem indicativa e abre as abas **Perfil**, **Geral** e **Servidor**. A aba Servidor aparece para quem tem permissão.
 - Os controles de sons ficam em **Geral → Sons** ou nas configurações da chamada, junto dos atalhos. Incluem os avisos de chamada e transmissão e o volume.
 - A barra lateral de canais tem rolagem sem barra visível, com retorno elástico nas duas extremidades.
-
-## v1.0.6
-
-- A tag do proprietário no painel de membros agora mostra **Gigachad** por inteiro.
-- O banner 1:1 mostra a arte completa dos peixes. O espaço restante usa um fundo desfocado da própria imagem.
-- **O que há de novo?** abre com os destaques das cinco últimas versões, disponíveis também offline.

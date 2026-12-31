@@ -169,13 +169,11 @@ function createUpdater({version,enabled,data,onChange,fetcher=fetch, bundledNote
     state={phase,version,available:asset?.version,availableNotes:asset?.notes,installedNotes,...extra}
     onChange(state)
   }
-  async function check() {
-    if(!enabled || busy || checking)return
-    checking=true
+  async function refresh(fresh) {
     try {
       const response=await fetcher(endpoint,{
         redirect:'error',headers:{Accept:'application/vnd.github+json','User-Agent':'Resenhax-Desktop',
-          ...(etag?{'If-None-Match':etag}:{})},signal:AbortSignal.timeout(8000)
+          ...(fresh?{'Cache-Control':'no-cache'}:etag?{'If-None-Match':etag}:{})},signal:AbortSignal.timeout(8000)
       })
       if(response.status!==304){
         if(!response.ok)throw new Error('O GitHub não respondeu.')
@@ -190,9 +188,22 @@ function createUpdater({version,enabled,data,onChange,fetcher=fetch, bundledNote
         etag=response.headers.get('etag')
       }
       publish(asset?'available':'current')
+      return true
     }catch{
-      publish(asset?'available':'unreachable')
-    }finally{checking=false}
+      publish(asset?'available':'unreachable',fresh?{error:'Não foi possível conferir a versão mais recente no GitHub. Tente novamente.'}:{})
+      return false
+    }
+  }
+  async function check({fresh=false}={}) {
+    if(!enabled || busy)return false
+    if(checking){
+      if(!fresh)return checking
+      await checking
+      return check({fresh:true})
+    }
+    checking=refresh(fresh)
+    try{return await checking}
+    finally{checking=null}
   }
   async function install() {
     if(!asset || busy || !enabled)return null

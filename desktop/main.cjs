@@ -320,10 +320,16 @@ function registerSwitch(){
     if(!primary(event) || installing || updater.state().phase!=='available')return false
     installing=true
     try{
-      const release=updater.state().available
-      if(!await confirmUpdate(win,release,icon,typeof dark==='boolean'?dark:undefined) || !primary(event) || release!==updater.state().available)return false
-      const exe=await updater.install()
-      if(exe){app.relaunch({execPath:exe});app.quit();return true}
+      if(!await updater.check({fresh:true}))return false
+      while(primary(event) && updater.state().phase==='available'){
+        const release=updater.state().available
+        if(!await confirmUpdate(win,release,icon,typeof dark==='boolean'?dark:undefined) || !primary(event))return false
+        if(!await updater.check({fresh:true}) || !primary(event))return false
+        if(release!==updater.state().available)continue
+        const exe=await updater.install()
+        if(exe){app.relaunch({execPath:exe});app.quit();return true}
+        return false
+      }
       return false
     }finally{installing=false}
   })

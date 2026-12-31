@@ -87,7 +87,6 @@
 .cover-frame { position: relative; width: min(100%, 28dvh); margin: 0 auto 9px; }
 .cover {
   aspect-ratio: 1;
-  --cover-image: var(--community-cover, url('/resenhax-aero-cover.jpg'));
   background: linear-gradient(180deg, #1a597e, #092f47);
   width: 100%; text-align: left;
   border-radius: 15px;
@@ -100,7 +99,7 @@
   overflow: hidden;
 }
 .cover-arrow {
-  position: absolute; z-index: 2; top: 50%; transform: translateY(-50%);
+  position: absolute; z-index: 2; inset-block: 0; margin-block: auto;
   display: grid; place-items: center; width: 42px; height: 52px;
   padding: 0; border: 0; background: transparent; color: #fff; cursor: pointer;
 }
@@ -114,18 +113,27 @@
 .cover-arrow svg { width: 18px; height: 18px; }
 .cover-arrow:hover span, .cover-arrow:focus-visible span { opacity: 1; }
 @media (hover: none) { .cover-arrow span { opacity: 1; } }
-.cover::before, .cover::after {
+.cover:active:not(:disabled), .cover-arrow:active:not(:disabled) { transform: none; filter: none; }
+.cover-slide { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.cover-slide-aero { --cover-image: url('/resenhax-aero-cover.jpg'); }
+.cover-slide-group { transform: translateX(-100%); }
+.cover[data-cover='group'] .cover-slide-aero { transform: translateX(100%); }
+.cover[data-cover='group'] .cover-slide-group { transform: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .cover-slide { transition: transform 300ms cubic-bezier(.22,.72,.24,1); }
+}
+.cover-slide::before, .cover-slide::after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
-.cover::before {
+.cover-slide::before {
   background: var(--cover-image) center / cover no-repeat;
   filter: blur(18px) brightness(.62);
   transform: scale(1.18);
 }
-.cover::after {
+.cover-slide::after {
   background: linear-gradient(180deg, transparent 62%, rgba(5, 23, 41, .82) 100%),
     var(--cover-image) center / contain no-repeat;
 }

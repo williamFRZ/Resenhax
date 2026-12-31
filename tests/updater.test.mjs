@@ -33,6 +33,29 @@ test('Notas do GitHub acompanham o ZIP selecionado e as notas locais funcionam o
   assert.equal(instance.state().availableNotes.text,'## Correções')
 })
 
+test('Ao iniciar a atualização, a consulta atualizada ignora a versão anterior em cache',async()=>{
+  let newest=release
+  let fail=false
+  const instance=createUpdater({version:'0.4.0-beta.9',enabled:true,onChange:()=>{},
+    fetcher:async(_url,{headers})=>{
+      if(fail)throw Error('Sem conexão')
+      if(headers['If-None-Match'])return new Response(null,{status:304})
+      return Response.json([release,newest],{headers:{etag:'release-list'}})
+    }})
+  await instance.check()
+  assert.equal(instance.state().available,version)
+  const old='0.4.0-beta.12', next='0.4.0-beta.13'
+  newest={...release,tag_name:'v'+next,assets:[{...release.assets[0],
+    name:name.replace(old,next),browser_download_url:url.replaceAll(old,next)}]}
+  await instance.check()
+  assert.equal(instance.state().available,old)
+  assert.equal(await instance.check({fresh:true}),true)
+  assert.equal(instance.state().available,next)
+  fail=true
+  assert.equal(await instance.check({fresh:true}),false)
+  assert.match(instance.state().error,/versão mais recente/)
+})
+
 test('Seleção de atualização reconhece betas e exige um ZIP verificado do repositório',()=>{
   assert.equal(findUpdate([release],'0.4.0-beta.9')?.version,version)
   const unprefixedUrl=url.replace('/download/v','/download/')

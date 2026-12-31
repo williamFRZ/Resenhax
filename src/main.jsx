@@ -208,7 +208,10 @@ function Room({state,refresh,theme,toggleTheme}) {
         <div className="cover-frame">
           <button type="button" className="cover" disabled={!eras} onClick={()=>change(eras.id)}
             aria-label={eras?'Abrir ERAs de '+community.title:community.title}
-            style={showGroupCover?{'--community-cover':'url("/api/images/'+community.cover+'")'}:undefined}>
+            data-cover={showGroupCover?'group':'aero'}>
+            <span className="cover-slide cover-slide-aero" aria-hidden="true"/>
+            {community.cover && <span className="cover-slide cover-slide-group" aria-hidden="true"
+              style={{'--cover-image':'url("/api/images/'+community.cover+'")'}}/>}
             <b title={community.title}>{community.title}</b>
           </button>
           {community.cover && <button type="button" className={'cover-arrow '+(showGroupCover?'cover-arrow-right':'cover-arrow-left')}
