@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Users, UserRoundPlus, Plus, Volume2, MicOff, Hash, X, Copy, Check, Crown,
-  Search, Menu, WifiOff, Monitor, AppWindow, Trash2, MessageCircle, Pencil, ImageIcon, Settings } from 'lucide-react'
+  Search, Menu, WifiOff, Monitor, AppWindow, Trash2, MessageCircle, Pencil, ImageIcon, Settings, ChevronLeft, ChevronRight } from 'lucide-react'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/plus-jakarta-sans'
 import './style.css'
@@ -68,6 +68,8 @@ function NewChannel({kind,close,change,existing}) {
 function Room({state,refresh,theme,toggleTheme}) {
   const [members,setMembers]=useState(state.members)
   const [community,setCommunity]=useState(()=>({title:state.title,cover:state.cover,roles:state.roles ?? []}))
+  const coverKey='resenhax-cover-choice:'+state.me
+  const [coverChoice,setCoverChoice]=useState(()=>localStorage.getItem(coverKey) ?? 'group')
   const [channels,setChannels]=useState(state.channels)
   const [current,choose]=useState(()=>channels.find(channel=>channel.kind==='text').id)
   const [peers,presence]=useState([])
@@ -197,16 +199,27 @@ function Room({state,refresh,theme,toggleTheme}) {
     </button>
   }
   const details=people[detail]
+  const showGroupCover=!!community.cover && coverChoice==='group'
   return <main className={'app ' + (roster && !viewingCall?'has-roster ':'') + (nav?'has-nav':'')}>
     <button className="scrim" onClick={()=>{showNav(false);showRoster(false)}} aria-label="Fechar painel"/>
     <aside className="sidebar">
       <div className="side-head"><Brand/></div>
       <div className="sidebar-fixed">
-        <button type="button" className="cover" disabled={!eras} onClick={()=>change(eras.id)}
-          aria-label={eras?'Abrir ERAs de '+community.title:community.title}
-          style={community.cover?{'--community-cover':'url("/api/images/'+community.cover+'")'}:undefined}>
-          <b title={community.title}>{community.title}</b>
-        </button>
+        <div className="cover-frame">
+          <button type="button" className="cover" disabled={!eras} onClick={()=>change(eras.id)}
+            aria-label={eras?'Abrir ERAs de '+community.title:community.title}
+            style={showGroupCover?{'--community-cover':'url("/api/images/'+community.cover+'")'}:undefined}>
+            <b title={community.title}>{community.title}</b>
+          </button>
+          {community.cover && <button type="button" className={'cover-arrow '+(showGroupCover?'cover-arrow-right':'cover-arrow-left')}
+            aria-label={showGroupCover?'Mostrar os peixes':'Mostrar a capa do grupo'}
+            title={showGroupCover?'Mostrar os peixes':'Mostrar a capa do grupo'}
+            onClick={()=>{
+              const next=showGroupCover?'aero':'group'
+              localStorage.setItem(coverKey,next)
+              setCoverChoice(next)
+            }}><span>{showGroupCover?<ChevronRight/>:<ChevronLeft/>}</span></button>}
+        </div>
         {eras && <button type="button" className={'channel '+(!viewingCall && current===eras.id?'active':'')}
           onClick={()=>change(eras.id)}><ImageIcon/><span>ERAs</span>{unread.includes(eras.id) && <i/>}</button>}
         <button className="channel friends-button" onClick={()=>open('friends')}><Users/><span>Amigos</span>

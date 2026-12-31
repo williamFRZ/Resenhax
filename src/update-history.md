@@ -1,3 +1,9 @@
+## v1.0.10
+
+- O botão **Alterar foto** fica no lugar ao abrir e fechar o seletor de avatares.
+- Qualquer membro pode alternar entre os peixes e a capa do grupo no banner fixo. A escolha fica salva no dispositivo.
+- A opção do grupo sempre mostra a última imagem publicada em **ERAs**.
+
 ## v1.0.9
 
 - A capa do grupo fica fixa acima da lista de canais. **Amigos** aparece logo abaixo de **ERAs**. A barra lateral não alterna mais para a imagem dos peixes.
@@ -21,10 +27,3 @@
 - A tag do proprietário no painel de membros agora mostra **Gigachad** por inteiro.
 - O banner 1:1 mostra a arte completa dos peixes. O espaço restante usa um fundo desfocado da própria imagem.
 - **O que há de novo?** abre com os destaques das cinco últimas versões, disponíveis também offline.
-
-## v1.0.5
-
-- Quem transmite pode trocar a resolução de 480p a 4K e escolher 15, 30, 45 ou 60 FPS durante a live.
-- Banner 1:1 com carrossel entre a capa do grupo e os peixes Frutiger Aero, com a escolha salva no aparelho.
-- Configurações do servidor com navegação vertical, seletor de cargo por membro e tags salvas no painel lateral. Dá para criar ou remover cargos e deixar um membro sem cargo.
-- Caixas de seleção padronizadas em todo o app.

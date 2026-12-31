@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react'
+import {createPortal} from 'react-dom'
 import { Camera, LogOut, Check, UserRound, SlidersHorizontal, Server } from 'lucide-react'
 import { api, Avatar, Brand, Modal, ThemeToggle } from './common'
 import {UpdateButton} from './UpdateButton'
@@ -45,12 +46,16 @@ function PhotoEditor({user,photo,save,close}) {
 
 function Photo({user,photo,save,disabled=false}) {
   const [edit,setEdit] = useState(false)
+  const trigger=useRef(null)
   return <>
-    <button type="button" className="photo-control" aria-label="Alterar foto de perfil" disabled={disabled} onClick={()=>setEdit(true)}>
+    <button ref={trigger} type="button" className="photo-control" aria-label="Alterar foto de perfil" disabled={disabled} onClick={()=>setEdit(true)}>
       <span className="photo-sample"><Avatar user={user} size={68} photo={photo}/><span><Camera/></span></span>
       <span><b>{user?.name || 'Foto de perfil'}</b><em>{user ? 'Alterar foto' : 'Escolher foto'}</em></span>
     </button>
-    {edit && <PhotoEditor user={user} photo={photo} save={save} close={()=>setEdit(false)}/>}
+    {edit && createPortal(<PhotoEditor user={user} photo={photo} save={save} close={()=>{
+      setEdit(false)
+      requestAnimationFrame(()=>trigger.current?.focus({preventScroll:true}))
+    }}/>,document.body)}
   </>
 }
 
