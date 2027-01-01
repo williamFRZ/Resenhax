@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto'
 import { random, digest, ensure, field, name, same, picture } from './db.mjs'
 
 const DAY = 86400000
@@ -70,10 +71,15 @@ export function accounts(db, { local, bootstrap }) {
     return db.member(user.id)
   }
   function invite() {
-    const code = random(18)
-    const expires = Date.now() + 30*DAY
-    db.run('INSERT INTO invites VALUES(?,?)', digest(code), expires)
-    return { code, expires }
+    const now=Date.now()
+    const expires=now+(local?30*DAY:60*60_000)
+    for(let attempt=0;attempt<32;attempt++){
+      const code=local?random(18):String(randomInt(100_000)).padStart(5,'0')
+      const result=db.run(`INSERT INTO invites VALUES(?,?)
+        ON CONFLICT(hash) DO UPDATE SET expires=excluded.expires WHERE invites.expires<=?`,digest(code),expires,now)
+      if(result.changes)return {code,expires}
+    }
+    ensure(false,'Não foi possível gerar o convite. Tente novamente.',503)
   }
   function logout(res, s) {
     db.run('DELETE FROM sessions WHERE hash=?', s.hash)

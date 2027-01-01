@@ -92,11 +92,11 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
     req.headers.host === new URL(requestOrigin(req)).host
   const session = req => (req.socket.encrypted ? guestAuth : auth)?.session(req)
   const rates = new Map()
-  function rate(key, max, ms=60000) {
+  function rate(key, max, ms=60000, message='Muitas tentativas. Tente novamente em um minuto.') {
     const now = Date.now()
     if (rates.size > 3000) for (const [k,v] of rates) if (v.until < now) rates.delete(k)
     if (!rates.has(key) || rates.get(key).until <= now) rates.set(key, { count:0, until:now+ms })
-    ensure(++rates.get(key).count <= max, 'Muitas tentativas. Tente novamente em um minuto.', 429)
+    ensure(++rates.get(key).count <= max, message, 429)
   }
   async function enableVpn(owner,active=()=>true) {
     ensure(local && radmin && db.member(owner)?.owner,'Somente o administrador neste PC pode hospedar.',403)
@@ -160,7 +160,10 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         ...(s ? { me:s.user, members:db.members(), channels:db.channels(s.user), gallery:db.gallery(), birthdays:celebration.birthdays(s.user), ...community() } : {}) })
       if(post && path==='/api/enter') {
         rate('entry:'+req.socket.remoteAddress,40)
-        const user=await account.enter(await payload(req),res,s,local && !guest,guest && vpn ? admit : undefined)
+        const body=await payload(req)
+        if(!local && typeof body.invite==='string' && /^\d{5}$/.test(body.invite))
+          rate('short-invite-entry',10,10*60_000,'Muitas tentativas de convite. Tente novamente em alguns minutos.')
+        const user=await account.enter(body,res,s,local && !guest,guest && vpn ? admit : undefined)
         if(!user)return json({pending:true},202)
         if(s)hub.revoke(s.hash)
         archiveRevision=random(8)

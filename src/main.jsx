@@ -34,7 +34,7 @@ function CopyLink({value,label}) {
     {error && <p className="error">{error}</p>}
   </>
 }
-function Invite({close}) {
+function Invite({close,local}) {
   const [text,set] = useState('')
   const [error,fail] = useState('')
   const [pending,busy] = useState(false)
@@ -47,7 +47,8 @@ function Invite({close}) {
     finally {busy(false)}
   }
   return <Modal title="Convidar amigos" close={close}>
-    <p>Gere um código para cada amigo e envie em particular. Cada código vale por 30 dias e pode ser usado uma vez.</p>
+    <p>{local?'Gere um código para cada amigo e envie em particular. Cada convite vale por 30 dias.':
+      'Envie um código de 5 dígitos para cada amigo. Ele vale por 1 hora e pode ser usado uma vez.'}</p>
     {error && <p className="error">{error}</p>}
     {text && <CopyLink key={text} value={text} label="Convite"/>}
     <button className={'btn '+(text?'secondary':'primary')} disabled={pending} onClick={generate}>
@@ -371,7 +372,7 @@ function Room({state,refresh,theme,toggleTheme}) {
     {modal==='profile' && <Profile user={me} call={call} updated={u=>setMembers(old=>upsert(old,u))} report={report} logout={logout} close={close}
       serverSettings={(me.owner || permit('renameServer')) && <CommunitySettings title={community.title} roles={community.roles}
         members={members} updateMember={updated=>setMembers(old=>upsert(old,updated))} owner={!!me.owner} canRename={permit('renameServer')}/>}/>}
-    {modal==='invite' && <Invite close={close}/>}
+    {modal==='invite' && <Invite close={close} local={state.local}/>}
     {modal==='member' && details && <Modal title="Perfil" close={close} cls="detail">
       <Avatar user={details} size={128} online={!!status[detail]}/>
       <h2>{details.name}</h2><small>{roleName(details,community.roles)}</small><p>{details.bio || (status[detail]?'Online':'Offline')}</p>

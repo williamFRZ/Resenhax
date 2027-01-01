@@ -40,10 +40,20 @@ test('Origem da nuvem exige código inicial e emite cookie seguro com escopo da 
   const cookie=resumed.headers['set-cookie'][0].split(';')[0]
   const invite=await post('/api/invite',{},cookie)
   assert.equal(invite.statusCode,200)
+  assert.match(invite.body.code,/^\d{5}$/)
+  assert.ok(invite.body.expires>Date.now() && invite.body.expires<=Date.now()+3600000)
+  const second=await post('/api/invite',{},cookie)
+  assert.match(second.body.code,/^\d{5}$/)
+  assert.notEqual(second.body.code,invite.body.code)
   const guest={name:'amigo',device:randomBytes(32).toString('hex'),invite:invite.body.code}
   const competitor={name:'outro dispositivo',device:randomBytes(32).toString('hex'),invite:invite.body.code}
   const attempts=await Promise.all([enter(guest),enter(competitor)])
   assert.deepEqual(attempts.map(attempt=>attempt.statusCode).sort(),[200,403])
   const registeredDevice=attempts[0].statusCode===200?guest.device:competitor.device
+  assert.equal((await enter({device:registeredDevice,resume:true})).statusCode,200)
+  const wrong=['00000','00001','00002'].find(code=>code!==invite.body.code && code!==second.body.code)
+  for(let attempt=0;attempt<8;attempt++)
+    assert.equal((await enter({...stranger,name:'Convidado',invite:wrong})).statusCode,403)
+  assert.equal((await enter({...stranger,name:'Convidado',invite:second.body.code})).statusCode,429)
   assert.equal((await enter({device:registeredDevice,resume:true})).statusCode,200)
 })

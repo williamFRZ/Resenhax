@@ -176,7 +176,7 @@ export function Login({state,refresh,theme,toggleTheme}) {
     <section><Brand/><div className="eyebrow">{state.title}</div><h1>Bem-vindos ao Resenhax</h1>
       <form className="stack" onSubmit={enter}>
         <label>Apelido<input name="name" autoComplete="nickname" required minLength={2} maxLength={28} defaultValue={localStorage.getItem('resenhax-nickname') || ''}/></label>
-        <label>Código de convite<input name="invite" placeholder="Código ou link do convite" defaultValue={new URLSearchParams(location.hash.slice(1)).get('convite') || ''}/></label>
+        <label>Código de convite<input name="invite" placeholder={state.local?'Código ou link do convite':'Código de 5 dígitos'} defaultValue={new URLSearchParams(location.hash.slice(1)).get('convite') || ''}/></label>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn primary" disabled={busy}>{busy?'Entrando…':'Entrar'}</button>
       </form>
