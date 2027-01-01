@@ -46,8 +46,8 @@ export function useTheme() {
     applyTheme(theme)
   }, [theme])
 
-  function toggleTheme() {
-    const next = theme === 'dark' ? 'light' : 'dark'
+  function selectTheme(next) {
+    if(next===theme && !activeTransition.current)return
     window.brasa?.themePreference?.(next)
     if (typeof document.startViewTransition !== 'function') {
       applyTheme(next)
@@ -73,5 +73,5 @@ export function useTheme() {
     })
   }
 
-  return [theme, toggleTheme]
+  return [theme, ()=>selectTheme(theme==='dark'?'light':'dark'), selectTheme]
 }

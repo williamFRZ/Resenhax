@@ -72,7 +72,7 @@ function NewChannel({kind,close,change,existing}) {
   </Modal>
 }
 
-function Room({state,refresh,theme,toggleTheme}) {
+function Room({state,refresh,theme,toggleTheme,selectTheme}) {
   const [members,setMembers]=useState(state.members)
   const [birthdays,setBirthdays]=useState(state.birthdays)
   const [confetti,setConfetti]=useState(0)
@@ -370,6 +370,7 @@ function Room({state,refresh,theme,toggleTheme}) {
     {modal==='friends' && <Friends social={social} people={people} status={status} changed={setSocial} close={close} openDirect={openDirect}/>}
     {editingChannel && <NewChannel kind={editingChannel.kind} existing={editingChannel} close={()=>setEditingChannel(null)}/>}
     {modal==='profile' && <Profile user={me} call={call} updated={u=>setMembers(old=>upsert(old,u))} report={report} logout={logout} close={close}
+      theme={theme} selectTheme={selectTheme}
       serverSettings={(me.owner || permit('renameServer')) && <CommunitySettings title={community.title} roles={community.roles}
         members={members} updateMember={updated=>setMembers(old=>upsert(old,updated))} owner={!!me.owner} canRename={permit('renameServer')}/>}/>}
     {modal==='invite' && <Invite close={close} local={state.local}/>}
@@ -457,7 +458,7 @@ function ScreenChoice() {
 function App() {
   useEffect(installUiSounds,[])
   const [state,set]=useState(null)
-  const [theme,toggleTheme]=useTheme()
+  const [theme,toggleTheme,selectTheme]=useTheme()
   async function refresh() {
     try {
       const next=await api('state')
@@ -472,6 +473,6 @@ function App() {
   },[])
   if(!state || state.error)return <><AeroBackdrop/><main className="loading"><Brand/>{state?.error && <><p>{state.error}</p><button className="btn secondary" onClick={refresh}>Reconectar</button></>}</main></>
   if(state.me && state.birthdays?.required)return <><AeroBackdrop/><BirthdaySetup saved={birthdays=>set(current=>({...current,birthdays}))}/></>
-  return <><AeroBackdrop/><Confirmation/><ScreenChoice/>{state.me ? <Room key={state.me} state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/> : <Login state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/>}</>
+  return <><AeroBackdrop/><Confirmation/><ScreenChoice/>{state.me ? <Room key={state.me} state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme} selectTheme={selectTheme}/> : <Login state={state} refresh={refresh} theme={theme} toggleTheme={toggleTheme}/>}</>
 }
 createRoot(document.getElementById('root')).render(<App/>)

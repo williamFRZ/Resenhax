@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react'
 import {createPortal} from 'react-dom'
-import { Camera, LogOut, Check, UserRound, SlidersHorizontal, Server } from 'lucide-react'
+import { Camera, LogOut, Check, UserRound, SlidersHorizontal, Server, Monitor, Sun, Moon } from 'lucide-react'
 import { api, Avatar, Brand, Modal, ThemeToggle } from './common'
 import {UpdateButton} from './UpdateButton'
 import {GeneralSettings} from './Call'
@@ -76,7 +76,7 @@ function Photo({user,save,disabled=false}) {
   </>
 }
 
-export function Profile({ user, call, close, updated, logout, report, serverSettings }) {
+export function Profile({ user, call, close, updated, logout, report, serverSettings, theme, selectTheme }) {
   const [section,setSection]=useState('profile')
   const [error,setError] = useState('')
   const [busy,setBusy] = useState(false)
@@ -108,7 +108,7 @@ export function Profile({ user, call, close, updated, logout, report, serverSett
   return <Modal title="Configurações" close={close} cls="profile-settings">
     <div className="profile-settings-layout">
       <nav className="profile-settings-nav" aria-label="Seções das configurações">
-        {[['profile','Perfil',UserRound],['general','Geral',SlidersHorizontal],...(serverSettings?[['server','Servidor',Server]]:[])].map(([id,label,Symbol])=>
+        {[['profile','Perfil',UserRound],['general','Geral',SlidersHorizontal],['screen','Tela',Monitor],...(serverSettings?[['server','Servidor',Server]]:[])].map(([id,label,Symbol])=>
           <button key={id} type="button" className="btn secondary" aria-pressed={section===id} onClick={()=>setSection(id)}><Symbol aria-hidden="true"/>{label}</button>)}
       </nav>
       <div className="profile-settings-content">
@@ -132,6 +132,14 @@ export function Profile({ user, call, close, updated, logout, report, serverSett
     </form>
         </section>
         {section==='general' && <GeneralSettings call={call}/>}
+        {section==='screen' && <section aria-label="Tela" className="stack">
+          <h3>Aparência</h3>
+          <div className="theme-options" role="group" aria-label="Tema do Resenhax">
+            {[['light','Modo claro',Sun],['dark','Modo escuro',Moon]].map(([value,label,Symbol])=>
+              <button type="button" key={value} className={'btn '+(theme===value?'primary':'secondary')}
+                aria-pressed={theme===value} onClick={()=>selectTheme(value)}><Symbol aria-hidden="true"/>{label}</button>)}
+          </div>
+        </section>}
         {section==='server' && serverSettings}
       </div>
     </div>
