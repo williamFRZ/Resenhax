@@ -49,7 +49,9 @@ export function useTheme() {
   function selectTheme(next) {
     if(next===theme && !activeTransition.current)return
     window.brasa?.themePreference?.(next)
-    if (typeof document.startViewTransition !== 'function') {
+    if (typeof document.startViewTransition !== 'function' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      activeTransition.current?.skipTransition()
       applyTheme(next)
       setTheme(next)
       return
@@ -65,12 +67,13 @@ export function useTheme() {
       })
     })
     activeTransition.current = transition
-    transition.finished.finally(() => {
+    function clearTransition() {
       if (activeTransition.current === transition) {
         activeTransition.current = null
         delete document.documentElement.dataset.themeSweep
       }
-    })
+    }
+    transition.finished.then(clearTransition,clearTransition)
   }
 
   return [theme, ()=>selectTheme(theme==='dark'?'light':'dark'), selectTheme]

@@ -1,16 +1,14 @@
-## Membros e conversas diretas
+## Aniversários
 
-- **Mostrar membros** abre a lista de membros da comunidade, com seções para online e offline.
-- O painel direito reúne conversas com mensagens não lidas e conversas fixadas. Use o alfinete na lista ou no cabeçalho da conversa para fixar ou desfixar.
-- A leitura e as conversas fixadas ficam salvas. O histórico anterior à introdução do registro de leitura serve como ponto de partida.
+- Os convidados da chamada recebem uma fatia de bolo de chocolate cartoon em um prato turquesa, centralizada abaixo do avatar. O aniversariante fica com o bolo inteiro e o cone especial.
 
-## Windows e web
+## Interface
 
-- O **X** recolhe o Resenhax para a bandeja do Windows e mantém a chamada ativa. Para encerrar o app, use **Sair do Resenhax** no menu da bandeja.
-- No celular, o cabeçalho, os painéis, a busca e o campo de mensagem se adaptam à largura da tela. As ações da mensagem têm um botão para toque.
-- Em **Configurações → Tela**, escolha o modo claro ou escuro.
+- O seletor de tema ganhou ícones de sol e lua e um marcador deslizante. A transição entre os temas ficou mais curta.
+- Os botões respondem ao clique com um movimento sutil. A barra lateral ganhou um retorno elástico mais suave, o salto para novas mensagens passou a rolar suavemente e os painéis deslizam ao abrir no celular.
+- As novas animações respeitam a preferência de movimento reduzido do sistema.
 
-## Comunidade
+## Atualizador do Windows
 
-- O servidor na nuvem gera convites de cinco dígitos, válidos por uma hora e de uso único.
-- Quem perdeu a contagem da virada pode ver **Feliz 2027!** uma vez por perfil no dispositivo até 10 de janeiro, no horário de Brasília.
+- Quando o GitHub limita as consultas, o Resenhax aguarda a renovação da cota e volta a verificar automaticamente.
+- Se já encontrou uma atualização, o Resenhax permite instalá-la durante a espera. O ZIP continua sendo verificado antes de instalar.

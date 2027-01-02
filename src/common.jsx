@@ -48,13 +48,13 @@ export function AeroBackdrop() {
     </svg>
   </div>
 }
-export function ThemeToggle({theme, onToggle, labeled=false}) {
+export function ThemeToggle({theme, onToggle}) {
   const dark = theme === 'dark'
   const label = dark ? 'Ativar modo claro' : 'Ativar modo escuro'
-  return <button type="button" className={'theme-toggle ' + (labeled?'pill ':'icon ') + (dark?'is-dark':'')}
+  return <button type="button" className="theme-toggle"
     onClick={onToggle} title={label} aria-label={label} aria-pressed={dark}>
-    {dark ? <Sun/> : <Moon/>}
-    {labeled && <span>{dark ? 'Modo claro' : 'Modo escuro'}</span>}
+    <span className="theme-track" aria-hidden="true"><span className="theme-thumb"/><Sun/><Moon/></span>
+    <span className="theme-label">{dark ? 'Modo claro' : 'Modo escuro'}</span>
   </button>
 }
 export function Icon({label,children,className='',...props}) {

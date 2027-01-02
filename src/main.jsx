@@ -292,9 +292,13 @@ function Room({state,refresh,theme,toggleTheme,selectTheme}) {
         if(bottom<=1 || event.ctrlKey || !event.deltaY || window.matchMedia('(prefers-reduced-motion: reduce)').matches)return
         const direction=event.deltaY<0 && box.scrollTop<=1?1:event.deltaY>0 && box.scrollTop>=bottom-1?-1:0
         if(!direction || sidebarBounce.current?.playState==='running')return
-        sidebarBounce.current=sidebarScroll.current.animate(
-          [{transform:'translateY(0)'},{transform:'translateY('+direction*9+'px)',offset:.34},{transform:'translateY(0)'}],
-          {duration:300,easing:'cubic-bezier(.22,.65,.35,1)'})
+        const stretch=direction*Math.max(4,Math.min(12,Math.abs(event.deltaY)/5))
+        sidebarBounce.current=sidebarScroll.current.animate([
+          {transform:'translateY(0)',easing:'ease-out'},
+          {transform:'translateY('+stretch+'px)',offset:.32,easing:'ease-in-out'},
+          {transform:'translateY('+(-stretch*.16)+'px)',offset:.73,easing:'ease-out'},
+          {transform:'translateY(0)'}
+        ],{duration:340})
       }}><div ref={sidebarScroll}>
         {['text','voice'].map(kind=><div className="block" key={kind}>
           <div className="heading">{kind==='text'?'Canais de texto':'Salas de voz'}{permit('createChannels') && <Icon label={kind==='text'?'Novo canal de texto':'Nova sala de voz'} onClick={()=>open(kind)}><Plus/></Icon>}</div>

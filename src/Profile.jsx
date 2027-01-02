@@ -180,7 +180,7 @@ export function Login({state,refresh,theme,toggleTheme}) {
     }catch(e){setError(e.message)}finally{setBusy(false)}
   }
   return <main className="login"><div className="landscape"><Brand/></div><div className="login-form">
-    <div className="login-theme"><ThemeToggle theme={theme} onToggle={toggleTheme} labeled/><UpdateButton/></div>
+    <div className="login-theme"><ThemeToggle theme={theme} onToggle={toggleTheme}/><UpdateButton/></div>
     <section><Brand/><div className="eyebrow">{state.title}</div><h1>Bem-vindos ao Resenhax</h1>
       <form className="stack" onSubmit={enter}>
         <label>Apelido<input name="name" autoComplete="nickname" required minLength={2} maxLength={28} defaultValue={localStorage.getItem('resenhax-nickname') || ''}/></label>

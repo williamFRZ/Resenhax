@@ -174,6 +174,8 @@ async function pruneOldVersions(data,current,execPath) {
 
 function createUpdater({version,enabled,data,onChange,fetcher=fetch, bundledNotes=''}) {
   let asset=null,etag,checking,busy=false
+  let retryAt=0
+  const rateLimitMessage='O GitHub limitou temporariamente as consultas. A verificação será retomada automaticamente.'
   let installedNotes={version,text:bundledNotes}
   let state={phase:enabled?'checking':'disabled',version,installedNotes}
   const publish=(phase,extra={})=>{
@@ -181,16 +183,35 @@ function createUpdater({version,enabled,data,onChange,fetcher=fetch, bundledNote
     onChange(state)
   }
   async function refresh(fresh) {
+    if(Date.now()<retryAt){
+      if(!asset && fresh)publish('unreachable',{error:rateLimitMessage})
+      return Boolean(asset)
+    }
     try {
       const response=await fetcher(endpoint,{
         redirect:'error',headers:{Accept:'application/vnd.github+json','User-Agent':'Resenhax-Desktop',
           ...(fresh?{'Cache-Control':'no-cache'}:etag?{'If-None-Match':etag}:{})},signal:AbortSignal.timeout(8000)
       })
+      const limited=response.status===429 || (response.status===403 &&
+        (response.headers.has('retry-after') || response.headers.get('x-ratelimit-remaining')==='0'))
+      if(limited){
+        const now=Date.now()
+        const retryAfter=response.headers.get('retry-after')
+        const delay=Number(retryAfter)
+        const retryHeader=retryAfter && (Number.isFinite(delay)?now+delay*1000:Date.parse(retryAfter))
+        const reset=response.headers.get('x-ratelimit-remaining')==='0' &&
+          Number(response.headers.get('x-ratelimit-reset'))*1000
+        retryAt=Math.max(retryHeader || 0,reset || 0,now+60_000)
+        await response.body?.cancel()
+        publish(asset?'available':'unreachable',asset?{}:{error:rateLimitMessage})
+        return Boolean(asset)
+      }
       if(response.status!==304){
         if(!response.ok)throw new Error('O GitHub não respondeu.')
         const releases=await response.json()
+        if(!Array.isArray(releases))throw new Error('Resposta de atualizações inválida.')
         asset=findUpdate(releases,version)
-        const installed=Array.isArray(releases) && releases.find(release=>!release.draft && release.published_at &&
+        const installed=releases.find(release=>!release.draft && release.published_at &&
           (release.tag_name===version || release.tag_name==='v'+version))
         if(installed){
           const notes=releaseNotes(installed,version)

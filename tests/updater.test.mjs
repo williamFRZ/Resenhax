@@ -14,6 +14,43 @@ const digest='sha256:'+'a'.repeat(64)
 const release={tag_name:'v'+version,published_at:'2026-01-01',prerelease:true,
   assets:[{name,browser_download_url:url,state:'uploaded',size:20,digest}]}
 
+test('O limite do GitHub suspende consultas sem descartar o pacote já encontrado',async t=>{
+  const now=1_800_000_000_000
+  t.mock.timers.enable({apis:['Date'],now})
+  let requests=0
+  const instance=createUpdater({version:'0.4.0-beta.9',enabled:true,onChange:()=>{},
+    fetcher:async()=>{
+      requests++
+      if(requests===2)return new Response(null,{status:403,headers:{
+        'x-ratelimit-remaining':'0','x-ratelimit-reset':String(now/1000+120)
+      }})
+      return Response.json([release])
+    }})
+  assert.equal(await instance.check(),true)
+  assert.equal(await instance.check({fresh:true}),true)
+  assert.equal(instance.state().available,version)
+  t.mock.timers.tick(60_000)
+  assert.equal(await instance.check({fresh:true}),true)
+  assert.equal(requests,2)
+  t.mock.timers.tick(60_000)
+  assert.equal(await instance.check(),true)
+  assert.equal(requests,3)
+})
+
+test('O limite sem pacote conhecido informa a pausa até a próxima consulta',async()=>{
+  let requests=0
+  const instance=createUpdater({version,enabled:true,onChange:()=>{},
+    fetcher:async()=>{
+      requests++
+      return new Response(null,{status:429,headers:{'retry-after':'120'}})
+    }})
+  assert.equal(await instance.check({fresh:true}),false)
+  assert.equal(instance.state().phase,'unreachable')
+  assert.match(instance.state().error,/retomada automaticamente/)
+  assert.equal(await instance.check(),false)
+  assert.equal(requests,1)
+})
+
 test('Notas do GitHub acompanham o ZIP selecionado e as notas locais funcionam offline',async()=>{
   const versionAtual='0.4.0-beta.9'
   let online=true

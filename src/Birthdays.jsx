@@ -1,5 +1,5 @@
 import React,{useState} from 'react'
-import {Cake,CakeSlice,PartyPopper} from 'lucide-react'
+import {Cake,PartyPopper} from 'lucide-react'
 import {api,Avatar,Brand,Modal} from './common'
 
 const monthFormat=new Intl.DateTimeFormat('pt-BR',{month:'long',timeZone:'UTC'})
@@ -57,8 +57,9 @@ export function PartyAvatar({user,size,celebration=false,birthday=false}) {
       <Avatar user={user} size={size}/>
       <img className="party-hat" src={'/cone-aniversario-'+hat+'.webp'} alt="" draggable="false"/>
     </span>
-    {birthday?<img className="party-cake party-cake-toon" src="/bolo-aniversario-aero.webp" alt="Bolo do aniversariante" draggable="false"/>:
-      <CakeSlice className="party-cake party-cake-slice" aria-hidden="true"/>}
+    <img className={'party-cake '+(birthday?'party-cake-toon':'party-cake-slice')}
+      src={birthday?'/bolo-aniversario-aero.webp':'/fatia-bolo-aniversario-aero.webp'}
+      alt={birthday?'Bolo do aniversariante':''} draggable="false"/>
   </span>
 }
 

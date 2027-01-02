@@ -40,7 +40,7 @@ export function UpdateButton() {
   const labels={
     available:state.error?'Tentar atualização novamente · '+state.error:'Atualizar para '+state.available,
     current:'Resenhax atualizado',checking:'Verificando atualizações',
-    unreachable:'Verificação de atualização indisponível',
+    unreachable:state.error || 'Verificação de atualização indisponível',
     downloading:'Baixando atualização · '+state.progress+'%',installing:'Preparando nova versão'
   }
   async function install() {

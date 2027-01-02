@@ -101,15 +101,13 @@ dialog .event-summary p { margin: 0; white-space: pre-wrap; }
 .party-cake {
   display: block; pointer-events: none; position: relative; z-index: 1;
   margin-top: calc(var(--party-avatar-size) * -.10);
+  object-fit: contain; filter: drop-shadow(0 3px 5px #07112560);
 }
 .party-cake-toon {
   width: 68%; height: calc(var(--party-avatar-size) * .43);
-  object-fit: contain; filter: drop-shadow(0 3px 5px #07112560);
 }
-.party-cake-slice, .tile .party-avatar > .party-cake-slice {
-  width: 33%; height: calc(var(--party-avatar-size) * .33);
-  color: #eafaff; fill: #2875ae; background: #245481; border: 1px solid #99d8f7;
-  border-radius: 28%; padding: 1px; box-shadow: 0 2px 9px #07112570;
+.party-cake-slice {
+  width: 46%; height: calc(var(--party-avatar-size) * .38);
 }
 @media (max-width: 650px) {
   .event-dates { grid-template-columns: minmax(0,1fr); }

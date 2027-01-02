@@ -1,3 +1,9 @@
+## v1.0.20
+
+- Nas chamadas de aniversário, convidados recebem uma fatia de bolo cartoon e o aniversariante fica com o bolo inteiro e o cone especial.
+- Seletor de tema com sol e lua, transição mais rápida e animações suaves nos cliques, na rolagem e nos painéis do celular.
+- O atualizador aguarda a renovação da cota do GitHub e mantém disponível a versão que já encontrou.
+
 ## v1.0.19
 
 - Painel com membros online e offline, além de conversas diretas não lidas ou fixadas.
@@ -19,8 +25,3 @@
 ## v1.0.16
 
 - Corrigida a falha da v1.0.15 que bloqueava o início do compartilhamento de tela.
-
-## v1.0.15
-
-- Log de falhas de transmissão com acesso por cargo.
-- Ajustes de captura no Windows e avisos no topo da tela.

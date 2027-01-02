@@ -209,8 +209,11 @@ export function Chat({channel, me, people, search, reset, online, active, send, 
   const scroller = useRef(), area = useRef(), lastType = useRef(0), scroll = useRef('end')
   const q = search.trim()
   const path = 'messages?channel=' + channel.id + '&q=' + encodeURIComponent(q)
-  const last = () => {
-    if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
+  const last = (smooth=false) => {
+    if (scroller.current) scroller.current.scrollTo({
+      top:scroller.current.scrollHeight,
+      behavior:smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'
+    })
     newBelow(false)
   }
   useEffect(()=>{
@@ -458,7 +461,7 @@ export function Chat({channel, me, people, search, reset, online, active, send, 
           })}
         </div>}
     </div>
-    {below && <button className="jump" onClick={last}>Novas mensagens <ChevronDown/></button>}
+    {below && <button className="jump" onClick={()=>last(true)}>Novas mensagens <ChevronDown/></button>}
     {!q && !canWrite && <p className="quiet">{channel.eras?'Só o proprietário publica nas ERAs.':'Conversa disponível para leitura. Uma amizade ativa permite enviar novas mensagens.'}</p>}
     {!q && canWrite && <div className="write">
       {attachment && <div className="paste-preview" role="group" aria-label="Confirmar anexo">

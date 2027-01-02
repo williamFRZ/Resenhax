@@ -371,3 +371,11 @@
   .account { min-height: 65px; }
   .app { --height: 57px; }
 }
+@media (max-width: 759px) and (prefers-reduced-motion: no-preference) {
+  .has-nav .sidebar { animation: slide-nav-in 240ms cubic-bezier(.22,.72,.24,1) both; }
+  .has-roster .members { animation: slide-roster-in 240ms cubic-bezier(.22,.72,.24,1) both; }
+  .app:is(.has-nav, .has-roster) .scrim { animation: fade-scrim-in 180ms ease-out both; }
+}
+@keyframes slide-nav-in { from { transform: translateX(-100%); } }
+@keyframes slide-roster-in { from { transform: translateX(100%); } }
+@keyframes fade-scrim-in { from { opacity: 0; } }
