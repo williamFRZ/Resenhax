@@ -208,6 +208,15 @@ try{
   await page.reload()
   await page.locator('.account').waitFor()
   assert.equal(await greeting.count(),0,'A saudação expira ao terminar o dia 10')
+  if(process.platform==='win32'){
+    const visibility=await app.evaluate(({BrowserWindow})=>{
+      const window=BrowserWindow.getAllWindows()[0]
+      window.show()
+      window.close()
+      return {destroyed:window.isDestroyed(),visible:window.isVisible()}
+    })
+    assert.deepEqual(visibility,{destroyed:false,visible:false},'O X deve recolher a janela sem encerrar')
+  }
   console.log('Simulacro das 23h50 e comemoração oficial à meia-noite conferidos separadamente.')
   console.log('Convite inicial, reconexão HTTPS sem cookie, mesmo apelido e tema escuro conferidos.')
 }finally{

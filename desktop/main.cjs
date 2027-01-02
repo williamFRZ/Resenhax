@@ -23,6 +23,7 @@ const screenAudioBinary=path.join(root,'bin','screen-audio.exe')
 const isolatedScreenAudio=process.platform==='win32' && fs.existsSync(screenAudioBinary)
 const icon = path.join(__dirname,'..','dist','resenhax.png')
 let win, tray, origin
+let quitting=false
 const version=require('../package.json').version
 let installing=false, updateTimer
 const updater=createUpdater({
@@ -81,6 +82,12 @@ async function loadCommunity() {
       sandbox:true,webSecurity:true,webviewTag:false,devTools:!app.isPackaged || !!preview}})
   win=current
   setupSecurity()
+  current.on('close',event=>{
+    if(process.platform==='win32' && tray && !quitting){
+      event.preventDefault()
+      current.hide()
+    }
+  })
   current.on('blur',()=>restoreShortcuts(current))
   current.webContents.on('did-start-navigation',()=>restoreShortcuts(current))
   const timeout=setTimeout(()=>{if(!current.isDestroyed())current.webContents.stop()},12000)
@@ -545,6 +552,7 @@ else {
   })
   app.on('window-all-closed',()=>{if(tray)app.quit()})
   app.on('before-quit',()=>{
+    quitting=true
     clearInterval(updateTimer)
     tray?.destroy()
     globalShortcut.unregisterAll()

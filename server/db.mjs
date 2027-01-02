@@ -149,6 +149,11 @@ export function openDatabase(file) {
       second INTEGER NOT NULL REFERENCES users(id),
       UNIQUE(first,second), CHECK(first<second)
     );
+    CREATE TABLE IF NOT EXISTS direct_reads (
+      channel INTEGER NOT NULL REFERENCES direct_threads(channel) ON DELETE CASCADE,
+      member INTEGER NOT NULL REFERENCES users(id), last_read INTEGER NOT NULL, pinned INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY(channel,member)
+    );
     CREATE TABLE IF NOT EXISTS message_pins (
       message INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
       pinned_at INTEGER NOT NULL
@@ -162,6 +167,8 @@ export function openDatabase(file) {
     db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'ltn'")
   if(!db.prepare('PRAGMA table_info(users)').all().some(column=>column.name==='removed'))
     db.exec('ALTER TABLE users ADD COLUMN removed INTEGER NOT NULL DEFAULT 0')
+  if(!db.prepare('PRAGMA table_info(direct_reads)').all().some(column=>column.name==='pinned'))
+    db.exec('ALTER TABLE direct_reads ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0')
   if (fresh) db.exec("INSERT INTO channels(id,name,kind,topic) VALUES\n      (1,'geral','text','O ponto de encontro da galera'),\n      (2,'partidas','text','Combine os jogos e horários'),\n      (3,'clipes','text','Compartilhe os links das melhores jogadas'),\n      (4,'Fogueira','voice',''), (5,'Em jogo','voice','');")
   db.exec('INSERT OR IGNORE INTO channel_sequence(id,last) SELECT 1,COALESCE(MAX(id),0) FROM channels')
   const statements = new Map()
@@ -196,6 +203,15 @@ export function openDatabase(file) {
       run("INSERT INTO app_migrations(name) VALUES('guest-entry')")
     })
   }
+  if(!get("SELECT name FROM app_migrations WHERE name='direct-reads'")){
+    tx(()=>{
+      run(`INSERT OR IGNORE INTO direct_reads(channel,member,last_read)
+        SELECT d.channel,d.first,MAX(m.id) FROM direct_threads d JOIN messages m ON m.channel=d.channel GROUP BY d.channel
+        UNION ALL
+        SELECT d.channel,d.second,MAX(m.id) FROM direct_threads d JOIN messages m ON m.channel=d.channel GROUP BY d.channel`)
+      run("INSERT INTO app_migrations(name) VALUES('direct-reads')")
+    })
+  }
   const erasChannel=tx(()=>{
     const saved=get("SELECT value FROM settings WHERE key='eras-channel'")
     if(saved)return Number(saved.value)
@@ -218,11 +234,14 @@ export function openDatabase(file) {
       .map(channel=>channel.id===musicChannel?{...channel,music:true}:channel.id===erasChannel?{...channel,eras:true}:channel)
     if(!user)return publicChannels
     const direct=all(`SELECT c.id,'text' AS kind,1 AS direct,u.id AS peer,u.name,
-      COALESCE(f.accepted,0) AS writable FROM direct_threads d
+      COALESCE(f.accepted,0) AS writable,COALESCE(r.pinned,0) AS pinned,
+      (SELECT MAX(m.id) FROM messages m WHERE m.channel=c.id AND m.author=u.id AND m.id>COALESCE(r.last_read,0)) AS unread
+      FROM direct_threads d
       JOIN channels c ON c.id=d.channel
       JOIN users u ON u.id=CASE WHEN d.first=? THEN d.second ELSE d.first END
       LEFT JOIN friendships f ON f.first=d.first AND f.second=d.second
-      WHERE d.first=? OR d.second=? ORDER BY c.id DESC`,user,user,user)
+      LEFT JOIN direct_reads r ON r.channel=c.id AND r.member=?
+      WHERE d.first=? OR d.second=? ORDER BY c.id DESC`,user,user,user,user)
     return [...publicChannels,...direct]
   }
   function visibleChannel(user,id) {

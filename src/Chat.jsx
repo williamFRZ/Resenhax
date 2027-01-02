@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef, useLayoutEffect, useMemo, lazy, Suspense } from 'react'
-import { X, SendHorizontal, SmilePlus, Reply, Pencil, Trash2, UserRoundPlus, Volume2, Check, Smile, Sticker, ChevronDown, ImagePlus, ChartColumn, Copy, Plus, FileText, Download, Music2, Pin, Mic } from 'lucide-react'
+import { X, SendHorizontal, SmilePlus, Reply, Pencil, Trash2, UserRoundPlus, Volume2, Check, Smile, Sticker, ChevronDown, ImagePlus, ChartColumn, Copy, Plus, FileText, Download, Music2, Pin, Mic, Ellipsis } from 'lucide-react'
 import { Avatar, api, Icon, Modal, upsert } from './common'
 import { Stickers } from './Stickers'
 import { VoiceNote } from './VoiceNote'
@@ -60,6 +60,7 @@ async function clipboardPng(id) {
 function Message({msg,me,person,people,answer,short,reply,report,onUser,channel,permit}) {
   const [mode,setMode] = useState(null)
   const [draft,write] = useState(msg.text)
+  const [actionsOpen,setActionsOpen]=useState(false)
   const mine = me.id === msg.author
   const close = ()=>setMode(null)
   async function change(path,opts={}) {
@@ -101,7 +102,10 @@ function Message({msg,me,person,people,answer,short,reply,report,onUser,channel,
             onClick={()=>change('react',{emoji})}>{emoji} <small>{rows.length}</small></button>)}</div>}
       </div>
     </div>
-    {mode!=='edit' && (!channel.eras || me.owner) && (!channel.direct || !!channel.writable || mine) && <div className="tools">
+    {mode!=='edit' && (!channel.eras || me.owner) && (!channel.direct || !!channel.writable || mine) && <>
+      <Icon className="message-menu-toggle" label="Ações da mensagem" aria-expanded={actionsOpen}
+        onClick={()=>setActionsOpen(value=>!value)}><Ellipsis/></Icon>
+      <div className="tools" data-touch-open={actionsOpen}>
       {msg.image && <Icon label="Copiar imagem" onClick={copyImage}><Copy/></Icon>}
       <>{msg.sticker && <Icon label="Salvar figurinha" onClick={async()=>{try{await api('stickers/copy',{id:msg.sticker});report('Figurinha salva.')}catch(e){report(e.message)}}}><Sticker/></Icon>}</>{(!channel.direct || !!channel.writable) && <>
         <Icon label="Reagir" onClick={()=>setMode('react')}><SmilePlus/></Icon>
@@ -110,7 +114,8 @@ function Message({msg,me,person,people,answer,short,reply,report,onUser,channel,
       </>}
       {(!channel.direct || !!channel.writable) && mine && !msg.sticker && !msg.image && !msg.poll && !msg.attachment && !msg.voiceNote && <Icon label="Editar" onClick={()=>{write(msg.text);setMode('edit')}}><Pencil/></Icon>}
       {(mine || (!channel.direct && permit('moderateMessages'))) && <Icon label="Excluir" className="danger" onClick={()=>setMode('delete')}><Trash2/></Icon>}
-    </div>}
+      </div>
+    </>}
     {mode==='react' && <Suspense fallback={null}><EmojiPicker title="Reagir à mensagem" close={close} choose={emoji=>change('react',{emoji})}/></Suspense>}
     {mode==='delete' && <Modal title="Excluir mensagem?" close={close}>
       <p className="sample">{msg.text}</p>
@@ -172,7 +177,7 @@ function ComposerDrawer({actions}) {
   </div>
 }
 
-export function Chat({channel, me, people, search, reset, online, send, receive, report, onUser, permit, ...opts}) {
+export function Chat({channel, me, people, search, reset, online, active, send, receive, report, onUser, permit, ...opts}) {
   const [messages,show] = useState([])
   const [loading,wait] = useState(true)
   const [more,loadMore] = useState(false)
@@ -262,6 +267,17 @@ export function Chat({channel, me, people, search, reset, online, send, receive,
     else if (scroll.current) scroller.current.scrollTop=scroller.current.scrollHeight-scroll.current
     scroll.current=null
   },[messages,loading])
+  const lastShown=messages.at(-1)?.id
+  useEffect(()=>{
+    if(!active || !online || !channel.direct || !channel.unread || loading || q || below || lastShown<channel.unread || !lastShown)return
+    function acknowledge(){
+      if(document.visibilityState==='visible')
+        api('direct/read',{channel:channel.id,message:lastShown}).catch(()=>{})
+    }
+    acknowledge()
+    document.addEventListener('visibilitychange',acknowledge)
+    return ()=>document.removeEventListener('visibilitychange',acknowledge)
+  },[active,online,channel.direct,channel.id,channel.unread,loading,q,below,lastShown])
   async function older() {
     try {
       const result=await api(path+'&before='+messages[0].id)

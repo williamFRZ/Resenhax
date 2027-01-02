@@ -315,6 +315,25 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         return json({ok:true})
       }
       ensure(session(req), 'Entre de novo para continuar.', 401)
+      if(path==='/api/direct/read'){
+        const channel=number(body.channel)
+        const message=number(body.message)
+        ensure(db.visibleChannel(user.id,channel)?.kind==='direct','Conversa não encontrada.',404)
+        const latest=db.get('SELECT MAX(id) AS id FROM messages WHERE channel=? AND id<=?',channel,message).id
+        if(latest && db.run(`INSERT INTO direct_reads(channel,member,last_read) VALUES(?,?,?)
+          ON CONFLICT(channel,member) DO UPDATE SET last_read=excluded.last_read WHERE excluded.last_read>direct_reads.last_read`,
+          channel,user.id,latest).changes)hub.broadcast({type:'direct-read',channel,message:latest},[user.id])
+        return json({message:latest})
+      }
+      if(path==='/api/direct/pin'){
+        const channel=number(body.channel)
+        ensure(db.visibleChannel(user.id,channel)?.kind==='direct','Conversa não encontrada.',404)
+        ensure(typeof body.pinned==='boolean','Escolha se a conversa deve ficar fixada.')
+        db.run(`INSERT INTO direct_reads(channel,member,last_read,pinned) VALUES(?,?,0,?)
+          ON CONFLICT(channel,member) DO UPDATE SET pinned=excluded.pinned`,channel,user.id,Number(body.pinned))
+        hub.broadcast({type:'channels'},[user.id])
+        return json({pinned:body.pinned})
+      }
       if(path==='/api/soundboard/add'){
         rate('soundboard-add:'+user.id,8)
         const id=storeSound(db,user.id,body)
@@ -684,6 +703,10 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
               if(sticker) db.run('DELETE FROM stickers WHERE id=? AND slot IS NULL AND NOT EXISTS(SELECT 1 FROM message_stickers WHERE sticker=?)',sticker,sticker)
             })
             hub.broadcast({ type:'remove', id, channel:msg.channel })
+            if(channel.kind==='direct'){
+              const participants=db.get('SELECT first,second FROM direct_threads WHERE channel=?',msg.channel)
+              if(participants)hub.broadcast({type:'channels'},[participants.first,participants.second])
+            }
             if(msg.channel===db.erasChannel)hub.broadcast({type:'community',...community()})
             return json({})
           }

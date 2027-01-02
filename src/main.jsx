@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Users, UserRoundPlus, Plus, Volume2, MicOff, Hash, X, Copy, Check, Crown,
-  Search, Menu, WifiOff, Monitor, AppWindow, Trash2, MessageCircle, Pencil, ImageIcon, Settings, ChevronLeft, ChevronRight, CalendarDays, Cake } from 'lucide-react'
+  Search, Menu, WifiOff, Monitor, AppWindow, Trash2, MessageCircle, Pencil, ImageIcon, Settings, ChevronLeft, ChevronRight, CalendarDays, Cake, Pin, PinOff } from 'lucide-react'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/plus-jakarta-sans'
 import './style.css'
@@ -179,6 +179,16 @@ function Room({state,refresh,theme,toggleTheme,selectTheme}) {
           if(data.members)setMembers(data.members)
         }
         if(data.type==='presence')presence(data.online)
+        if(data.type==='direct-read')setChannels(prev=>prev.map(item=>
+          item.id===data.channel && item.unread<=data.message?{...item,unread:null}:item))
+        if(data.type==='message' && data.fresh && data.message.author!==state.me){
+          const message=data.message
+          setChannels(prev=>{
+            const index=prev.findIndex(item=>item.id===message.channel && item.direct)
+            if(index<0 || prev[index].unread>=message.id)return prev
+            return prev.map((item,i)=>i===index?{...item,unread:message.id}:item)
+          })
+        }
         if(data.type==='message' && data.fresh && data.message.author!==state.me && (data.message.channel!==selected.current || voiceVisible.current)) {
           const message=data.message
           mark(prev=>prev.includes(message.channel)?prev:[...prev,message.channel])
@@ -234,6 +244,20 @@ function Room({state,refresh,theme,toggleTheme,selectTheme}) {
     </button>
   }
   const details=people[detail]
+  const onlineMembers=members.filter(member=>!member.removed && status[member.id])
+  const offlineMembers=members.filter(member=>!member.removed && !status[member.id])
+  const visibleDirect=channels.filter(item=>item.direct && (item.pinned || item.unread))
+    .sort((a,b)=>b.pinned-a.pinned || (b.unread ?? 0)-(a.unread ?? 0) || b.id-a.id)
+  function directPin(thread){
+    const pinned=!!thread.pinned
+    const label=pinned?'Desfixar conversa direta':'Fixar conversa direta'
+    return <Icon className="direct-pin" label={label} aria-pressed={pinned} onClick={async()=>{
+      try {
+        const saved=await api('direct/pin',{channel:thread.id,pinned:!pinned})
+        setChannels(prev=>prev.map(item=>item.id===thread.id?{...item,pinned:Number(saved.pinned)}:item))
+      }catch(error){report(error.message)}
+    }}>{pinned?<PinOff/>:<Pin/>}</Icon>
+  }
   const showGroupCover=!!community.cover && coverChoice==='group'
   return <main className={'app ' + (roster && !viewingCall?'has-roster ':'') + (nav?'has-nav':'')}>
     <button className="scrim" onClick={()=>{showNav(false);showRoster(false)}} aria-label="Fechar painel"/>
@@ -310,7 +334,10 @@ function Room({state,refresh,theme,toggleTheme,selectTheme}) {
     <div className="content">
       <header className="top">
         <Icon className="nav-toggle" label="Abrir canais" onClick={()=>{showRoster(false);showNav(true)}}><Menu/></Icon>
-        <b>{viewingCall?<Volume2/>:channel.eras?<ImageIcon/>:channel.direct?<MessageCircle/>:<Hash/>}{viewingCall?callName:channel.eras?'ERAs':channel.name}</b>
+        <div className="top-channel"><b>{viewingCall?<Volume2/>:channel.eras?<ImageIcon/>:channel.direct?<MessageCircle/>:<Hash/>}
+          <span>{viewingCall?callName:channel.eras?'ERAs':channel.name}</span></b>
+          {!viewingCall && channel.direct && directPin(channel)}
+        </div>
         <div className="right">
           {!viewingCall && <label className="finder"><Search/><input value={search} maxLength={100} type="search" placeholder="Buscar" aria-label="Buscar no canal" onChange={e=>query(e.target.value)}/></label>}
           <ThemeToggle theme={theme} onToggle={toggleTheme}/><UpdateButton/>
@@ -321,30 +348,32 @@ function Room({state,refresh,theme,toggleTheme,selectTheme}) {
       {!connected && <div className="reconnect"><WifiOff/>Reconectando ao servidor…</div>}
       <div className="text-view" hidden={viewingCall}>
         <Chat key={channel.id} channel={channel} people={people} me={me} search={search} reset={()=>query('')}
-          online={connected} receive={receive} send={send} invite={invite} firstVoice={channels.find(c=>c.kind==='voice')}
+          online={connected} active={!viewingCall} receive={receive} send={send} invite={invite} firstVoice={channels.find(c=>c.kind==='voice')}
           call={call} openCall={openCall} report={report} onUser={onUser} permit={permit}/>
       </div>
       <CallPanel call={call} people={people} celebrating={celebrating} canManageSounds={permit('soundboard')} visible={viewingCall} onShow={()=>showVoice(true)}/>
     </div>
     {roster && !viewingCall && <aside className="members">
-      <div className="member-head"><b>Membros</b><span>{peers.length}</span><Icon label="Fechar membros" onClick={()=>showRoster(false)}><X/></Icon></div>
+      <div className="member-head"><b>Membros</b><span>{onlineMembers.length}</span>
+        <button type="button" className="btn secondary show-member-directory" onClick={()=>open('member-directory')}>Mostrar membros</button>
+        <Icon label="Fechar membros" onClick={()=>showRoster(false)}><X/></Icon></div>
       <div className="inside">
-        {[true].map(active=>{
-          const list=members.filter(p=>!!status[p.id]===active)
-          if(!list.length)return null
-          return <div key={String(active)}><div className="heading">{active?'Online':'Offline'} — {list.length}</div>{list.map(p=>profileButton(p,active))}</div>
-        })}
+        {onlineMembers.length>0 && <div><div className="heading">Online — {onlineMembers.length}</div>
+          {onlineMembers.map(user=>profileButton(user,true))}</div>}
       </div>
       <div className="member-social">
         <button type="button" className="channel friends-button" onClick={()=>open('friends')}><Users/><span>Amigos</span>
           {incoming>0 && <small aria-label={incoming+' solicitações recebidas'}>{incoming}</small>}</button>
-        {channels.some(c=>c.direct) && <section className="member-conversations" aria-label="Conversas diretas">
+        {visibleDirect.length>0 && <section className="member-conversations" aria-label="Conversas diretas">
           <div className="heading">Conversas diretas</div>
-          {channels.filter(c=>c.direct).map(c=><button type="button" key={c.id} className={'channel direct-channel '+(current===c.id?'active':'')}
+          {visibleDirect.map(c=><div className="channel-row" key={c.id}>
+            <button type="button" className={'channel direct-channel '+(current===c.id?'active':'')}
             onClick={()=>selectDirect(c.id)}><Avatar user={people[c.peer]} size={22} online={!!status[c.peer]}/>
             <span>{people[c.peer]?.name || c.name}</span>
-            {mentions.includes(c.id)?<small className="mention-mark" aria-label="Você foi mencionado">@</small>:unread.includes(c.id) && <i/>}
-          </button>)}
+            {mentions.includes(c.id)?<small className="mention-mark" aria-label="Você foi mencionado">@</small>:!!c.unread && <i role="img" aria-label="Mensagem não lida"/>}
+            </button>
+            {directPin(c)}
+          </div>)}
         </section>}
       </div>
       {permit('viewServerLog') && <div className="member-footer">
@@ -368,6 +397,15 @@ function Room({state,refresh,theme,toggleTheme,selectTheme}) {
       }}/>}
     {confetti>0 && <BirthdayConfetti key={confetti} finish={setConfetti}/>}
     {modal==='friends' && <Friends social={social} people={people} status={status} changed={setSocial} close={close} openDirect={openDirect}/>}
+    {modal==='member-directory' && <Modal title="Membros da comunidade" close={close} cls="member-directory">
+      <div className="stack">
+        {[[onlineMembers,'Online',true],[offlineMembers,'Offline',false]].map(([list,label,active])=>list.length>0 &&
+          <section key={label} aria-label={label}>
+            <div className="heading">{label} — {list.length}</div>
+            {list.map(user=>profileButton(user,active))}
+          </section>)}
+      </div>
+    </Modal>}
     {editingChannel && <NewChannel kind={editingChannel.kind} existing={editingChannel} close={()=>setEditingChannel(null)}/>}
     {modal==='profile' && <Profile user={me} call={call} updated={u=>setMembers(old=>upsert(old,u))} report={report} logout={logout} close={close}
       theme={theme} selectTheme={selectTheme}

@@ -172,7 +172,7 @@
 .heading svg { width: 16px; height: 16px; stroke-width: 2.25; }
 .block + .block { margin-top: 23px; }
 
-.channel, .voice-member, .person, .account, .top > b, .right, .reconnect, .finder, .names b {
+.channel, .voice-member, .person, .account, .top-channel > b, .right, .reconnect, .finder, .names b {
   display: flex;
   align-items: center;
 }
@@ -265,16 +265,23 @@
 .member-conversations .heading { margin-bottom: 6px; }
 .member-footer { flex: none; padding: 8px 11px; border-top: 1px solid var(--border-water); }
 
-.top > b {
+.top-channel { display: flex; align-items: center; gap: 3px; min-width: 0; }
+.top-channel > b {
   gap: 9px;
   font-size: 17px;
   font-weight: 700;
   letter-spacing: -.35px;
   min-width: 0;
-  max-width: 60%;
   color: var(--ink);
 }
-.top > b svg { color: var(--accent); width: 22px; height: 22px; stroke-width: 2.1; }
+.top-channel > b svg { flex: none; color: var(--accent); width: 22px; height: 22px; stroke-width: 2.1; }
+.top-channel > b span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.direct-pin.icon { width: 30px; height: 32px; flex: none; }
+.direct-pin svg { width: 15px; }
+.member-head { padding-inline: 10px; gap: 6px; }
+.member-head .show-member-directory { font-size: 11px; min-height: 30px; padding: 2px 6px; margin-inline-start: auto; white-space: nowrap; }
+.member-directory .person { width: 100%; }
+.member-directory .person .names { flex: 1; }
 
 .right { gap: 10px; margin-left: auto; flex: none; }
 
@@ -325,8 +332,8 @@
 @media(min-width: 1500px) { .app { --side: 278px; --members: 255px; --pad: 30px; } }
 @media(max-width: 1240px) { .app { --side: 230px; --members: 210px; --pad: 18px; } }
 @media(max-width: 1059px) {
-  .has-roster .members { position: absolute; z-index: 6; inset: 0 0 0 auto; width: 243px; background: var(--glass-drawer); }
-  .has-roster .member-head .icon { display: flex; margin-left: auto; }
+  .has-roster .members { position: absolute; z-index: 6; inset: 0 0 0 auto; width: min(300px,90vw); background: var(--glass-drawer); }
+  .has-roster .member-head .icon { display: flex; }
   .has-roster .scrim, .has-nav .scrim {
     display: block;
     position: absolute;
@@ -340,11 +347,22 @@
 @media(max-width: 759px) {
   .app { --pad: 14px; --height: 56px; }
   .sidebar { display: none; }
-  .has-nav .sidebar { display: flex; position: absolute; inset: 0 auto 0 0; width: 262px; z-index: 6; background: var(--glass-drawer); }
+  .has-nav .sidebar { display: flex; position: absolute; inset: 0 auto 0 0; width: min(262px,90vw); z-index: 6; background: var(--glass-drawer); }
   .top .nav-toggle { display: flex; }
   .top, .right { gap: 7px; }
-  .top > b { font-size: 16px; }
+  .top-channel > b { font-size: 16px; }
   .finder { width: 112px; }
+}
+@media(max-width: 535px) {
+  .app { height: 100dvh; }
+  .top { min-height: var(--height); height: auto; flex-wrap: wrap; padding-block: 6px; }
+  .top-channel { flex: 1; }
+  .top .right { display: contents; }
+  .top .finder { order: 1; width: 100%; height: 36px; }
+  .finder input[type=search]:not([type=range]):not([type=file]), .login-form input:not([type=checkbox]) { font-size: 16px; }
+  .top .icon, .member-head .icon { min-width: 36px; min-height: 36px; }
+  .member-head .show-member-directory { min-height: 36px; font-size: 12px; }
+  .member-footer { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
 }
 @media(max-height: 660px) {
   .block + .block { margin-top: 14px; }

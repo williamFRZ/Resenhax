@@ -1,15 +1,16 @@
-## Chat e chamadas
+## Membros e conversas diretas
 
-- Clique em uma imagem do chat ou das mensagens fixadas para ampliá-la no centro da tela. O foco abre e fecha com zoom.
-- Os avisos de microfone mutado e desmutado tocam para quem fez a ação e para os outros membros da mesma chamada com os avisos ativados.
+- **Mostrar membros** abre a lista de membros da comunidade, com seções para online e offline.
+- O painel direito reúne conversas com mensagens não lidas e conversas fixadas. Use o alfinete na lista ou no cabeçalho da conversa para fixar ou desfixar.
+- A leitura e as conversas fixadas ficam salvas. O histórico anterior à introdução do registro de leitura serve como ponto de partida.
 
-## Painel de membros
+## Windows e web
 
-- Amigos e Conversas diretas ficam na metade inferior do painel, separados da lista de membros por uma divisória.
-- O Log do servidor fica no rodapé direito do painel para quem tem acesso.
+- O **X** recolhe o Resenhax para a bandeja do Windows e mantém a chamada ativa. Para encerrar o app, use **Sair do Resenhax** no menu da bandeja.
+- No celular, o cabeçalho, os painéis, a busca e o campo de mensagem se adaptam à largura da tela. As ações da mensagem têm um botão para toque.
+- Em **Configurações → Tela**, escolha o modo claro ou escuro.
 
-## Mesa de sons
+## Comunidade
 
-- Adicionar efeito fica acima da lista.
-- O botão de redefinição ao lado do volume volta para 100%.
-- O lápis permite renomear um efeito enviado. No editor de recorte, também é possível alterar o nome antes de enviar.
+- O servidor na nuvem gera convites de cinco dígitos, válidos por uma hora e de uso único.
+- Quem perdeu a contagem da virada pode ver **Feliz 2027!** uma vez por perfil no dispositivo até 10 de janeiro, no horário de Brasília.

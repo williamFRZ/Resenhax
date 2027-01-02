@@ -109,6 +109,14 @@ time, .msg-text small { color: var(--dim); font-size: 11px; }
 .tools .icon { width: 30px; height: 29px; border-radius: 8px; }
 .tools svg { width: 16px; height: 16px; }
 .message:hover .tools, .message:focus-within .tools { display: flex; }
+.message .message-menu-toggle { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .message .message-menu-toggle { display: inline-flex; position: absolute; top: 3px; right: 5px; width: 36px; height: 36px; }
+  .message:has(.message-menu-toggle) { padding-right: 42px; }
+  .message .tools, .message:hover .tools, .message:focus-within .tools { display: none; }
+  .message .tools[data-touch-open="true"] { display: flex; flex-wrap: wrap; max-width: calc(100% - 12px); top: 38px; right: 5px; }
+  .message .tools .icon { width: 36px; height: 36px; }
+}
 
 .reacts { gap: 6px; flex-wrap: wrap; margin-top: 5px; }
 .reacts button {
@@ -405,6 +413,12 @@ time, .msg-text small { color: var(--dim); font-size: 11px; }
   .welcome-actions .btn { padding: 8px 12px; }
   .write > small { height: 18px; }
   .composer { padding: 7px; gap: 5px; }
+}
+@media(max-width: 535px) {
+  .composer textarea { font-size: 16px; min-width: 0; }
+  .write { padding-bottom: env(safe-area-inset-bottom); }
+  .controls { flex-wrap: wrap; gap: 6px; }
+  .call-dock .controls { justify-content: center; }
 }
 @media(max-height: 640px) {
   .welcome { padding: 14px 0; }

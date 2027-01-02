@@ -13,6 +13,7 @@ try{
  for(const [p,n] of [[a,'Amigo A'],[b,'Amigo B']]){
   p.setDefaultTimeout(20000)
   await p.addInitScript(()=>{
+    for(const id of [1,2])localStorage.setItem('resenhax-new-year-2027:'+id,'yes')
     window.soundboardPlayers=[]
     window.micNotices=[]
     const bytesToNotice=new WeakMap(),audioToNotice=new WeakMap()
@@ -463,6 +464,11 @@ try{
  const avatarBox=await threadPanel.locator('.direct-channel .avatar').boundingBox()
  assert.ok(avatarBox && avatarBox.width===22 && avatarBox.height===22)
  await threadPanel.locator('.direct-channel').getByText('Amigo B',{exact:true}).click()
+ await threadPanel.waitFor({state:'detached'})
+ await a.getByRole('button',{name:'Fixar conversa direta',exact:true}).click()
+ await threadPanel.getByText('Amigo B',{exact:true}).waitFor()
+ await threadPanel.getByRole('button',{name:'Desfixar conversa direta',exact:true}).click()
+ await threadPanel.waitFor({state:'detached'})
  await a.getByRole('button',{name:'Ocultar membros',exact:true}).click()
  await a.locator('article strong').filter({hasText:/^Mensagem privada$/}).waitFor()
  await a.getByRole('button',{name:'Mostrar spoiler',exact:true}).click()
@@ -497,6 +503,17 @@ try{
  await a.getByRole('button',{name:'Mostrar membros',exact:true}).click()
  await a.getByText('Online — 1',{exact:true}).waitFor()
  assert.equal(await a.getByText('Offline',{exact:false}).count(),0)
+ await a.locator('.members').getByRole('button',{name:'Mostrar membros',exact:true}).click()
+ const directory=a.getByRole('dialog',{name:'Membros da comunidade'})
+ await directory.getByRole('region',{name:'Offline',exact:true}).getByRole('button',{name:/Amigo B/}).waitFor()
+ await directory.getByRole('button',{name:'Fechar',exact:true}).click()
+ await a.setViewportSize({width:360,height:740})
+ await a.getByRole('button',{name:'Mostrar membros',exact:true}).click()
+ await a.locator('.members').getByRole('button',{name:'Mostrar membros',exact:true}).waitFor()
+ await a.getByRole('button',{name:'Fechar membros',exact:true}).click()
+ await a.getByRole('button',{name:'Abrir canais',exact:true}).click()
+ await a.locator('.sidebar').getByRole('button',{name:'geral',exact:true}).click()
+ assert.equal(await a.evaluate(()=>document.documentElement.scrollWidth),360)
  assert.equal(await a.evaluate(()=>window.denoise.errors),0)
  console.log('Entrada sem senha, presença online, salvar figurinha, volume e mute verificados em dois clientes.')
 }catch(error){console.error('Falha no teste de controles:',error.message);throw error}finally{await browser.close();await server.close();media.stop()}

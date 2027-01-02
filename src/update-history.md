@@ -1,3 +1,9 @@
+## v1.0.19
+
+- Painel com membros online e offline, além de conversas diretas não lidas ou fixadas.
+- O X recolhe o app na bandeja do Windows. A versão web se adapta melhor ao celular.
+- Configurações de tela com modos claro e escuro e convites de cinco dígitos na nuvem.
+
 ## v1.0.18
 
 - Imagens do chat em foco com zoom e avisos de microfone para o próprio usuário e os demais da call.
@@ -18,11 +24,3 @@
 
 - Log de falhas de transmissão com acesso por cargo.
 - Ajustes de captura no Windows e avisos no topo da tela.
-
-## v1.0.14
-
-- Capa dos peixes em 1:1 e mesa de sons em uma gaveta, com efeitos tocando juntos.
-- Escolha quais aplicativos enviam áudio para a transmissão. Mouse 4 e 5 funcionam em segundo plano no Windows, e o gravador aceita o teclado numérico.
-- Volume de cada participante em um controle recolhível e solicitações de amizade pelos painéis laterais.
-- Aba Sons simplificada e botão Eventos fixo abaixo de ERAs.
-- Confetes nos aniversários. Contagem regressiva, saudação e fogos na virada para 2027.
