@@ -1,1 +1,1 @@
-- No Windows, o Resenhax usa a rota padrão até o LiveKit e evita a descoberta de endereços locais ao entrar na call, que podia disparar o aviso do Firewall após atualizar.
+- No Windows, as chamadas e transmissões usam a conexão TCP do LiveKit. O Electron evita abrir os sockets UDP que podiam acionar o alerta do Firewall a cada atualização.

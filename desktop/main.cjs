@@ -95,9 +95,9 @@ async function loadCommunity() {
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,
       sandbox:true,webSecurity:true,webviewTag:false,devTools:!app.isPackaged || !!preview}})
   win=current
-  // Cloud calls use the default route to LiveKit. Avoid gathering LAN candidates
-  // and opening the mDNS listener for the new executable on every update.
-  if(process.platform==='win32')current.webContents.setWebRTCIPHandlingPolicy('default_public_interface_only')
+  // Use LiveKit's ICE/TCP endpoint on Windows so WebRTC does not open
+  // UDP listener sockets that trigger a firewall prompt for each executable path.
+  if(process.platform==='win32')current.webContents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
   setupSecurity()
   current.on('close',event=>{
     if(process.platform==='win32' && tray && !quitting){

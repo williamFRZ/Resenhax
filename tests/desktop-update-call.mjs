@@ -23,9 +23,21 @@ async function launch(args=[]){
 
 try{
   let page=await launch()
+  await page.getByLabel('Apelido',{exact:true}).waitFor()
+  await page.addInitScript(()=>{
+    window.testPeerConnections=[]
+    const PeerConnection=window.RTCPeerConnection
+    window.RTCPeerConnection=class extends PeerConnection {
+      constructor(...options){
+        super(...options)
+        window.testPeerConnections.push(this)
+      }
+    }
+  })
+  await page.reload()
   if(process.platform==='win32'){
     const policy=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].webContents.getWebRTCIPHandlingPolicy())
-    assert.equal(policy,'default_public_interface_only')
+    assert.equal(policy,'disable_non_proxied_udp')
     const localCandidates=await page.evaluate(async()=>{
       const peer=new RTCPeerConnection({iceServers:[]})
       try {
@@ -55,6 +67,21 @@ try{
   await page.getByRole('button',{name:'Entrar',exact:true}).click()
   await completeBirthday(page)
   await page.locator('.channel').filter({hasText:'Fogueira'}).click()
+  if(process.platform==='win32'){
+    await page.waitForFunction(async()=>{
+      for(const peer of window.testPeerConnections){
+        if(peer.connectionState!=='connected')continue
+        const stats=await peer.getStats()
+        for(const item of stats.values()){
+          if(item.type!=='transport' || !item.selectedCandidatePairId)continue
+          const pair=stats.get(item.selectedCandidatePairId)
+          if(stats.get(pair.remoteCandidateId)?.protocol==='tcp')return true
+        }
+      }
+      return false
+    })
+    console.log('A chamada estabeleceu conexão de mídia ICE/TCP.')
+  }
   await page.getByRole('button',{name:'Silenciar microfone',exact:true}).click()
   await page.getByRole('button',{name:'Ativar microfone',exact:true}).waitFor()
   const saved=await app.evaluate(()=>globalThis.lastUpdateCall)
