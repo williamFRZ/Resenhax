@@ -16,9 +16,9 @@ function getStoredTheme() {
       window.brasa?.themePreference?.(saved)
       return saved
     }
-    return 'light'
+    return 'dark'
   } catch {
-    return 'light'
+    return 'dark'
   }
 }
 

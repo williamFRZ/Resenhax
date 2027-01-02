@@ -116,6 +116,11 @@ export function openDatabase(file) {
       id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER NOT NULL REFERENCES users(id),
       name TEXT NOT NULL, mime TEXT NOT NULL, bytes BLOB NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS soundboard_covers (
+      sound INTEGER PRIMARY KEY REFERENCES soundboard(id) ON DELETE CASCADE,
+      emoji TEXT, image BLOB, version INTEGER NOT NULL DEFAULT 1,
+      CHECK((emoji IS NULL) <> (image IS NULL))
+    );
     CREATE TABLE IF NOT EXISTS message_voice_notes (
       message INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
       bytes BLOB NOT NULL

@@ -1,5 +1,5 @@
 import { Readable } from 'node:stream'
-import { maxSoundBytes,storeSound } from './soundboard.mjs'
+import { maxSoundBytes,storeSound,listSounds,editSound } from './soundboard.mjs'
 import { archiveRecords } from './archive.mjs'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
@@ -201,7 +201,14 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         hub.broadcast({type:'events'})
         return json(votes)
       }
-      if(!post && path==='/api/soundboard')return json(db.all('SELECT id,name,owner FROM soundboard ORDER BY id'))
+      if(!post && path==='/api/soundboard')return json(listSounds(db))
+      if(!post && path.startsWith('/api/soundboard/cover/')){
+        const cover=db.get('SELECT image FROM soundboard_covers WHERE sound=?',number(path.split('/').at(-1)))?.image
+        ensure(cover,'Capa não encontrada.',404)
+        res.setHeader('Content-Type','image/webp')
+        res.setHeader('Content-Length',cover.length)
+        return res.end(cover)
+      }
       if(!post && path.startsWith('/api/soundboard/audio/')){
         const item=db.get('SELECT mime,bytes FROM soundboard WHERE id=?',number(path.split('/').at(-1)))
         ensure(item,'Som não encontrado.',404)
@@ -345,19 +352,17 @@ export async function serve({ port=4390, host='127.0.0.1', file, dist, origin, b
         return json({})
       }
       if(path==='/api/soundboard/rename'){
-        const id=number(body.id)
-        const name=field(body.name,1,40,'O nome do som')
-        ensure(db.run('UPDATE soundboard SET name=? WHERE id=? AND (owner=? OR ?=1)',name,id,user.id,Number(permit('soundboard'))).changes,
-          'Som indisponível para renomear.',404)
-        return json({id,name})
+        if(body.cover!==undefined)rate('soundboard-cover:'+user.id,20)
+        return json(await editSound(db,user.id,permit('soundboard'),number(body.id),body))
       }
       if(path==='/api/soundboard/play'){
         rate('soundboard-play:'+user.id,5,5000)
         const peer=hub.onlineMembers().find(item=>item.id===user.id)
         const id=number(body.id)
         ensure(peer?.voice,'Entre numa sala de voz para tocar um som.',403)
-        ensure(db.get('SELECT id FROM soundboard WHERE id=?',id),'Som não encontrado.',404)
-        hub.broadcastVoice(peer.voice,{type:'soundboard',room:peer.voice,id})
+        const sound=db.get('SELECT name FROM soundboard WHERE id=?',id)
+        ensure(sound,'Som não encontrado.',404)
+        hub.broadcastVoice(peer.voice,{type:'soundboard',room:peer.voice,id,name:sound.name,by:user.id,byName:user.name})
         return json({})
       }
       if (path === '/api/stickers/save') {

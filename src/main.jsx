@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react'
+import React, { useEffect, useEffectEvent, useState, useRef, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Users, UserRoundPlus, Plus, Volume2, MicOff, Hash, X, Copy, Check, Crown,
   Search, Menu, WifiOff, Monitor, AppWindow, Trash2, MessageCircle, Pencil, ImageIcon, Settings, ChevronLeft, ChevronRight, CalendarDays, Cake, Pin, PinOff } from 'lucide-react'
@@ -9,9 +9,10 @@ import { api, AeroBackdrop, Avatar, Brand, Icon, Modal, ThemeToggle, upsert } fr
 import { useTheme } from './theme'
 import { Login, Profile } from './Profile'
 import { Chat } from './Chat'
-import { Friends, FriendRequest } from './Friends'
+import { Friends, FriendRequest, DirectFriendActions } from './Friends'
 import { mentionsUser } from './message-text'
 import { useCall, CallPanel, PeerAudio } from './Call'
+import {SoundCue} from './Soundboard'
 import {installUiSounds} from './sounds'
 import {UpdateButton} from './UpdateButton'
 import {CommunitySettings} from './CommunitySettings'
@@ -91,6 +92,7 @@ function Room({state,refresh,theme,toggleTheme,selectTheme}) {
   const [deletingBusy,setDeletingBusy]=useState(false)
   const [deleteError,setDeleteError]=useState('')
   const [notice,tell]=useState('')
+  const [soundCues,setSoundCues]=useState({})
   const [nav,showNav]=useState(false)
   const sidebarScroll=useRef(null)
   const sidebarBounce=useRef(null)
@@ -106,12 +108,39 @@ function Room({state,refresh,theme,toggleTheme,selectTheme}) {
   const report=useCallback(value=>{ tell(value); clearTimeout(timeout.current); timeout.current=setTimeout(()=>tell(''),4500) },[])
   const send=useCallback(value=>{ if(socket.current?.readyState===1)socket.current.send(JSON.stringify(value)) },[])
   const call=useCall(report,send,connected,state.me)
+  const updateCallReady=!!call.room
+  const voiceChannelId=call.channel?.id
+  useEffect(()=>{
+    window.brasa?.setUpdateCall?.(updateCallReady?{member:state.me,channel:voiceChannelId,mic:call.mic,deaf:call.deaf}:null)
+  },[state.me,voiceChannelId,updateCallReady,call.mic,call.deaf])
+  useEffect(()=>()=>window.brasa?.setUpdateCall?.(null),[])
+  const [updateResume,setUpdateResume]=useState(null)
+  const resumeUpdatedCall=useEffectEvent(resume=>{
+    if(!resume || call.channel)return
+    const room=channels.find(item=>item.id===resume.channel && item.kind==='voice')
+    if(room){
+      showVoice(true)
+      call.join(room,false,resume)
+    }else report('A sala da chamada anterior não está mais disponível.')
+  })
+  useEffect(()=>{
+    if(!window.brasa?.takeUpdateCall)return
+    let active=true
+    window.brasa.takeUpdateCall(state.me).then(resume=>{if(active)setUpdateResume(resume)}).catch(()=>{})
+    return ()=>{active=false}
+  },[state.me])
+  useEffect(()=>{
+    if(!connected || !updateResume)return
+    setUpdateResume(null)
+    resumeUpdatedCall(updateResume)
+  },[connected,updateResume])
   const viewingCall=voiceView && !!call.channel
   const callName=channels.find(c=>c.id===call.channel?.id)?.name ?? call.channel?.name
   const voiceVisible=useRef(false)
   voiceVisible.current=viewingCall
   const people=Object.fromEntries(members.map(p=>[p.id,p]))
   const status=Object.fromEntries(peers.map(p=>[p.id,p]))
+  const soundCue=(id,room)=>soundCues[id]?.room===room?soundCues[id]:undefined
   const celebrants=(birthdays?.members ?? []).map(id=>people[id]).filter(user=>user && !user.removed)
   const celebrating=new Set(celebrants.map(user=>user.id))
   const myBirthday=celebrating.has(state.me)
@@ -150,6 +179,8 @@ function Room({state,refresh,theme,toggleTheme,selectTheme}) {
   useEffect(()=>{
     if (location.hash) history.replaceState(null,'','/')
     let active=true, retry, backoff=750, socialRequest=0, birthdayRequest=0
+    const soundTimers=new Map()
+    let soundSequence=0
     async function refreshBirthdays(){
       const request=++birthdayRequest
       try{const next=await api('birthdays');if(active && request===birthdayRequest)setBirthdays(next)}catch{}
@@ -172,7 +203,23 @@ function Room({state,refresh,theme,toggleTheme,selectTheme}) {
         if(data.type==='social')refreshSocial()
         if(data.type==='events')refreshEvents(value=>value+1)
         if(data.type==='birthdays')refreshBirthdays()
-        if(data.type==='soundboard')window.dispatchEvent(new CustomEvent('resenhax-soundboard',{detail:data}))
+        if(data.type==='soundboard'){
+          window.dispatchEvent(new CustomEvent('resenhax-soundboard',{detail:data}))
+          if(data.by && data.byName && data.name){
+            const {by,byName,name,room}=data
+            clearTimeout(soundTimers.get(by))
+            const sequence=++soundSequence
+            setSoundCues(cues=>({...cues,[by]:{byName,name,room,sequence}}))
+            soundTimers.set(by,setTimeout(()=>{
+              soundTimers.delete(by)
+              setSoundCues(cues=>{
+                const next={...cues}
+                delete next[by]
+                return next
+              })
+            },2400))
+          }
+        }
         if(data.type==='community'){
           const {title,cover,roles}=data
           setCommunity(prev=>({...prev,title,cover,roles:roles ?? prev.roles}))
@@ -208,6 +255,7 @@ function Room({state,refresh,theme,toggleTheme,selectTheme}) {
     const resized=()=>{ if(window.innerWidth<1060)showRoster(false);if(window.innerWidth>=760)showNav(false) }
     window.addEventListener('resize',resized)
     return ()=>{ active=false; clearTimeout(retry); clearTimeout(timeout.current); clearInterval(birthdayTimer); socket.current?.close();
+      for(const timer of soundTimers.values())clearTimeout(timer)
       window.removeEventListener('focus',refreshBirthdays); window.removeEventListener('resize',resized) }
   },[])
   useEffect(()=>{
@@ -241,6 +289,7 @@ function Room({state,refresh,theme,toggleTheme,selectTheme}) {
       <span className="names"><b>{user.name}{!!user.owner && <Crown/>}{celebrating.has(user.id) && <Cake className="member-birthday" role="img" aria-label="Aniversariante"/>}</b>
         <small>{voice?'Em '+voice.name:user.bio || (active?'Online':'Offline')}</small></span>
       {tag && <span className="member-role-tag" title={tag} style={!user.owner && role?.color?{'--role-color':role.color}:undefined}>{tag}</span>}
+      {voice && <SoundCue cue={soundCue(user.id,voice.id)}/>}
     </button>
   }
   const details=people[detail]
@@ -322,6 +371,7 @@ function Room({state,refresh,theme,toggleTheme,selectTheme}) {
                   {(user.id===me.id?!call.mic:status[user.id]?.muted) &&
                     <MicOff className="voice-member-muted" role="img" aria-label="Microfone mutado"/>}
                   {status[user.id]?.sharing && <b className="live-badge">Ao vivo</b>}
+                  <SoundCue cue={soundCue(user.id,c.id)}/>
                 </button></li>)}
               </ul>}
             </React.Fragment>
@@ -341,6 +391,8 @@ function Room({state,refresh,theme,toggleTheme,selectTheme}) {
         <div className="top-channel"><b>{viewingCall?<Volume2/>:channel.eras?<ImageIcon/>:channel.direct?<MessageCircle/>:<Hash/>}
           <span>{viewingCall?callName:channel.eras?'ERAs':channel.name}</span></b>
           {!viewingCall && channel.direct && directPin(channel)}
+          {!viewingCall && channel.direct && people[channel.peer] &&
+            <DirectFriendActions key={channel.id} user={people[channel.peer]} social={social} changed={setSocial}/>}
         </div>
         <div className="right">
           {!viewingCall && <label className="finder"><Search/><input value={search} maxLength={100} type="search" placeholder="Buscar" aria-label="Buscar no canal" onChange={e=>query(e.target.value)}/></label>}
@@ -355,7 +407,8 @@ function Room({state,refresh,theme,toggleTheme,selectTheme}) {
           online={connected} active={!viewingCall} receive={receive} send={send} invite={invite} firstVoice={channels.find(c=>c.kind==='voice')}
           call={call} openCall={openCall} report={report} onUser={onUser} permit={permit}/>
       </div>
-      <CallPanel call={call} people={people} celebrating={celebrating} canManageSounds={permit('soundboard')} visible={viewingCall} onShow={()=>showVoice(true)}/>
+      <CallPanel call={call} people={people} celebrating={celebrating} soundCues={soundCues}
+        canManageSounds={permit('soundboard')} visible={viewingCall} onShow={()=>showVoice(true)}/>
     </div>
     {roster && !viewingCall && <aside className="members">
       <div className="member-head"><b>Membros</b><span>{onlineMembers.length}</span>

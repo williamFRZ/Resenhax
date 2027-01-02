@@ -227,7 +227,7 @@
 .voice-member { font-size: 12.5px; padding: 4px 8px; gap: 8px; }
 .voice-member .avatar { flex: none; }
 .voice-member .voice-member-muted { flex: none; width: 14px; height: 14px; color: var(--danger); }
-.voice-member > span:not(.avatar) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voice-member > span:not(.avatar, .sound-cue) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .voice-member.talking .avatar { border-radius: 50%; outline: 2px solid var(--green); outline-offset: 1px; }
 
 .sidebar .invite {
@@ -276,8 +276,8 @@
 }
 .top-channel > b svg { flex: none; color: var(--accent); width: 22px; height: 22px; stroke-width: 2.1; }
 .top-channel > b span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.direct-pin.icon { width: 30px; height: 32px; flex: none; }
-.direct-pin svg { width: 15px; }
+.direct-pin.icon, .direct-options.icon { width: 30px; height: 32px; flex: none; }
+.direct-pin svg, .direct-options svg { width: 15px; }
 .member-head { padding-inline: 10px; gap: 6px; }
 .member-head .show-member-directory { font-size: 11px; min-height: 30px; padding: 2px 6px; margin-inline-start: auto; white-space: nowrap; }
 .member-directory .person { width: 100%; }

@@ -1,6 +1,6 @@
 import React, {useState} from 'react'
-import {Users, Inbox, Send, UserRoundPlus, ShieldBan} from 'lucide-react'
-import {Avatar, api, Modal} from './common'
+import {Users, Inbox, Send, UserRoundPlus, UserRoundMinus, ShieldBan, Ellipsis} from 'lucide-react'
+import {Avatar, api, Icon, Modal} from './common'
 
 const tabs=[
   ['accepted','Amigos',Users],['incoming','Recebidos',Inbox],['outgoing','Enviados',Send],
@@ -29,10 +29,10 @@ export function Friends({social,people,status,close,changed,openDirect}) {
     finally{setPending(false)}
   }
   const actions={
-    accepted:[['direct','Conversar'],['remove','Remover'],['block','Bloquear']],
-    incoming:[['accept','Aceitar'],['remove','Recusar'],['block','Bloquear']],
-    outgoing:[['remove','Cancelar pedido'],['block','Bloquear']],
-    add:[['request','Adicionar'],['block','Bloquear']],
+    accepted:[['direct','Conversar']],
+    incoming:[['accept','Aceitar'],['remove','Recusar']],
+    outgoing:[['remove','Cancelar pedido']],
+    add:[['request','Adicionar']],
     blocked:[['unblock','Desbloquear']]
   }
   const incoming=social.friends.filter(friend=>friend.status==='incoming').length
@@ -63,6 +63,47 @@ export function Friends({social,people,status,close,changed,openDirect}) {
     </div>
     </div>
   </Modal>
+}
+
+export function DirectFriendActions({user,social,changed}) {
+  const [step,setStep]=useState(null)
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  if(user.removed || social.blocked.includes(user.id) || !social.people.includes(user.id))return null
+  const friend=social.friends.some(friend=>friend.id===user.id && friend.status==='accepted')
+  const blocking=step==='block'
+  const confirmLabel=blocking?'Bloquear pessoa':'Remover amizade'
+  const close=()=>{setStep(null);setError('')}
+  async function confirm() {
+    if(busy || (step!=='block' && (step!=='remove' || !friend)))return
+    setBusy(true)
+    setError('')
+    try {
+      changed(await api('social',{peer:user.id,action:step}))
+      close()
+    } catch(err){setError(err.message)}
+    finally{setBusy(false)}
+  }
+  return <>
+    <Icon label="Opções da conversa" className="direct-options" aria-haspopup="dialog" onClick={()=>setStep('actions')}>
+      <Ellipsis/>
+    </Icon>
+    {step && <Modal title={step==='actions'?'Opções da conversa':confirmLabel} close={close} cls="direct-friend-options">
+      {step==='actions'?<>
+        {friend && <button type="button" className="btn secondary" onClick={()=>setStep('remove')}><UserRoundMinus/>Remover amizade</button>}
+        <button type="button" className="btn secondary danger" onClick={()=>setStep('block')}><ShieldBan/>Bloquear pessoa</button>
+      </>:<>
+        <p>{blocking?'Bloquear ':'Remover a amizade com '}<strong>{user.name}</strong>? A conversa ficará indisponível para novas mensagens.</p>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="direct-confirm-buttons">
+          <button type="button" className="btn secondary" autoFocus disabled={busy} onClick={close}>Cancelar</button>
+          <button type="button" className="btn remove" disabled={busy || (!blocking && !friend)} onClick={confirm}>
+            {blocking?'Confirmar bloqueio':'Confirmar remoção'}
+          </button>
+        </div>
+      </>}
+    </Modal>}
+  </>
 }
 
 export function FriendRequest({user,social,changed}) {

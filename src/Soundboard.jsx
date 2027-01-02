@@ -1,31 +1,116 @@
-import React,{useEffect,useEffectEvent,useId,useRef,useState} from 'react'
-import {Music2,Pencil,Play,RotateCcw,Trash2,X} from 'lucide-react'
+import React,{lazy,Suspense,useEffect,useEffectEvent,useId,useRef,useState} from 'react'
+import {ImagePlus,Music2,Pencil,RotateCcw,Smile,Sticker,Trash2,Volume2,X} from 'lucide-react'
 import {api,Icon,Modal} from './common'
-
+import {maxSoundCount} from '../server/soundboard-limits.mjs'
 import {usePlaybackVolume} from './playback-volume'
 import {SoundTrim,decodeSound,maxSoundBytes,maxSoundSeconds,soundExcerpt} from './SoundTrim'
 const soundUrl=id=>'/api/soundboard/audio/'+id
+const coverUrl=sound=>'/api/soundboard/cover/'+sound.id+'?v='+sound.coverVersion
+const EmojiPicker=lazy(()=>import('./EmojiPicker'))
 
-function RenameSound({sound,save,close}){
+export function SoundCue({cue}) {
+  if(!cue)return null
+  const label=cue.byName+' tocou “'+cue.name+'”'
+  return <span key={cue.sequence} className="sound-cue" role="img" aria-label={label} title={label}><Volume2 aria-hidden="true"/></span>
+}
+
+function SoundArtwork({image,emoji}) {
+  if(image)return <img src={image} alt="" draggable="false" loading="lazy"/>
+  if(emoji)return <span className="sound-emoji" aria-hidden="true">{emoji}</span>
+  return <Music2 aria-hidden="true"/>
+}
+
+function SoundStickerPicker({choose,close}) {
+  const [items,setItems]=useState(null)
+  const [error,setError]=useState('')
+  useEffect(()=>{
+    let active=true
+    api('stickers').then(rows=>{if(active)setItems(rows)}).catch(error=>{if(active)setError(error.message)})
+    return ()=>{active=false}
+  },[])
+  return <Modal title="Escolher figurinha" close={close} cls="sticker-dialog sound-sticker-picker">
+    {error?<p role="alert">{error}</p>:items===null?<p>Carregando figurinhas…</p>:
+      items.length===0?<p>Salve uma figurinha no chat para usá-la como capa.</p>:
+        <div className="sticker-grid">{items.map(item=><button key={item.id} className="sticker-slot" type="button"
+          aria-label={'Usar figurinha '+(item.slot+1)} onClick={()=>choose(item.id)}>
+          <img src={'/api/stickers/'+item.id} alt=""/>
+        </button>)}</div>}
+  </Modal>
+}
+
+function EditSound({sound,save,remove,close}){
   const [name,setName]=useState(sound.name)
+  const [cover,setCover]=useState(null)
+  const [picker,setPicker]=useState('')
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
-  return <Modal title="Renomear áudio" close={close} cls="sound-edit">
+  const input=useRef()
+  const image=cover ? (cover.kind==='image'?cover.value:cover.kind==='sticker'?'/api/stickers/'+cover.value:null)
+    : sound.coverVersion && coverUrl(sound)
+  const emoji=cover ? cover.kind==='emoji' && cover.value : sound.emoji
+  function choose(kind,value){
+    setError('')
+    setCover({kind,value})
+    setPicker('')
+  }
+  async function pickImage(event){
+    const file=event.target.files?.[0]
+    event.target.value=''
+    if(!file)return
+    if(file.size>8*1024*1024 || !['image/png','image/jpeg','image/webp','image/gif'].includes(file.type)){
+      setError('Use uma imagem PNG, JPG, WebP ou GIF de até 8 MB.')
+      return
+    }
+    setError('')
+    setBusy(true)
+    let bitmap
+    try{
+      bitmap=await createImageBitmap(file)
+      const ratio=Math.min(160/bitmap.width,160/bitmap.height,1)
+      const canvas=document.createElement('canvas')
+      canvas.width=Math.max(1,Math.round(bitmap.width*ratio))
+      canvas.height=Math.max(1,Math.round(bitmap.height*ratio))
+      canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height)
+      choose('image',canvas.toDataURL('image/webp',.88))
+    }catch{setError('Não foi possível abrir a imagem.')}
+    finally{bitmap?.close();setBusy(false)}
+  }
+  return <><Modal title="Editar efeito sonoro" close={close} cls="sound-edit">
     <form className="stack" onSubmit={async event=>{
       event.preventDefault()
       if(busy || !name.trim())return
       setBusy(true)
       setError('')
-      try{await save(name.trim());close()}
+      try{await save(name.trim(),cover ?? undefined);close()}
       catch(error){setError(error.message);setBusy(false)}
     }}>
       <label>Nome do áudio<input value={name} onChange={event=>setName(event.target.value)} required maxLength={40} disabled={busy}/></label>
+      <fieldset className="sound-cover-options" disabled={busy}>
+        <legend>Capa do efeito</legend>
+        <div className="sound-art sound-cover-preview" aria-label="Prévia da capa" role="img"><SoundArtwork image={image} emoji={emoji}/></div>
+        <input ref={input} type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif" onChange={pickImage}/>
+        <button type="button" className="btn secondary" onClick={()=>input.current?.click()}><ImagePlus/>Enviar imagem</button>
+        <button type="button" className="btn secondary" onClick={()=>setPicker('emoji')}><Smile/>Usar emoji</button>
+        <button type="button" className="btn secondary" onClick={()=>setPicker('sticker')}><Sticker/>Usar figurinha</button>
+        {(image || emoji) && <button type="button" className="btn secondary" onClick={()=>choose('default')}>Restaurar capa padrão</button>}
+      </fieldset>
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn primary" disabled={busy || !name.trim() || name.trim()===sound.name}>
-        {busy?'Salvando…':'Salvar nome'}
+      <button className="btn primary" disabled={busy || !name.trim() || (!cover && name.trim()===sound.name)}>
+        {busy?'Processando…':'Salvar efeito'}
       </button>
+      <button type="button" className="btn secondary danger" disabled={busy} onClick={async()=>{
+        setBusy(true)
+        setError('')
+        try{await remove();close()}
+        catch(error){setError(error.message);setBusy(false)}
+      }}><Trash2/>Excluir efeito</button>
     </form>
   </Modal>
+    {picker==='emoji' && <Suspense fallback={null}>
+      <EmojiPicker title="Escolher emoji" close={()=>setPicker('')} choose={emoji=>choose('emoji',emoji)}/>
+    </Suspense>}
+    {picker==='sticker' && <SoundStickerPicker close={()=>setPicker('')} choose={id=>choose('sticker',id)}/>}
+  </>
 }
 
 export function Soundboard({room,user,silent,output,report,canManageSounds}) {
@@ -39,8 +124,9 @@ export function Soundboard({room,user,silent,output,report,canManageSounds}) {
   const players=useRef(new Map())
   const titleId=useId()
   const play=useEffectEvent(event=>{
-    if(event.detail.room!==room || silent || !volume)return
-    const player=new Audio(soundUrl(event.detail.id))
+    const {room:roomId,id}=event.detail
+    if(roomId!==room || silent || !volume)return
+    const player=new Audio(soundUrl(id))
     player.volume=volume/100
     function stop(){
       clearTimeout(limit)
@@ -87,7 +173,7 @@ export function Soundboard({room,user,silent,output,report,canManageSounds}) {
   useEffect(()=>{
     if(!open)return
     function outside(event){
-      if(event.target.closest?.('dialog.sound-trim, dialog.sound-edit'))return
+      if(document.querySelector('dialog[open]'))return
       if(!drawer.current?.contains(event.target) && !trigger.current?.contains(event.target))setOpen(false)
     }
     function escape(event){
@@ -134,13 +220,6 @@ export function Soundboard({room,user,silent,output,report,canManageSounds}) {
     }catch(error){report(error.message)}
     finally{setPending(false)}
   }
-  async function act(path,id) {
-    try{
-      await api('soundboard/'+path,{id})
-      if(path==='remove')await reload()
-    }catch(error){report(error.message)}
-  }
-
   return <>
     <button type="button" ref={trigger} className={'icon'+(open?' lit':'')} aria-label="Mesa de sons" title="Mesa de sons"
       aria-expanded={open} aria-controls={open?titleId+'-drawer':undefined} onClick={()=>{
@@ -149,7 +228,7 @@ export function Soundboard({room,user,silent,output,report,canManageSounds}) {
       }}><Music2/></button>
     {open && <section ref={drawer} id={titleId+'-drawer'} className="soundboard soundboard-drawer" role="dialog"
       aria-labelledby={titleId}>
-      <header><h2 id={titleId}>Mesa de sons</h2><Icon label="Fechar" onClick={close}><X/></Icon></header>
+      <header><h2 id={titleId}>Mesa de sons</h2><span className="soundboard-count">{sounds.length}/{maxSoundCount}</span><Icon label="Fechar" onClick={close}><X/></Icon></header>
       <div className="soundboard-volume">
         <label>Meu volume da mesa <output>{volume}%</output>
           <input aria-label="Meu volume da mesa" type="range" min="0" max="100" value={volume} onChange={e=>setVolume(Number(e.target.value))}/>
@@ -157,21 +236,25 @@ export function Soundboard({room,user,silent,output,report,canManageSounds}) {
         <Icon label="Redefinir volume da mesa para 100%" onClick={()=>setVolume(100)} disabled={volume===100}><RotateCcw/></Icon>
       </div>
       <input ref={input} hidden type="file" accept=".mp3,.wav,.webm" onChange={add}/>
-      <button type="button" className="btn primary" disabled={pending || sounds.length>=20} onClick={()=>input.current?.click()}>
+      <button type="button" className="btn primary" disabled={pending || sounds.length>=maxSoundCount} onClick={()=>input.current?.click()}>
         {pending?'Enviando…':'Adicionar efeito'}
       </button>
-      <ul>{sounds.map(sound=><li key={sound.id}>
-        <button type="button" className="btn secondary" onClick={()=>act('play',sound.id)}><Play/>{sound.name}</button>
-        {(user.id===sound.owner || !!user.owner || canManageSounds) && <>
-          <Icon label={'Renomear '+sound.name} onClick={()=>setEditing(sound)}><Pencil/></Icon>
-          <Icon label={'Excluir '+sound.name} onClick={()=>act('remove',sound.id)}><Trash2/></Icon>
-        </>}
+      <ul className="sound-grid">{sounds.map(sound=><li key={sound.id}>
+        <button type="button" className="sound-art" title={sound.name} aria-label={sound.name}
+          onClick={()=>api('soundboard/play',{id:sound.id}).catch(error=>report(error.message))}>
+          <SoundArtwork image={sound.coverVersion && coverUrl(sound)} emoji={sound.emoji}/>
+        </button>
+        {(user.id===sound.owner || !!user.owner || canManageSounds) &&
+          <Icon className="sound-grid-edit" label={'Editar '+sound.name} onClick={()=>setEditing(sound)}><Pencil/></Icon>}
       </li>)}</ul>
     </section>}
     {clip && <SoundTrim clip={clip} close={()=>setClip(null)} save={upload} volume={silent?0:volume} output={output}/>}
-    {editing && <RenameSound sound={editing} close={()=>setEditing(null)} save={async name=>{
-      const next=await api('soundboard/rename',{id:editing.id,name})
-      setSounds(current=>current.map(sound=>sound.id===next.id?{...sound,name:next.name}:sound))
+    {editing && <EditSound sound={editing} close={()=>setEditing(null)} save={async (name,cover)=>{
+      const next=await api('soundboard/rename',{id:editing.id,name,cover})
+      setSounds(current=>current.map(sound=>sound.id===next.id?next:sound))
+    }} remove={async()=>{
+      await api('soundboard/remove',{id:editing.id})
+      setSounds(current=>current.filter(sound=>sound.id!==editing.id))
     }}/>}
   </>
 }

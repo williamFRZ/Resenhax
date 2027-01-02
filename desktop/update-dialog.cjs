@@ -36,7 +36,7 @@ async function confirmUpdate(parent,version,icon,dark=nativeTheme.shouldUseDarkC
     </style>
     <main><span class="version">Versão ${version}</span>
       <h1>Atualizar o Resenhax?</h1>
-      <p>O aplicativo vai baixar a nova versão do GitHub e reabrir. Chamadas e hospedagem deste PC serão encerradas ao reiniciar.</p>
+      <p>O aplicativo vai baixar a nova versão do GitHub e reabrir. Se você estiver em uma chamada, o Resenhax tentará voltar à mesma sala.</p>
       <form action="https://resenhax.invalid/atualizar">
         <button formaction="https://resenhax.invalid/cancelar" autofocus>Agora não</button>
         <button class="primary">Atualizar</button>

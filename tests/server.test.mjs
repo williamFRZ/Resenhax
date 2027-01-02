@@ -9,6 +9,8 @@ import { TokenVerifier } from 'livekit-server-sdk'
 import {mkdir,mkdtemp,readdir} from 'node:fs/promises'
 import {resolve,join} from 'node:path'
 import {openDatabase} from '../server/db.mjs'
+import {storeSound} from '../server/soundboard.mjs'
+import sharp from 'sharp'
 
 const media = {url:'wss://rtc.example.org',key:'api',secret:randomBytes(32).toString('hex')}
 const ownerDevice='a'.repeat(64)
@@ -364,13 +366,45 @@ test('A mesa de sons entrega efeitos aos participantes da sala',async t=>{
   assert.equal((await admin('soundboard/rename',{id:effect.id,name:'  '})).status,400)
   assert.equal((await admin('soundboard/rename',{id:effect.id,name:' Bordão atualizado '})).status,200)
   assert.equal((await call('soundboard',undefined,guest.cookie)).body[0].name,'Bordão atualizado')
+  const emoji={kind:'emoji',value:'🎉'}
+  assert.equal((await call('soundboard/rename',{id:effect.id,name:'Bordão',cover:emoji},guest.cookie)).status,404)
+  assert.equal((await admin('soundboard/rename',{id:effect.id,name:'Bordão atualizado',cover:emoji})).body.emoji,emoji.value)
+  assert.equal((await admin('soundboard/rename',{id:effect.id,name:'Inválido',cover:{kind:'emoji',value:'abc'}})).status,400)
+  const pixels=sharp({create:{width:192,height:192,channels:4,background:'#12a1dd'}})
+  const sticker=(await admin('stickers/save',{slot:0,image:'data:image/png;base64,'+
+    (await pixels.clone().png().toBuffer()).toString('base64')})).body
+  assert.equal((await admin('soundboard/rename',{id:effect.id,name:'Bordão atualizado',cover:{kind:'sticker',value:sticker.id}})).status,200)
+  assert.equal((await admin('stickers/remove',{id:sticker.id})).status,200)
+  const coverUrl=s.origin+'/api/soundboard/cover/'+effect.id
+  const cover=await fetch(coverUrl,{headers:{cookie:guest.cookie}})
+  assert.equal(cover.headers.get('Content-Type'),'image/webp')
+  assert.equal((await sharp(Buffer.from(await cover.arrayBuffer())).metadata()).width,160)
+  const uploaded=await pixels.clone().resize(24).webp().toBuffer()
+  assert.equal((await admin('soundboard/rename',{id:effect.id,name:'Bordão atualizado',
+    cover:{kind:'image',value:'data:image/webp;base64,'+uploaded.toString('base64')}})).body.coverVersion,3)
+  const renamed=(await admin('soundboard/rename',{id:effect.id,name:'Bordão atualizado'})).body
+  assert.equal(renamed.coverVersion,3)
+  assert.equal((await admin('soundboard/rename',{id:effect.id,name:'Bordão atualizado',cover:{kind:'default'}})).body.coverVersion,null)
+  assert.equal((await fetch(coverUrl,{headers:{cookie:guest.cookie}})).status,404)
   assert.equal((await call('soundboard/play',{id:effect.id},guest.cookie)).status,403)
   const heard=new Promise(resolve=>speaker.on('message',raw=>{
     const event=JSON.parse(raw)
     if(event.type==='soundboard')resolve(event)
   }))
   assert.equal((await admin('soundboard/play',{id:effect.id})).status,200)
-  assert.equal((await heard).room,4)
+  assert.deepEqual(await heard,{type:'soundboard',room:4,id:effect.id,name:'Bordão atualizado',by:owner.body.id,byName:'teste'})
+})
+
+test('A mesa aceita 60 sons e rejeita o 61º',()=>{
+  const db=openDatabase(':memory:')
+  try{
+    const {lastInsertRowid:user}=db.run("INSERT INTO users(username,name,salt,hash,owner) VALUES('teste','Teste','',X'',1)")
+    const sound=Buffer.alloc(52)
+    sound.write('RIFF');sound.write('WAVE',8)
+    const data=sound.toString('base64')
+    for(let index=1;index<=60;index++)assert.ok(storeSound(db,user,{name:'Efeito '+index,data}))
+    assert.throws(()=>storeSound(db,user,{name:'Efeito excedente',data}),{status:409})
+  }finally{db.close()}
 })
 
 test('ERAs, cargos delegados e nome persistem sem conceder acesso de proprietário',async t=>{

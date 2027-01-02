@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict'
+import {mkdtemp} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {resolve} from 'node:path'
+import {_electron} from 'playwright'
+import {serve} from '../server/app.mjs'
+import {localMedia} from '../server/media.mjs'
+import {completeBirthday} from './birthday-fixture.mjs'
+
+const data=await mkdtemp(resolve(tmpdir(),'resenhax-update-call-'))
+const media=await localMedia(resolve('bin/livekit-server.exe'))
+const site=await serve({port:0,file:':memory:',dist:resolve('dist'),media:media.media})
+let app
+
+async function launch(args=[]){
+  app=await _electron.launch({args:['.','--user-data-dir='+data,'--use-fake-device-for-media-stream',...args],
+    env:{...process.env,BRASA_TEST_DIR:data,BRASA_TEST_COMMUNITY:site.origin}})
+  const page=await app.firstWindow()
+  page.setDefaultTimeout(15000)
+  return page
+}
+
+try{
+  let page=await launch()
+  await app.evaluate(({ipcMain})=>ipcMain.on('update-call',(event,value)=>{
+    if(event.senderFrame===event.sender.mainFrame)globalThis.lastUpdateCall=value
+  }))
+  await page.getByLabel('Apelido',{exact:true}).fill('Teste update')
+  await page.evaluate(()=>localStorage.setItem('resenhax-new-year-2027:1','yes'))
+  await page.getByRole('button',{name:'Entrar',exact:true}).click()
+  await completeBirthday(page)
+  await page.locator('.channel').filter({hasText:'Fogueira'}).click()
+  await page.getByRole('button',{name:'Silenciar microfone',exact:true}).click()
+  await page.getByRole('button',{name:'Ativar microfone',exact:true}).waitFor()
+  const saved=await app.evaluate(()=>globalThis.lastUpdateCall)
+  assert.deepEqual(saved,{member:1,channel:4,mic:false,deaf:false})
+  await app.close()
+
+  // Relaunch with the same argument the installer passes to the new executable.
+  const marker='--resenhax-update-call='+Buffer.from(JSON.stringify(saved)).toString('base64url')
+  page=await launch([marker])
+  await page.locator('.call-view').getByRole('button',{name:'Ativar microfone',exact:true}).waitFor()
+  assert.equal(await page.locator('.top-channel').innerText(),'Fogueira')
+  assert.equal(await page.evaluate(()=>window.brasa.takeUpdateCall(1)),null)
+  await page.getByRole('button',{name:'Sair da chamada',exact:true}).click()
+  await page.reload()
+  await page.locator('.account').waitFor()
+  assert.equal(await page.locator('.call-view').count(),0)
+  await app.close()
+
+  page=await launch()
+  await page.locator('.account').waitFor()
+  assert.equal(await page.locator('.call-view').count(),0)
+  console.log('Retorno à call após atualização conferido com o microfone mutado. Uma abertura normal não reconecta à call.')
+}finally{
+  await app?.close().catch(()=>{})
+  await site.close()
+  await media.stop()
+}

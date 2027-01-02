@@ -1,14 +1,15 @@
-## Aniversários
+## Mesa de sons
 
-- Os convidados da chamada recebem uma fatia de bolo de chocolate cartoon em um prato turquesa, centralizada abaixo do avatar. O aniversariante fica com o bolo inteiro e o cone especial.
+- Até 60 efeitos em uma grade de seis colunas. Cada efeito aceita imagem, emoji ou figurinha salva. Passe o mouse sobre a capa para ver o nome e use o lápis para editar.
+- Um alto-falante discreto pulsa no quadro e nas listas laterais para identificar quem disparou o som.
+- A mesa abre por cima do chat privado, com os controles acessíveis enquanto a chamada está recolhida.
 
-## Interface
+## Chamadas no Windows
 
-- O seletor de tema ganhou ícones de sol e lua e um marcador deslizante. A transição entre os temas ficou mais curta.
-- Os botões respondem ao clique com um movimento sutil. A barra lateral ganhou um retorno elástico mais suave, o salto para novas mensagens passou a rolar suavemente e os painéis deslizam ao abrir no celular.
-- As novas animações respeitam a preferência de movimento reduzido do sistema.
+- Depois de instalar uma atualização e reabrir, o Resenhax tenta voltar à mesma sala de voz com o estado anterior do microfone e do áudio.
+- A barra compacta ganhou um indicador de conexão e um botão para voltar à chamada.
 
-## Atualizador do Windows
+## Conversas e tema
 
-- Quando o GitHub limita as consultas, o Resenhax aguarda a renovação da cota e volta a verificar automaticamente.
-- Se já encontrou uma atualização, o Resenhax permite instalá-la durante a espera. O ZIP continua sendo verificado antes de instalar.
+- A lista de amigos oferece acesso direto à conversa. Remover amizade e bloquear ficam no menu da conversa privada e pedem confirmação.
+- O modo claro ficou mais azul. O primeiro acesso abre no escuro e as preferências já salvas continuam valendo.

@@ -32,6 +32,10 @@ export function* archiveRecords(db,user,title) {
   for(const item of db.all("SELECT 'Figurinha ' || (slot+1) AS name,'image/png' AS mime,image AS bytes FROM stickers WHERE owner=? AND slot IS NOT NULL ORDER BY slot",user))
     yield {type:'message',text:item.name,asset:asset(item)}
   yield {type:'channel',title:'Mesa de sons'}
-  for(const item of db.all('SELECT name,mime,bytes FROM soundboard ORDER BY id'))
-    yield {type:'message',text:item.name,asset:asset(item)}
+  for(const item of db.all(`SELECT s.name,s.mime,s.bytes,c.emoji,c.image FROM soundboard s
+    LEFT JOIN soundboard_covers c ON c.sound=s.id ORDER BY s.id`)){
+    yield {type:'message',text:item.emoji?item.emoji+' '+item.name:item.name,asset:asset(item)}
+    if(item.image)yield {type:'message',text:'Capa de '+item.name,
+      asset:asset({name:'Capa de '+item.name,mime:'image/webp',bytes:item.image})}
+  }
 }

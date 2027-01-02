@@ -26,6 +26,20 @@ let win, tray, origin
 let quitting=false
 const version=require('../package.json').version
 let installing=false, updateTimer
+const updateCallPrefix='--resenhax-update-call='
+const normalArguments=()=>process.argv.slice(1).filter(arg=>!arg.startsWith(updateCallPrefix))
+function validUpdateCall(value) {
+  return value && Number.isSafeInteger(value.member) && value.member>0 &&
+    Number.isSafeInteger(value.channel) && value.channel>0 &&
+    typeof value.mic==='boolean' && typeof value.deaf==='boolean'
+}
+const resumeArgument=process.argv.find(arg=>arg.startsWith(updateCallPrefix))
+let updateCallResume
+try {
+  const value=JSON.parse(Buffer.from(resumeArgument.slice(updateCallPrefix.length),'base64url').toString())
+  if(validUpdateCall(value))updateCallResume=value
+}catch{}
+let updateCall
 const updater=createUpdater({
   bundledNotes:fs.readFileSync(path.join(__dirname,'release-notes.md'),'utf8'),
   version, data, enabled:app.isPackaged && !preview && process.platform==='win32' && process.arch==='x64',
@@ -424,6 +438,16 @@ function registerSwitch(){
     return preferences
   })
   ipcMain.handle('update-status',event=>primary(event)?updater.state():null)
+  ipcMain.on('update-call', (event,value)=>{
+    if(!primary(event))return
+    updateCall=validUpdateCall(value)?{frame:event.senderFrame,value}:null
+  })
+  ipcMain.handle('take-update-call',(event,member)=>{
+    if(!primary(event))return null
+    const resume=updateCallResume
+    updateCallResume=null
+    return resume?.member===member?resume:null
+  })
   ipcMain.handle('install-update',async(event,dark)=>{
     if(!primary(event) || installing || updater.state().phase!=='available')return false
     installing=true
@@ -435,7 +459,14 @@ function registerSwitch(){
         if(!await updater.check({fresh:true}) || !primary(event))return false
         if(release!==updater.state().available)continue
         const exe=await updater.install()
-        if(exe){app.relaunch({execPath:exe});app.quit();return true}
+        if(exe){
+          const args=normalArguments()
+          if(primary(event) && updateCall?.frame===event.senderFrame)
+            args.push(updateCallPrefix+Buffer.from(JSON.stringify(updateCall.value)).toString('base64url'))
+          app.relaunch({execPath:exe,args})
+          app.quit()
+          return true
+        }
         return false
       }
       return false
@@ -490,7 +521,7 @@ async function changeCaptureCompatibility(){
   try {
     if(captureCompatibility)fs.rmSync(captureModeFile,{force:true})
     else fs.writeFileSync(captureModeFile,'1')
-    app.relaunch()
+    app.relaunch({args:normalArguments()})
     app.quit()
   }catch{
     dialog.showErrorBox('Captura compatível','Não foi possível salvar a preferência de captura.')

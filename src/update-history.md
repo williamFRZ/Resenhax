@@ -1,3 +1,9 @@
+## v1.0.21
+
+- Mesa de sons com 60 efeitos, capas personalizáveis e indicador animado de quem tocou.
+- Retorno à mesma chamada após atualizar no Windows e nova barra compacta da call.
+- Ações de amizade na conversa privada, tema claro mais azul e modo escuro no primeiro acesso.
+
 ## v1.0.20
 
 - Nas chamadas de aniversário, convidados recebem uma fatia de bolo cartoon e o aniversariante fica com o bolo inteiro e o cone especial.
@@ -21,7 +27,3 @@
 - Mixer por aplicativo durante a live e modo de captura compatível no Windows.
 - Votação de presença nos eventos, com a lista de quem votou em cada opção.
 - Editor de áudio da mesa de sons e checagem das instalações do atualizador.
-
-## v1.0.16
-
-- Corrigida a falha da v1.0.15 que bloqueava o início do compartilhamento de tela.

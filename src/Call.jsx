@@ -1,6 +1,6 @@
 import React, { useEffect, useEffectEvent, useLayoutEffect, useId, useRef, useState } from 'react'
-import { Mic, MicOff, Headphones, HeadphoneOff, Video, VideoOff, PhoneOff, MonitorUp, ScreenShareOff, ChevronDown, AudioLines, Maximize2, Minimize2, LoaderCircle, Settings2, Menu, Keyboard, WandSparkles, Bell, Volume2, VolumeX } from 'lucide-react'
-import {Soundboard} from './Soundboard'
+import { Mic, MicOff, Headphones, HeadphoneOff, Video, VideoOff, PhoneOff, MonitorUp, ScreenShareOff, ChevronDown, ChevronUp, AudioLines, Maximize2, Minimize2, LoaderCircle, Settings2, Menu, Keyboard, WandSparkles, Bell, Volume2, VolumeX } from 'lucide-react'
+import {Soundboard,SoundCue} from './Soundboard'
 import {PartyAvatar} from './Birthdays'
 import {SoundSettings} from './SoundSettings'
 import {ShortcutRecorder} from './ShortcutRecorder'
@@ -103,9 +103,13 @@ export function useCall(report, send, connected, memberId) {
       else reconnect(next)
     },delay)
   }
-  async function join(next,retrying=false) {
+  async function join(next,retrying=false,resume) {
     if(!retrying && channel?.id===next.id)return
     if(!retrying)leave()
+    if(resume?.deaf){
+      quiet.current=true
+      setDeaf(true)
+    }
     const current=++seq.current
     setChannel(next)
     try {
@@ -183,7 +187,7 @@ export function useCall(report, send, connected, memberId) {
       playSound('join')
       client.startAudio().catch(()=>{})
       try {
-        if(!pushToTalkRef.current && !quiet.current)await enableMic(client)
+        if(resume?.mic!==false && !pushToTalkRef.current && !quiet.current)await enableMic(client)
       }catch{
         if(live.current===client)report('Você entrou na chamada. Permita o acesso ao microfone para falar.')
       }finally{
@@ -609,7 +613,7 @@ function CallSettings({call}) {
   </Modal>
 }
 
-export function CallPanel({call, people, celebrating, visible, onShow, canManageSounds=false}) {
+export function CallPanel({call, people, celebrating, soundCues, visible, onShow, canManageSounds=false}) {
   const { channel,room,leave,toggle,mic,deaf,pending,volumes,muted,settings,setSettings } = call
   const [ownPreview,setOwnPreview]=useState(false)
   const [qualityOpen,setQualityOpen]=useState(false)
@@ -624,6 +628,8 @@ export function CallPanel({call, people, celebrating, visible, onShow, canManage
   const stageRef=useRef(null)
   const focusMotion=useRef(null)
   const local = room?.localParticipant
+  const connected=room?.state==='connected'
+  const connectingStatus=room || call.retrying?'Reconectando…':'Conectando…'
   const remote=room?[...room.remoteParticipants.values()]:[]
   const peers=local?[local,...remote]:[]
   const participantTiles=local?[local,...remote.filter(peer=>peer.isCameraEnabled),...remote.filter(peer=>!peer.isCameraEnabled)]:[]
@@ -724,12 +730,13 @@ export function CallPanel({call, people, celebrating, visible, onShow, canManage
         <Icon label="Ocultar tela" onClick={()=>setHidden(v=>({...v,[peer.identity]:true}))}><ScreenShareOff/></Icon>
       </div>}
       {peer.isScreenShareEnabled && !sharing && <b className="live-badge">Ao vivo</b>}
+      {!sharing && soundCues?.[peer.identity]?.room===channel.id && <SoundCue cue={soundCues[peer.identity]}/>}
       <span>{sharing?<MonitorUp/>:!peer.isMicrophoneEnabled?<MicOff/>:talking?<AudioLines/>:null}
         {person?.name || peer.name}{peer===local?' (você)':''}</span>
     </div>
   }
   return <section className={'call '+(visible?'call-view':'call-dock')} aria-label="Chamada">
-    {visible && room?.state!=='connected' && <div className="call-status" role="status"><LoaderCircle className="spin"/>{room || call.retrying?'Reconectando…':'Conectando…'}</div>}
+    {visible && !connected && <div className="call-status" role="status"><LoaderCircle className="spin"/>{connectingStatus}</div>}
     {room && <>
       {visible && <>
         <div ref={stageRef} className="share-stage" data-collapsed={stageCollapsed} inert={stageCollapsed}
@@ -764,21 +771,33 @@ export function CallPanel({call, people, celebrating, visible, onShow, canManage
       {!room.canPlaybackAudio && <button className="listen" onClick={()=>room.startAudio()}>Ativar som da chamada</button>}
     </>}
     <div className="controls">
-      {!visible && <button className="return-call btn secondary" onClick={onShow}><AudioLines/><span>{channel.name}</span></button>}
-      {room && <>
-        <Icon className={!mic?'muted':''} disabled={pending} label={mic?'Silenciar microfone':'Ativar microfone'} onClick={()=>toggle('mic')}>{mic?<Mic/>:<MicOff/>}</Icon>
-        <Icon className={deaf?'muted':''} disabled={pending} label={deaf?'Ouvir chamada':'Silenciar áudio'} onClick={()=>toggle('deaf')}>{deaf?<HeadphoneOff/>:<Headphones/>}</Icon>
-        {(visible || camera) && <Icon className={camera?'lit':''} disabled={pending} label={camera?'Desligar câmera':'Ativar câmera'} onClick={()=>toggle('cam')}>{camera?<Video/>:<VideoOff/>}</Icon>}
-        {screen?<div className="screen-split" role="group" aria-label="Controles da transmissão">
-          <Icon className="lit" disabled={pending} label="Parar de compartilhar" onClick={()=>toggle('screen')}><ScreenShareOff/></Icon>
-          <Icon className="lit" disabled={pending} label="Trocar tela transmitida" onClick={call.switchScreen}><ChevronDown/></Icon>
-        </div>:visible && <Icon disabled={pending} label="Compartilhar tela" onClick={()=>toggle('screen')}><MonitorUp/></Icon>}
-      </>}
-      {focused && visible && <button className="btn secondary" onClick={()=>changeFocus(null)}>Voltar à grade</button>}
-      {room && <Soundboard key={channel.id} room={channel.id} canManageSounds={canManageSounds} user={people[local.identity] || {id:Number(local.identity)}} silent={call.suspendingPlayback}
-        output={call.audio.output} report={call.report}/>}
-      <Icon label="Configurações de áudio" onClick={()=>setSettings(true)}><Settings2/></Icon>
-      <Icon label="Sair da chamada" className="hangup" onClick={leave}><PhoneOff/></Icon>
+      {!visible && <button type="button" className="return-call" onClick={onShow}
+        aria-label={'Voltar à chamada '+channel.name} title={'Voltar à chamada '+channel.name}>
+        <span className="dock-signal" data-connected={connected} aria-hidden="true">
+          {connected?<AudioLines/>:<LoaderCircle className="spin"/>}
+        </span>
+        <span className="dock-room">
+          <small role="status">{connected?'Em chamada':connectingStatus}</small>
+          <strong>{channel.name}</strong>
+        </span>
+        <ChevronUp className="dock-return-arrow" aria-hidden="true"/>
+      </button>}
+      <div className="call-actions" role="group" aria-label="Controles da chamada">
+        {room && <>
+          <Icon className={!mic?'muted':''} disabled={pending} label={mic?'Silenciar microfone':'Ativar microfone'} onClick={()=>toggle('mic')}>{mic?<Mic/>:<MicOff/>}</Icon>
+          <Icon className={deaf?'muted':''} disabled={pending} label={deaf?'Ouvir chamada':'Silenciar áudio'} onClick={()=>toggle('deaf')}>{deaf?<HeadphoneOff/>:<Headphones/>}</Icon>
+          {(visible || camera) && <Icon className={camera?'lit':''} disabled={pending} label={camera?'Desligar câmera':'Ativar câmera'} onClick={()=>toggle('cam')}>{camera?<Video/>:<VideoOff/>}</Icon>}
+          {screen?<div className="screen-split" role="group" aria-label="Controles da transmissão">
+            <Icon className="lit" disabled={pending} label="Parar de compartilhar" onClick={()=>toggle('screen')}><ScreenShareOff/></Icon>
+            <Icon className="lit" disabled={pending} label="Trocar tela transmitida" onClick={call.switchScreen}><ChevronDown/></Icon>
+          </div>:visible && <Icon disabled={pending} label="Compartilhar tela" onClick={()=>toggle('screen')}><MonitorUp/></Icon>}
+        </>}
+        {focused && visible && <button className="btn secondary" onClick={()=>changeFocus(null)}>Voltar à grade</button>}
+        {room && <Soundboard key={channel.id} room={channel.id} canManageSounds={canManageSounds} user={people[local.identity] || {id:Number(local.identity)}} silent={call.suspendingPlayback}
+          output={call.audio.output} report={call.report}/>}
+        <Icon label="Configurações de áudio" onClick={()=>setSettings(true)}><Settings2/></Icon>
+        <Icon label="Sair da chamada" className="hangup" onClick={leave}><PhoneOff/></Icon>
+      </div>
     </div>
     {settings && <CallSettings call={call}/>}
     {screen && visible && qualityOpen && <Modal title="Qualidade da transmissão" close={()=>setQualityOpen(false)}>

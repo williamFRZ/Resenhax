@@ -19,29 +19,29 @@
   --danger: #dc2626;
   --danger-bg: rgba(220, 38, 38, 0.13);
   --bg: transparent;
-  --card: rgba(255, 255, 255, 0.72);
+  --card: rgba(217, 240, 255, 0.82);
   --border: rgba(105, 180, 220, 0.45);
-  --border-glass: rgba(255, 255, 255, 0.82);
+  --border-glass: rgba(219, 246, 255, 0.88);
   --border-water: rgba(102, 184, 224, 0.44);
   --border-active: rgba(14, 165, 233, 0.48);
   --bevel-top: rgba(255, 255, 255, 0.9);
   --bevel-bottom: rgba(14, 116, 168, 0.12);
-  --glass-nav: linear-gradient(180deg, rgba(244, 252, 255, 0.74) 0%, rgba(226, 247, 255, 0.62) 100%);
-  --glass-members: linear-gradient(180deg, rgba(241, 251, 255, 0.72) 0%, rgba(222, 246, 250, 0.62) 100%);
-  --glass-content: linear-gradient(180deg, rgba(252, 255, 255, 0.62) 0%, rgba(238, 250, 254, 0.52) 100%);
-  --glass-drawer: rgba(238, 250, 255, 0.92);
-  --glass-bar: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(233, 248, 255, 0.66) 50%, rgba(212, 240, 253, 0.56) 51%, rgba(236, 250, 255, 0.76) 100%);
-  --glass-dock: linear-gradient(180deg, rgba(236, 249, 255, 0.84) 0%, rgba(210, 240, 253, 0.76) 50%, rgba(192, 232, 250, 0.72) 51%, rgba(218, 244, 255, 0.86) 100%);
-  --glass-btn: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(230, 246, 255, 0.8) 50%, rgba(206, 234, 249, 0.75) 51%, rgba(232, 248, 255, 0.9) 100%);
+  --glass-nav: linear-gradient(180deg, rgba(208, 237, 255, 0.84), rgba(164, 218, 251, 0.74));
+  --glass-members: linear-gradient(180deg, rgba(214, 239, 255, 0.84), rgba(169, 223, 251, 0.76));
+  --glass-content: linear-gradient(180deg, rgba(217, 242, 255, 0.72), rgba(172, 224, 251, 0.64));
+  --glass-drawer: rgba(204, 234, 255, 0.96);
+  --glass-bar: linear-gradient(180deg, #def3ff 0%, #caeaff 50%, #b7e0fa 51%, #cdeeff 100%);
+  --glass-dock: linear-gradient(180deg, #daf1ff 0%, #c5e8fd 50%, #acd9f7 51%, #ccecff 100%);
+  --glass-btn: linear-gradient(180deg, #e3f5ff 0%, #d3eeff 50%, #c0e4fa 51%, #d7f0ff 100%);
   --glass-btn-hover: linear-gradient(180deg, #ffffff 0%, rgba(225, 246, 255, 0.95) 50%, rgba(194, 232, 250, 0.9) 51%, rgba(228, 248, 255, 0.98) 100%);
   --glass-primary: linear-gradient(180deg, #7ae5ff 0%, #24b7f5 49%, #0085cf 51%, #1ca7ee 100%);
   --glass-primary-hover: linear-gradient(180deg, #98ecff 0%, #3bc3fa 49%, #0293e0 51%, #31b6f5 100%);
   --glass-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(214, 243, 255, 0.42) 50%, rgba(192, 234, 253, 0.36) 51%, rgba(230, 249, 255, 0.62) 100%);
   --glass-active: linear-gradient(180deg, rgba(132, 228, 255, 0.56) 0%, rgba(56, 189, 248, 0.32) 50%, rgba(14, 150, 222, 0.24) 51%, rgba(86, 210, 255, 0.42) 100%);
-  --glass-input: rgba(255, 255, 255, 0.84);
-  --glass-modal: linear-gradient(180deg, rgba(250, 254, 255, 0.92) 0%, rgba(232, 247, 255, 0.88) 100%);
-  --glass-call: linear-gradient(180deg, rgba(220, 245, 255, 0.72) 0%, rgba(228, 250, 247, 0.66) 100%);
-  --glass-tile: linear-gradient(180deg, rgba(255, 255, 255, 0.76) 0%, rgba(223, 244, 255, 0.58) 100%);
+  --glass-input: rgba(231, 247, 255, 0.92);
+  --glass-modal: linear-gradient(180deg, rgba(223, 243, 255, 0.98), rgba(196, 230, 251, 0.95));
+  --glass-call: linear-gradient(180deg, rgba(195, 233, 255, 0.82), rgba(172, 222, 250, 0.72));
+  --glass-tile: linear-gradient(180deg, rgba(226, 244, 255, 0.88), rgba(188, 226, 252, 0.74));
   --glass-tile-participant: linear-gradient(180deg, rgba(223, 244, 255, 0.76) 0%, rgba(194, 232, 253, 0.58) 100%);
   --glass-tile-muted-mic: linear-gradient(180deg, rgba(255, 242, 244, 0.76) 0%, rgba(255, 210, 218, 0.58) 100%);
   --glass-chip: rgba(255, 255, 255, 0.74);
@@ -51,7 +51,7 @@
   --shadow-panel: rgba(12, 72, 114, 0.12);
   --shadow-glow: rgba(14, 165, 233, 0.25);
   --shadow-modal: rgba(8, 48, 82, 0.28);
-  --bg-sky: linear-gradient(170deg, #98dcff 0%, #c8eeff 32%, #e8faff 62%, #cef6e8 84%, #a6e7d4 100%);
+  --bg-sky: linear-gradient(170deg, #8bd3fd 0%, #b5e4ff 32%, #caecff 62%, #b8e7f7 84%, #a6e7df 100%);
   --wave-a1: rgba(56, 189, 248, 0.28);
   --wave-a2: rgba(34, 197, 94, 0.24);
   --wave-b1: rgba(16, 185, 129, 0.24);
@@ -60,7 +60,7 @@
   --scrollbar: rgba(14, 125, 178, 0.32);
   --height: 66px;
   color: var(--ink);
-  background: #c8eeff;
+  background: #b5e4ff;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -966,6 +966,10 @@ input[type='checkbox']:disabled { opacity: .55; cursor: default; }
 .friends-manager .profile-settings-layout { grid-template-columns: minmax(110px, 128px) minmax(0, 1fr); }
 .friends-manager .social-actions { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
 .friends-manager .social-actions .btn { width: auto; }
+.direct-friend-options { width: min(390px, calc(100% - 20px)); }
+.direct-friend-options p strong { color: var(--ink); overflow-wrap: anywhere; }
+.direct-confirm-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.direct-confirm-buttons .btn { flex: 1 1 132px; width: auto; padding-inline: 10px; }
 @media (max-width: 460px) {
   .friends-manager .profile-settings-layout { grid-template-columns: minmax(94px, 110px) minmax(0, 1fr); }
   .friends-manager .social-actions { justify-content: flex-start; margin-left: 0; }

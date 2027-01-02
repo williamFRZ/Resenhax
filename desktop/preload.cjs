@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('brasa',{
   captureShortcuts: (active) => ipcRenderer.invoke('capture-shortcuts',active),
   themePreference: (value) => ipcRenderer.sendSync('theme-preference',value),
   updateStatus: () => ipcRenderer.invoke('update-status'),
+  setUpdateCall: (value) => ipcRenderer.send('update-call',value),
+  takeUpdateCall: (member) => ipcRenderer.invoke('take-update-call',member),
   installUpdate: (dark) => ipcRenderer.invoke('install-update',dark),
   onUpdateStatus: (fn) => {
     const listener=(_event,state)=>fn(state)
