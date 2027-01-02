@@ -1,9 +1,10 @@
 const {createHash}=require('node:crypto')
 const {createWriteStream}=require('node:fs')
-const {mkdir,mkdtemp,readFile,rm,writeFile,lstat,realpath,readdir}=require('node:fs/promises')
-const {join,resolve,relative,sep,dirname}=require('node:path')
+const {cp,mkdir,mkdtemp,readFile,rename,rm,writeFile,lstat,realpath,readdir}=require('node:fs/promises')
+const {join,resolve,relative,sep,dirname,isAbsolute}=require('node:path')
 const {Readable,Transform}=require('node:stream')
 const {pipeline}=require('node:stream/promises')
+const {setTimeout:wait}=require('node:timers/promises')
 const yauzl=require('yauzl')
 
 const repo='williamFRZ/Resenhax'
@@ -152,6 +153,60 @@ async function newerInstalled(data,current) {
   return next?.exe
 }
 
+const stableExe=data=>join(data,'Aplicativo','Resenhax.exe')
+
+async function stableInstallation(data,sourceExe,version){
+  const exe=stableExe(data)
+  const folder=dirname(exe)
+  const backup=folder+'.previous'
+  const backupVersion=await readFile(join(backup,'.resenhax-version'),'utf8').catch(()=>'')
+  if(parts(backupVersion) && !await lstat(folder).catch(()=>null)){
+    await validateInstallation(backup,backupVersion)
+    await rename(backup,folder)
+  }
+  const existing=(await readFile(join(folder,'.resenhax-version'),'utf8').catch(()=>'')).trim()
+  const installed=parts(existing) && await validateInstallation(folder,existing).catch(()=>null)
+  if(installed && compare(existing,version)>=0)return installed
+  await mkdir(data,{recursive:true})
+  const source=dirname(sourceExe)
+  const relativeData=relative(source,data)
+  if(!relativeData || (!relativeData.startsWith('..'+sep) && relativeData!=='..' && !isAbsolute(relativeData)))return null
+  const pending=await mkdtemp(join(data,'prepara-app-'))
+  try{
+    await cp(source,pending,{recursive:true,force:true,verbatimSymlinks:true})
+    await validateInstallation(pending,version)
+    await writeFile(join(pending,'.resenhax-version'),version)
+    if(installed){
+      await clearStableBackup(data)
+      for(let attempt=0;;attempt++){
+        try {await rename(folder,backup);break}
+        catch(error){
+          if(attempt>=12 || !['EPERM','EACCES','EBUSY'].includes(error.code))throw error
+          await wait(250)
+        }
+      }
+    }
+    try{await rename(pending,folder)}
+    catch(error){
+      if(installed)await rename(backup,folder)
+      throw error
+    }
+    const versions=join(data,'versoes')
+    if(!installed && relative(versions,dirname(source))==='' && parts(version))
+      await writeFile(join(source,'.resenhax-bridge'),version).catch(()=>{})
+    return exe
+  }finally{await rm(pending,{recursive:true,force:true}).catch(()=>{})}
+}
+
+async function clearStableBackup(data){
+  const backup=dirname(stableExe(data))+'.previous'
+  const info=await lstat(backup).catch(()=>null)
+  if(!info?.isDirectory() || info.isSymbolicLink())return
+  const version=await readFile(join(backup,'.resenhax-version'),'utf8').catch(()=>'')
+  if(parts(version) && await validateInstallation(backup,version).catch(()=>null))
+    await rm(backup,{recursive:true,force:true,maxRetries:2,retryDelay:300})
+}
+
 async function pruneOldVersions(data,current,execPath) {
   if(!parts(current))return
   const dataPath=await realpath(data).catch(()=>null)
@@ -159,13 +214,15 @@ async function pruneOldVersions(data,current,execPath) {
   const base=await realpath(join(data,'versoes')).catch(()=>null)
   if(!base || relative(dataPath,base).toLowerCase()!=='versoes')return
   const active=dirname(await realpath(execPath).catch(()=>resolve(execPath)))
-  const managedActive=dirname(active).toLowerCase()===base.toLowerCase()
+  const managedActive=dirname(active).toLowerCase()===base.toLowerCase() ||
+    active.toLowerCase()===dirname(stableExe(dataPath)).toLowerCase()
   for(const item of await readdir(base,{withFileTypes:true})){
     if(!item.isDirectory() || !/^[a-z0-9.-]+$/i.test(item.name))continue
     const folder=await realpath(join(base,item.name)).catch(()=>null)
     if(!folder || relative(base,folder).toLowerCase()!==item.name.toLowerCase() || folder.toLowerCase()===active.toLowerCase())continue
     const version=await readFile(join(folder,'.resenhax-version'),'utf8').catch(()=>'')
     if(!parts(version) || !item.name.startsWith(version+'-'))continue
+    if(await readFile(join(folder,'.resenhax-bridge'),'utf8').catch(()=>'')===version)continue
     const order=compare(version,current)
     if(order<0 || (order===0 && managedActive))
       await rm(folder,{recursive:true,force:true,maxRetries:2,retryDelay:300}).catch(()=>{})
@@ -255,4 +312,4 @@ function createUpdater({version,enabled,data,onChange,fetcher=fetch, bundledNote
   return {state:()=>state,check,install}
 }
 
-module.exports={createUpdater,newerInstalled,findUpdate,installUpdate,pruneOldVersions}
+module.exports={createUpdater,newerInstalled,findUpdate,installUpdate,pruneOldVersions,stableInstallation,stableExe,clearStableBackup}

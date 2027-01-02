@@ -6,7 +6,7 @@ Abra **O que há de novo?** para ler as notas da versão instalada. Quando houve
 
 A confirmação mostra a versão e acompanha o tema claro ou escuro do aplicativo. Depois de confirmar, a barra de progresso mostra o download e a preparação da nova versão.
 
-Com sua confirmação, o Resenhax baixa o pacote, confere o hash SHA-256 publicado pelo GitHub, extrai a versão numa pasta separada em `%APPDATA%\Brasa\versoes` e reinicia com ela. O histórico, o perfil e as configurações continuam na mesma pasta de dados. Reiniciar encerra as chamadas e a hospedagem deste PC. Caso use as regras opcionais de firewall vinculadas ao caminho do executável, atualize-as na pasta da versão nova antes de hospedar.
+Com sua confirmação, o Resenhax baixa o pacote, confere o hash SHA-256 publicado pelo GitHub e prepara a versão em uma pasta separada. Depois de fechar, ele troca os arquivos e volta pelo mesmo executável em `%APPDATA%\Brasa\Aplicativo\Resenhax.exe`. O Windows ainda pode pedir permissão na primeira abertura desse caminho. O histórico, o perfil e as configurações continuam na mesma pasta de dados. Se você estiver em uma chamada, o aplicativo tenta voltar à mesma sala após reiniciar.
 
 Para disponibilizar uma atualização, publique uma release com tag `v<versão>`, mantenha o mesmo número em `package.json` e anexe `Resenhax-<versão>-Windows-x64.zip`. Por exemplo, a versão `0.4.0-beta.4` usa a tag `v0.4.0-beta.4` e o arquivo `Resenhax-0.4.0-beta.4-Windows-x64.zip`. O GitHub precisa retornar o digest do ZIP na API de releases. Rascunhos e pacotes sem digest ficam fora da seleção.
 

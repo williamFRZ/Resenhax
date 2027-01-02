@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {createHash} from 'node:crypto'
-import {mkdir,mkdtemp,readFile,writeFile,rm} from 'node:fs/promises'
+import {cp,mkdir,mkdtemp,readFile,writeFile,rm} from 'node:fs/promises'
 import {dirname,join,resolve} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import updater from '../desktop/updater.cjs'
 
-const {createUpdater,findUpdate,installUpdate,newerInstalled,pruneOldVersions}=updater
+const {createUpdater,findUpdate,installUpdate,newerInstalled,pruneOldVersions,stableInstallation,stableExe}=updater
 const version='0.4.0-beta.12'
 const name='Resenhax-'+version+'-Windows-x64.zip'
 const url='https://github.com/williamFRZ/Resenhax/releases/download/v'+version+'/'+name
@@ -127,7 +127,20 @@ test('Atualizador baixa, verifica e prepara o executável em pasta de versão', 
   const exe=await installUpdate(asset,data,()=>{},fetcher)
   assert.equal(await readFile(exe,'utf8'),'executável de teste, sem código')
   assert.equal(await newerInstalled(data,'0.4.0-beta.9'),exe)
+  assert.equal(await stableInstallation(data,exe,version),stableExe(data))
+  assert.equal(await readFile(stableExe(data),'utf8'),'executável de teste, sem código')
+  await pruneOldVersions(data,'1.0.0',stableExe(data))
+  assert.equal(await readFile(exe,'utf8'),'executável de teste, sem código','instalações antigas precisam encontrar a versão de transição')
+  const next=join(data,'versoes','1.0.1-test')
+  await cp(source,next,{recursive:true})
+  await writeFile(join(next,'resources','app','package.json'),JSON.stringify({name:'resenhax',version:'1.0.1'}))
+  await writeFile(join(next,'Resenhax.exe'),'nova versão')
+  await writeFile(join(next,'.resenhax-version'),'1.0.1')
+  assert.equal(await stableInstallation(data,join(next,'Resenhax.exe'),'1.0.1'),stableExe(data))
+  assert.equal(await readFile(stableExe(data),'utf8'),'nova versão')
+  assert.equal(await readFile(join(data,'Aplicativo.previous','Resenhax.exe'),'utf8'),'executável de teste, sem código')
   await rm(join(dirname(exe),'resources','app','bin','screen-audio.exe'))
+  await rm(join(next,'resources','app','bin','screen-audio.exe'))
   assert.equal(await newerInstalled(data,'0.4.0-beta.9'),undefined,'não deve abrir uma cópia incompleta mesmo com marcador')
 })
 

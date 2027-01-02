@@ -1,1 +1,3 @@
-- No Windows, as chamadas e transmissões usam a conexão TCP do LiveKit. O Electron evita abrir os sockets UDP que podiam acionar o alerta do Firewall a cada atualização.
+- O Resenhax passa a abrir sempre pelo mesmo caminho no Windows. Atualizações trocam a versão sem trocar o caminho que o Firewall usa para identificar o aplicativo.
+- Na primeira abertura pelo novo caminho, o Windows ainda pode pedir permissão uma vez.
+- As chamadas voltam a usar UDP com TCP de reserva, conforme a rede permitir.

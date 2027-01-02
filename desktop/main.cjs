@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const {execFile,spawn}=require('node:child_process')
 const {createInterface}=require('node:readline')
 const {randomBytes,createHash}=require('node:crypto')
-const {createUpdater,newerInstalled,pruneOldVersions}=require('./updater.cjs')
+const {createUpdater,newerInstalled,pruneOldVersions,stableInstallation,stableExe,clearStableBackup}=require('./updater.cjs')
 const {confirmUpdate}=require('./update-dialog.cjs')
 const root = path.resolve(__dirname,'..')
 const preview = process.env.BRASA_TEST_DIR && process.argv.includes('--user-data-dir='+process.env.BRASA_TEST_DIR) ? process.env.BRASA_TEST_DIR : ''
@@ -12,6 +12,7 @@ const preview = process.env.BRASA_TEST_DIR && process.argv.includes('--user-data
 app.setPath('userData',preview ? path.resolve(preview) : path.join(app.getPath('appData'),'Brasa'))
 app.setName('Resenhax')
 const data = app.getPath('userData')
+const runsFromStablePath=process.execPath.toLowerCase()===stableExe(data).toLowerCase()
 const captureModeFile=path.join(data,'captura-compativel')
 const captureCompatibility=process.platform==='win32' && fs.existsSync(captureModeFile)
 if(captureCompatibility)app.disableHardwareAcceleration()
@@ -95,9 +96,8 @@ async function loadCommunity() {
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,
       sandbox:true,webSecurity:true,webviewTag:false,devTools:!app.isPackaged || !!preview}})
   win=current
-  // Use LiveKit's ICE/TCP endpoint on Windows so WebRTC does not open
-  // UDP listener sockets that trigger a firewall prompt for each executable path.
-  if(process.platform==='win32')current.webContents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
+  // Cloud calls use the default route to LiveKit.
+  if(process.platform==='win32')current.webContents.setWebRTCIPHandlingPolicy('default_public_interface_only')
   setupSecurity()
   current.on('close',event=>{
     if(process.platform==='win32' && tray && !quitting){
@@ -550,9 +550,11 @@ else {
   app.on('second-instance',showWindow)
   app.whenReady().then(async()=>{
     Menu.setApplicationMenu(null)
-    if(updater.state().phase!=='disabled'){
+    if(updater.state().phase!=='disabled' && !runsFromStablePath){
       const exe=await newerInstalled(data,version)
       if(exe){app.relaunch({execPath:exe});app.quit();return}
+      const fixed=await stableInstallation(data,process.execPath,version).catch(()=>null)
+      if(fixed){app.relaunch({execPath:fixed,args:process.argv.slice(1)});app.quit();return}
     }
     registerSwitch()
     for(;;){
@@ -570,6 +572,7 @@ else {
     }
     createTray()
     if(updater.state().phase!=='disabled'){
+      if(runsFromStablePath)clearStableBackup(data).catch(()=>{})
       const cleanup=()=>pruneOldVersions(data,version,process.execPath).catch(()=>{})
       setTimeout(cleanup,4000).unref()
       setTimeout(cleanup,30000).unref()
