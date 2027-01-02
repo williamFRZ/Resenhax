@@ -154,6 +154,13 @@ async function newerInstalled(data,current) {
 }
 
 const stableExe=data=>join(data,'Aplicativo','Resenhax.exe')
+const packagedFiles=new Set([
+  'Resenhax.exe','resources','locales','Licencas','LICENSE','LICENSES.chromium.html',
+  'ATUALIZACOES.md','SONS.md','LEIA-ME.txt','version','resources.pak',
+  'chrome_100_percent.pak','chrome_200_percent.pak','icudtl.dat','snapshot_blob.bin','v8_context_snapshot.bin',
+  'd3dcompiler_47.dll','dxcompiler.dll','electron_wer.dll','ffmpeg.dll',
+  'vk_swiftshader.dll','vk_swiftshader_icd.json','vulkan-1.dll'
+])
 
 async function stableInstallation(data,sourceExe,version){
   const exe=stableExe(data)
@@ -173,7 +180,11 @@ async function stableInstallation(data,sourceExe,version){
   if(!relativeData || (!relativeData.startsWith('..'+sep) && relativeData!=='..' && !isAbsolute(relativeData)))return null
   const pending=await mkdtemp(join(data,'prepara-app-'))
   try{
-    await cp(source,pending,{recursive:true,force:true,verbatimSymlinks:true})
+    await cp(source,pending,{recursive:true,force:true,verbatimSymlinks:true,
+      filter:async entry=>{
+        const top=relative(source,entry).split(sep)[0]
+        return (!top || packagedFiles.has(top)) && !(await lstat(entry)).isSymbolicLink()
+      }})
     await validateInstallation(pending,version)
     await writeFile(join(pending,'.resenhax-version'),version)
     if(installed){
