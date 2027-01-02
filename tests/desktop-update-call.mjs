@@ -13,7 +13,8 @@ const site=await serve({port:0,file:':memory:',dist:resolve('dist'),media:media.
 let app
 
 async function launch(args=[]){
-  app=await _electron.launch({args:['.','--user-data-dir='+data,'--use-fake-device-for-media-stream',...args],
+  const executablePath=process.env.BRASA_TEST_EXE
+  app=await _electron.launch({executablePath,args:[...(executablePath?[]:['.']),'--user-data-dir='+data,'--use-fake-device-for-media-stream',...args],
     env:{...process.env,BRASA_TEST_DIR:data,BRASA_TEST_COMMUNITY:site.origin}})
   const page=await app.firstWindow()
   page.setDefaultTimeout(15000)
@@ -22,6 +23,30 @@ async function launch(args=[]){
 
 try{
   let page=await launch()
+  if(process.platform==='win32'){
+    const policy=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].webContents.getWebRTCIPHandlingPolicy())
+    assert.equal(policy,'default_public_interface_only')
+    const localCandidates=await page.evaluate(async()=>{
+      const peer=new RTCPeerConnection({iceServers:[]})
+      try {
+        peer.createDataChannel('probe')
+        const candidates=[]
+        await new Promise((resolve,reject)=>{
+          const timeout=setTimeout(()=>reject(Error('A coleta ICE não terminou.')),5000)
+          peer.onicecandidate=event=>{
+            if(event.candidate)candidates.push(event.candidate.type)
+            else {clearTimeout(timeout);resolve()}
+          }
+          peer.createOffer().then(offer=>peer.setLocalDescription(offer)).catch(error=>{
+            clearTimeout(timeout)
+            reject(error)
+          })
+        })
+        return candidates
+      }finally{peer.close()}
+    })
+    assert.ok(!localCandidates.includes('host'),'O Electron não deve anunciar candidatos da rede local.')
+  }
   await app.evaluate(({ipcMain})=>ipcMain.on('update-call',(event,value)=>{
     if(event.senderFrame===event.sender.mainFrame)globalThis.lastUpdateCall=value
   }))
